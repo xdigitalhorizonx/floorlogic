@@ -8,7 +8,7 @@
 --gray:#6B7280;--black:#111827;--border:#E5E7EB;
 --radius:8px;--radius-lg:12px;
 }
-.pa.pa{font-family:'Inter',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5;color:var(--black);background:#F8F9FB;overflow:hidden;height:100cqh}
+.pa.pa{font-family:'Inter',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5;color:var(--black);background:#F8F9FB;height:100cqh}
 .pa button{font-family:inherit;cursor:pointer;border:none;background:none;font-size:14px}
 .pa input,.pa select,.pa textarea{font-family:inherit;font-size:14px;border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;outline:none;width:100%;transition:border .2s}
 .pa input:focus,.pa select:focus,.pa textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
@@ -41,8 +41,6 @@
 .pa input[type="number"]{-moz-appearance:textfield}
 @container pa (max-width:720px){
   .pa.pa{font-size:13px}}
-@container pa (max-width:768px){
-  .pa.pa{overflow-x:hidden}}
 /*  mobile.css  */
 .pa.pa.pa{
   --m-bg:#f3f5f9; --m-card:#ffffff; --m-card-2:#f7f8fb; --m-ink:#0f172a; --m-sub:#5b6577; --m-faint:#8a93a3;
@@ -57,7 +55,7 @@
   --m-tabs-h:62px;
   color-scheme:light;
 }
-.pa.pa.pa,.pa.pa.pa.pa{background:var(--m-bg)!important;color:var(--m-ink);height:100%;overflow:hidden;overscroll-behavior:none}
+.pa.pa.pa,.pa.pa.pa.pa{background:var(--m-bg)!important;color:var(--m-ink);height:100%}
 .pa.pa.pa.pa{margin:0;font-family:var(--m-font);font-size:15px;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 .pa.pa.pa{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--m-bg)}
 .pa .m-ic{width:20px;height:20px;flex-shrink:0;display:block}
@@ -185,7 +183,7 @@
 .pa .m-empty p{margin:0 0 16px;font-size:14px;line-height:1.45;max-width:300px}
 .pa .m-hero{display:flex;align-items:center;gap:14px;margin:8px 2px 16px}
 .pa .m-hero .m-av{width:58px;height:58px;font-size:20px}
-.pa .m-hero h1{margin:0 0 6px;font-size:24px;line-height:1.15;font-weight:800;letter-spacing:-.015em;word-break:break-word}
+.pa .m-hero h3:where(.pa-h1){margin:0 0 6px;font-size:24px;line-height:1.15;font-weight:800;letter-spacing:-.015em;word-break:break-word}
 .pa .m-hero p{margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--m-sub)}
 .pa .m-cbar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .pa .m-cbtn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;border-radius:var(--m-r);background:var(--m-card);box-shadow:var(--m-shadow);color:var(--m-brand);text-decoration:none;font:600 12.5px/1 var(--m-font);border:0;cursor:pointer}
@@ -255,8 +253,8 @@
 .pa .m-notes small{color:var(--m-faint);font-size:12px}
 .pa .m-qhero{text-align:center;margin:6px 0 14px}
 .pa .m-qhero > small{display:block;font-size:13px;color:var(--m-sub);font-weight:600}
-.pa .m-qhero h1{margin:4px 0 8px;font-size:38px;font-weight:800;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
-.pa .m-qhero-txt h1{font-size:28px;letter-spacing:-.015em}
+.pa .m-qhero h3:where(.pa-h1){margin:4px 0 8px;font-size:38px;font-weight:800;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.pa .m-qhero-txt h3:where(.pa-h1){font-size:28px;letter-spacing:-.015em}
 .pa .m-qclient{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;padding:12px 14px;border:0;border-radius:var(--m-r);background:var(--m-card);box-shadow:var(--m-shadow);color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pa .m-qclient > span:not(.m-av){flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .pa .m-qclient b{font-size:15.5px;font-weight:650}
@@ -450,7 +448,7 @@
 .pa .m-stk-row .m-qrow-top strong small,.pa .m-stk-c .m-qrow-top strong small{font-size:12px;font-weight:650;color:var(--m-sub)}
 .pa .m-stk-row .m-qrow-when{align-self:flex-start}
 .pa .m-stk-hero{margin:2px 2px 14px}
-.pa .m-stk-hero h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.pa .m-stk-hero h3:where(.pa-h1){margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
 .pa .m-stk-hero p{margin:4px 0 0;font-size:14px;color:var(--m-sub)}
 .pa .m-stk-stats .m-stat{cursor:default}
 .pa .m-stk-stats button.m-stat{cursor:pointer}

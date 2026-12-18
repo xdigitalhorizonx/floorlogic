@@ -7,7 +7,7 @@
 // invoice gets its page. What the app saves, sends, prints or opens elsewhere is a one-line
 // toast saying what it does there.
 import {
-  QST, TODAY, avatar, clientOf, crewName, data, empty, esc, firstName, fmtDate, fullAppLink,
+  NOW_MS, QST, TODAY, avatar, clientOf, crewName, data, empty, esc, firstName, fmtDate, fullAppLink,
   getCustomer, getJob, getLead, getQuote, go, ic, invBalance, invChip, invDue, invDueNote, invDueText,
   invLate, invLateFrom, invPaid, invRow, invStatus, isCustomerCompany, jobChip, jobDone, jobLate,
   jobStatusLabel, kv, money, moneyShort, myInvoices, myJobs, myQuotes, notesSection, qAttr, quoteChip,
@@ -55,9 +55,8 @@ function isAdmin(): boolean {
 const digits = (s: unknown): string => String(s || '').replace(/\D/g, '');
 
 // ------------------------------------------------------------- the 👁 badge --
-/** The demo's clock for the badge's "28m ago": noon in Carson City on demo today. The app
- *  reads the device clock; the sample shop has a day but no time of day of its own. */
-const NOW = Date.parse(TODAY + 'T12:00:00-08:00');
+/** The badge's "43m ago" counts from the phone's one clock (the app reads the device's). */
+const NOW = NOW_MS;
 const NOW_YEAR = TODAY.slice(0, 4);
 type DocType = 'quote' | 'invoice' | 'job';
 /** _docEvents: a document's sends, views and PDFs, newest first. */
@@ -600,11 +599,11 @@ function invActions(i: Row): string {
     '<button type="button"' + toast('In the app this copies the live invoice link.') + '>' + ic('link') + '<span>Copy link</span></button>' +
     '<button type="button"' + toast('In the app this opens ' + n + ' to edit: lines, payment terms, due date and site.') + '>' + ic('pencil') + '<span>Edit</span></button></div>';
   const sent = finalSentLabel(i);
-  const fin = '<label class="m-card m-final"><input type="checkbox"' + (i.finalInvoice ? ' checked' : '') +
+  const fin = '<label class="m-card m-final"><input type="checkbox" name="final-invoice"' + (i.finalInvoice ? ' checked' : '') +
     toast(i.finalInvoice ? 'In the app this turns Final off: the customer is asked for what the terms call for now.' : 'In the app this marks it the final invoice: the customer is asked for the whole remaining balance.') + '>' +
     '<span><b>Final invoice</b><small>' + (i.finalInvoice ? 'On — the customer is asked for the whole remaining balance' : 'Off — the customer is asked for what the terms call for now') + '</small>' +
     (sent ? '<small class="m-final-sent">✓ ' + esc(sent) + '</small>' : '') + '</span></label>';
-  const card = '<label class="m-card m-final"><input type="checkbox"' + (i.cardPayOff ? '' : ' checked') +
+  const card = '<label class="m-card m-final"><input type="checkbox" name="card-payments"' + (i.cardPayOff ? '' : ' checked') +
     toast(i.cardPayOff ? 'In the app this turns card payments on: the customer can pay by card on the live invoice.' : 'In the app this turns card payments off: the live invoice asks the customer to contact you to pay.') + '>' +
     '<span><b>Card payments</b><small>' + (i.cardPayOff ? 'Off — the live invoice asks the customer to contact us to pay' : 'On — the customer can pay by card on the live invoice') + '</small></span></label>';
   // Due now, set by hand: only before Final, while money is owed.

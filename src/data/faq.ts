@@ -16,7 +16,7 @@ export const HOME_FAQ: Faq[] = [
   },
   {
     q: 'Can my installers and reps use it on their phones?',
-    a: 'Yes. Reps get a phone version of FloorLogic: leads, customers and quotes with the full quote builder, plus work orders and invoices to look up. Add it to your home screen from the browser. There is nothing to download from an app store.',
+    a: 'Yes. Reps get FloorLogic on their phones: leads, customers and the full quote builder, plus work orders, invoices and stock. Add it to your home screen from the browser. There is nothing to download from an app store.',
   },
   {
     q: 'Does it handle carpet and roll goods?',

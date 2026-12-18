@@ -128,8 +128,8 @@ function quoteLabors(): Row[] {
 function applyChain(data: PhoneData): PhoneWorld['chain'] {
   const ids = { leadId: QT5981_LEAD.id, quoteId: QT5981_QUOTE.id, jobId: 'wo-5981', invoiceId: 'in-5981' };
 
-  // The rep on the quote joins Pinyon's sample reps.
-  data.contractors.push({ id: QT5981_REP.id, name: QT5981_REP.name, email: QT5981_REP.email, phone: '', role: 'Sales Rep', trade: '', active: true, commissionRate: QT5981_REP.commissionRate });
+  // The rep on the quote is one of Pinyon's sample reps (in the rows already, from the same chain).
+  if (!data.contractors.some((c) => c.id === QT5981_REP.id)) data.contractors.push({ id: QT5981_REP.id, name: QT5981_REP.name, email: QT5981_REP.email, phone: '', role: 'Sales Rep', trade: '', active: true, commissionRate: QT5981_REP.commissionRate });
 
   const sections = logicSections();
   const totals = computeQuoteTotals({ sections, taxRate: QT5981_QUOTE.taxRate, taxExempt: QT5981_QUOTE.taxExempt });
@@ -196,9 +196,10 @@ function applyChain(data: PhoneData): PhoneWorld['chain'] {
     paymentTerms: approved.invoice.paymentTerms, projectType: QT5981_QUOTE.projectType, taxRate: approved.invoice.taxRate,
     taxCounty: QT5981_QUOTE.taxCounty, taxExempt: false, taxExemptNumber: '', downPaymentPct: approved.invoice.downPaymentPct, notes: [],
   });
-  // The customer opened the live quote on their phone and approved it there.
+  // The customer opened the live quote on their phone, opened it again later and approved it there.
   data.quoteInteractions.push(
     { id: 'qint-qt-5981-view', quoteId: QT5981_QUOTE.id, kind: 'view', userAgent: 'Mobile Safari', createdAt: QT5981_MOMENTS.viewedAt },
+    { id: 'qint-qt-5981-view-2', quoteId: QT5981_QUOTE.id, kind: 'view', userAgent: 'Mobile Safari', createdAt: QT5981_MOMENTS.reviewedAt },
     { id: 'qint-qt-5981-approved', quoteId: QT5981_QUOTE.id, kind: 'approved', userAgent: 'Mobile Safari', createdAt: QT5981_MOMENTS.approvedAt },
   );
   return { ...ids, customerId: conv.id, propertyId };

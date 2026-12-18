@@ -7,14 +7,16 @@
 // section comes near.
 import {
   TODAY, activeLeads, crewName, data, esc, getCustomer, ic, iconSprite, initials, streetOf,
-  fmtSurveyWindow, toast, go, type Row,
+  fmtSurveyWindow, systemSalesReps, toast, go, type Row,
 } from './html';
+import { createHash } from 'node:crypto';
 import { phoneWorld } from '../../data/phone-app/world';
 import type { Screen, Screens, Sheet, Sheets, TabKey } from './types';
 import { clientHint, clientScreens } from './screens-clients';
 import { projectHint, projectScreens } from './screens-projects';
 import { bellCount, bellSheet, opsHint, opsScreens } from './screens-ops';
 import { casparPanel } from './caspar';
+import { menuHtml, sheetHtml } from './chrome';
 import { calendarMain, levels, type CalDay, type CalendarData, type Scope } from './view';
 
 // ------------------------------------------------------------------ shell --
@@ -33,7 +35,7 @@ export function headerHtml(s: { title: string; back?: boolean; actions?: string 
   return '<div class="m-hd-row">' +
     (s.back ? '<button type="button" class="m-icbtn m-back" data-back aria-label="Back">' + ic('chevron-left') + '</button>' : BRAND) +
     '<div class="m-hd-title">' + esc(s.title || '') + '</div>' +
-    '<div class="m-hd-act">' + (s.actions || '') + bellBtn() + (s.back ? '' : '<button type="button" class="m-avatar"' + go('more') + ' aria-label="Account and settings">' + esc(initials(myName())) + '</button>') + '</div>' +
+    '<div class="m-hd-act">' + (s.actions || '') + bellBtn() + (s.back ? '' : '<button type="button" class="m-avatar"' + go('more') + ' aria-label="' + esc(initials(myName())) + ', account and settings">' + esc(initials(myName())) + '</button>') + '</div>' +
     '</div>';
 }
 /** What goes in the screen's main area: the big title, then the body (mobile.js render). */
@@ -138,7 +140,7 @@ function repUser(repId: unknown, slotEmail?: unknown): string {
   const d = data();
   const byEmail = (e: unknown) => { const p = d.profiles.find((x) => x && x.active !== false && String(x.email || '').toLowerCase() === String(e || '').toLowerCase()); return p ? String(p.id) : ''; };
   if (repId) {
-    const rep = (d.settings.systemSalesReps || []).find((r: Row) => r && r.id === repId);
+    const rep = systemSalesReps().find((r: Row) => r && r.id === repId);
     if (rep) {
       if (rep.userId && d.profiles.some((p) => p.id === rep.userId)) return rep.userId;
       const v = byEmail(rep.email);
@@ -310,6 +312,12 @@ function spriteFor(html: string): string {
 }
 
 /** The phone as the page first draws it: the Calendar, its header and the tabs. */
+/** A short hash of the screens file, put on its URL (screens.json?v=…), so a browser or CDN that
+ *  kept an older build's file can never hand it to this build's page. */
+export function payloadVersion(): string {
+  return createHash('sha256').update(JSON.stringify(phonePayload())).digest('hex').slice(0, 12);
+}
+
 export function phoneShell(): { header: string; main: string; tabs: string; sprite: string } {
   const p = phonePayload();
   const s = p.screens.calendar;
@@ -319,25 +327,41 @@ export function phoneShell(): { header: string; main: string; tabs: string; spri
 
 /** Every piece of markup the phone can show, for tools/phone-css.mjs (which CSS rules to keep). */
 export function phoneMarkupForCss(): string {
+  return phoneTreeForCss();
+}
+
+/**
+ * Every state the phone can be in, drawn at once as ONE tree, the way the page and the island nest
+ * it: the page's screen box and shell (OnTheRoad.astro), every header, every screen's main area,
+ * every tab row (menus open and shut), every sheet and menu as the island wraps them (chrome.ts),
+ * a toast, Caspar's sheet, and the calendar states the island draws. tools/phone-css.mjs keeps a
+ * CSS rule only if it can match something in this tree, so it must hold everything that can be
+ * on the screen. (The app's state classes all sit on .pa together: that only ever keeps more.)
+ */
+export function phoneTreeForCss(): string {
   const p = phonePayload();
-  const parts: string[] = [
-    // The shell (OnTheRoad.astro) and what the island adds: sheets, menus, toasts, Caspar.
-    '<div class="pa m-sheet-open m-has-foot m-no-tabs" id="m-app"><header class="m-hd m-hd-scrolled" id="m-hd"></header><div class="m-main" id="m-main"></div><div class="m-foot" id="m-foot"></div><nav class="m-tabs" id="m-tabs"></nav><div id="m-layer"></div>' +
-      '<div class="toast-container" id="toast-container"><div class="toast info removing"><span></span><span></span></div></div></div>',
-    '<div class="m-sheet-wrap in out"><div class="m-scrim"></div><section class="m-sheet m-sheet-full"><div class="m-grab"></div><header class="m-sh-hd"><h2></h2><button class="m-icbtn"></button></header><div class="m-sh-body"></div></section></div>',
-    '<div class="m-sheet-wrap m-pop-wrap in out"><div class="m-scrim m-pop-scrim"></div><div class="m-pop"><button class="m-pop-i on"></button></div></div>',
-    '<section id="m-csp-sheet" class="open">' + p.caspar + '</section>',
-    p.check, p.close, p.calendar.add, p.calendar.icons.prev,
-  ];
-  for (const t of Object.values(p.tabs)) parts.push(t);
-  for (const m of Object.values(p.menus)) for (const it of m.items) parts.push(it.html);
-  for (const s of Object.values(p.screens)) parts.push(s.h, s.m);
-  for (const s of Object.values(p.sheets)) parts.push(s.body);
-  for (const sc of Object.values(p.calendar.days)) for (const d of Object.values(sc)) parts.push(d.rows);
-  // Calendar states the island draws: other days (empty, "Next: …"), Mine, a month with no today.
-  parts.push(calendarMain(p.calendar, '2027-01', '2027-01-05', 'mine'), calendarMain(p.calendar, '2026-12', '2026-12-30', 'company'));
-  // A site's access details (sitesSection): the sample shop's sites have none yet, but a site
-  // that does must still look like the app's.
-  parts.push('<div class="m-ct"><span class="m-ct-txt"><b></b><small></small><small class="m-site-acc"></small></span></div>');
-  return parts.join('\n');
+  const cal = p.calendar;
+  // Every sheet as the island wraps it, and one drawn full height too (chrome.ts sheetHtml can).
+  const sheetList = Object.values(p.sheets);
+  const sheets = [...sheetList, { ...sheetList[0], full: true }].map((s) => '<div class="m-sheet-wrap in out">' + sheetHtml(s, p.close) + '</div>').join('');
+  const menus = Object.values(p.menus).map((m) => '<div class="m-sheet-wrap m-pop-wrap in out">' + menuHtml(m.title, m.items, m.items[0]?.route || '', p.check) + '</div>').join('');
+  const days = Object.values(cal.days).flatMap((sc) => Object.values(sc).map((d) => '<div class="m-agenda">' + d.rows + '</div>')).join('');
+  const tabs = Object.values(p.tabs).map((t) => t + t.replace(/aria-expanded="false"/g, 'aria-expanded="true"')).join('');
+  return '<div class="road-device"><div class="pa-screen">' +
+    '<div class="pa m-sheet-open m-has-foot m-no-tabs" id="m-app" data-pa="" inert="">' + p.sprite +
+    '<header class="m-hd m-hd-scrolled" id="m-hd">' + Object.values(p.screens).map((s) => s.h).join('') + '</header>' +
+    '<div class="m-main" id="m-main" tabindex="-1">' + Object.values(p.screens).map((s) => s.m).join('') +
+      // Calendar states the island draws: other days (empty, "Next: …"), Mine, a month with no today.
+      calendarMain(cal, '2027-01', '2027-01-05', 'mine') + calendarMain(cal, '2026-12', '2026-12-30', 'company') + days +
+      // A site's access details (sitesSection): the sample shop's sites have none yet, but a site
+      // that does must still look like the app's.
+      '<div class="m-ct"><span class="m-ct-txt"><b></b><small></small><small class="m-site-acc"></small></span></div>' +
+    '</div>' +
+    '<div class="m-foot" id="m-foot"></div>' +
+    '<nav class="m-tabs" id="m-tabs">' + tabs + '</nav>' +
+    '<div id="m-layer">' + sheets + menus + '</div>' +
+    '<div class="toast-container" id="toast-container"><div class="toast info removing"><span></span><span></span></div></div>' +
+    '<section id="m-csp-sheet" class="open" role="dialog">' + p.caspar + '</section>' +
+    '<p class="sr-only" data-pa-live=""></p>' +
+    '</div></div></div>';
 }

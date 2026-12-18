@@ -28,10 +28,17 @@ export function esc(s: unknown): string {
 /**
  * The phone sits inside a page section (h2) beside its tiles (h3): its screen title reads as a
  * level-3 heading and everything under it as level 4, so the page's outline stays in order on
- * every screen (the app's own h1 / h2 / h3 are kept for its CSS).
+ * every screen. The page keeps one h1 (the hero's): the app's h1 is drawn as an h3 marked
+ * `pa-h1`, and tools/phone-css.mjs points the app's h1 rules at it, so it looks the same. The
+ * app's own h2 / h3 are kept for its CSS.
  */
 export function levels(html: string): string {
-  return html.replace(/<h1(?=[\s>])/g, '<h1 aria-level="3"').replace(/<h([23])(?=[\s>])/g, '<h$1 aria-level="4"');
+  return html.replace(/<h([23])(?=[\s>])/g, '<h$1 aria-level="4"')
+    .replace(/<h1(\s[^>]*)?>/g, (_m, attrs: string | undefined) => {
+      const a = attrs || '';
+      return /\sclass="/.test(a) ? '<h3' + a.replace(/\sclass="/, ' class="pa-h1 ') + '>' : '<h3 class="pa-h1"' + a + '>';
+    })
+    .replace(/<\/h1>/g, '</h3>');
 }
 export function addDaysISO(ds: string, n: number): string {
   const d = new Date(Date.UTC(+ds.slice(0, 4), +ds.slice(5, 7) - 1, +ds.slice(8, 10) + n));
