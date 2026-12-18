@@ -12,7 +12,7 @@
 // - the category select shows a pre-drawn variant: each <option> names its screen in `data-key`.
 import {
   TODAY, data, esc, ic, go, toast, pqAttr, sAttr, section, empty, kv, searchBox, segs, money, whenDay, fmtDate,
-  getJob, getCustomer, getLead, invLate, invLateFrom, invDue, isLeadStale, type Row,
+  getJob, getCustomer, getLead, invLate, invLateFrom, invDue, isLeadStale, systemSalesReps, NOW_MS, type Row,
 } from './html';
 import { dateOnly } from '../logic/document-dates';
 import { phoneWorld } from '../../data/phone-app/world';
@@ -20,15 +20,9 @@ import type { Screen, ScreenGroup, Screens, Sheet, Sheets } from './types';
 
 // ----------------------------------------------------------------- clock --
 const PT = 'America/Los_Angeles';
-const PT_HOUR = new Intl.DateTimeFormat('en-US', { timeZone: PT, hour: 'numeric', hourCycle: 'h23' });
 const PT_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: PT, year: 'numeric', month: '2-digit', day: '2-digit' });
 const PT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: PT, hour: 'numeric', minute: '2-digit' });
 const PT_MONTH_DAY = new Intl.DateTimeFormat('en-US', { timeZone: PT, month: 'short', day: 'numeric' });
-/** The phone's clock: 12:23 PM Pacific on the demo day (the clock the app's reference screens were taken at). */
-const NOW_MS: number = (() => {
-  const winter = Date.parse(TODAY + 'T12:23:00-08:00');
-  return Number(PT_HOUR.format(winter)) === 12 ? winter : Date.parse(TODAY + 'T12:23:00-07:00');
-})();
 /** index.html daysBetween. */
 function daysBetween(a: unknown, b: unknown): number {
   return Math.round((new Date(String(b)).getTime() - new Date(String(a)).getTime()) / 864e5);
@@ -509,13 +503,7 @@ function notifLeadDays(key: string): number {
   return Number.isFinite(n) && n >= 0 && n <= 365 ? n : (LEAD_DAYS[key] ?? 0);
 }
 const notifWhose = (key: string): string | null => (WHOSE.has(key) ? (obj(notifPrefs().whose)[key] === 'mine' ? 'mine' : 'all') : null);
-/** index.html _deriveSalesReps (the sample shop keeps no app_settings.system_sales_reps). */
-function salesReps(): Row[] {
-  return data().contractors
-    .filter((t) => t && t.active !== false && /sales\s*rep|sales\s*person|^sales$|salesperson/.test(String(t.role || '').toLowerCase().trim()))
-    .map((t) => ({ id: t.id, name: t.name || t.email || 'Sales Rep', email: t.email || '', userId: t.userId || '' }))
-    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
-}
+const salesReps = systemSalesReps;
 /** index.html _userLabel (data.users, app_settings.system_users, is empty in the sample shop). */
 function userLabel(uid: unknown): string {
   if (!uid) return 'Unassigned';

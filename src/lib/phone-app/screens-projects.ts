@@ -7,7 +7,7 @@
 // invoice gets its page. What the app saves, sends, prints or opens elsewhere is a one-line
 // toast saying what it does there.
 import {
-  QST, TODAY, avatar, clientOf, crewName, data, empty, esc, firstName, fmtDate, fullAppLink,
+  NOW_MS, QST, TODAY, avatar, clientOf, crewName, data, empty, esc, firstName, fmtDate, fullAppLink,
   getCustomer, getJob, getLead, getQuote, go, ic, invBalance, invChip, invDue, invDueNote, invDueText,
   invLate, invLateFrom, invPaid, invRow, invStatus, isCustomerCompany, jobChip, jobDone, jobLate,
   jobStatusLabel, kv, money, moneyShort, myInvoices, myJobs, myQuotes, notesSection, qAttr, quoteChip,
@@ -55,9 +55,8 @@ function isAdmin(): boolean {
 const digits = (s: unknown): string => String(s || '').replace(/\D/g, '');
 
 // ------------------------------------------------------------- the 👁 badge --
-/** The demo's clock for the badge's "28m ago": noon in Carson City on demo today. The app
- *  reads the device clock; the sample shop has a day but no time of day of its own. */
-const NOW = Date.parse(TODAY + 'T12:00:00-08:00');
+/** The badge's "43m ago" counts from the phone's one clock (the app reads the device's). */
+const NOW = NOW_MS;
 const NOW_YEAR = TODAY.slice(0, 4);
 type DocType = 'quote' | 'invoice' | 'job';
 /** _docEvents: a document's sends, views and PDFs, newest first. */

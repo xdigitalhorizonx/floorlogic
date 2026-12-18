@@ -8,12 +8,16 @@
 // - icons are <use> references to one sprite, drawn from the app's own icon paths.
 import { DEMO_TODAY } from '../../data/sample-data';
 import { phoneWorld, type Row } from '../../data/phone-app/world';
+import { QT5981_MOMENTS } from '../../data/phone-app/qt5981';
 import { ICONS } from './icons';
 
 export type { Row };
 
 /** Demo today. The app reads the device clock; the site's phone lives on the demo day. */
 export const TODAY: string = DEMO_TODAY;
+/** The phone's one clock: 12:23 PM in Carson City on demo today (chain.times.phoneClock). Every
+ *  "43m ago", "due in 2h" and "overdue" on the phone is counted from it. */
+export const NOW_MS: number = Date.parse(QT5981_MOMENTS.phoneClock);
 
 export const data = () => phoneWorld().data;
 
@@ -190,9 +194,21 @@ function clientFields(c: Row): unknown[] {
   return out;
 }
 const noteTexts = (notes: unknown): unknown[] => (Array.isArray(notes) ? notes : []).map((n) => (n && typeof n === 'object' ? (n as Row).text : n));
-/** _salesRepName: the rep on the shop's reps list (Settings), by id. */
+/** data.systemSalesReps as the app fills it when it loads: the reps list kept in Settings
+ *  (app_settings.system_sales_reps) or, when the shop keeps none, as the sample shop does,
+ *  index.html _deriveSalesReps: the active crew whose role is a sales rep. One list for the
+ *  calendar's "Mine", the bell and search. */
+export function systemSalesReps(): Row[] {
+  const kept = data().settings.systemSalesReps;
+  if (Array.isArray(kept) && kept.length) return kept;
+  return data().contractors
+    .filter((t) => t && t.active !== false && /sales\s*rep|sales\s*person|^sales$|salesperson/.test(String(t.role || '').toLowerCase().trim()))
+    .map((t) => ({ id: t.id, name: t.name || t.email || 'Sales Rep', email: t.email || '', userId: t.userId || '' }))
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+/** _salesRepName: the rep on the shop's reps list, by id. */
 function salesRepListName(id: unknown): string {
-  const r = id ? (data().settings.systemSalesReps || []).find((x: Row) => x && x.id === id) : null;
+  const r = id ? systemSalesReps().find((x: Row) => x && x.id === id) : null;
   return r ? String(r.name || '') : '';
 }
 /** _leadSearchPairs. */

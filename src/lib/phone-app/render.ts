@@ -7,7 +7,7 @@
 // section comes near.
 import {
   TODAY, activeLeads, crewName, data, esc, getCustomer, ic, iconSprite, initials, streetOf,
-  fmtSurveyWindow, toast, go, type Row,
+  fmtSurveyWindow, systemSalesReps, toast, go, type Row,
 } from './html';
 import { createHash } from 'node:crypto';
 import { phoneWorld } from '../../data/phone-app/world';
@@ -140,7 +140,7 @@ function repUser(repId: unknown, slotEmail?: unknown): string {
   const d = data();
   const byEmail = (e: unknown) => { const p = d.profiles.find((x) => x && x.active !== false && String(x.email || '').toLowerCase() === String(e || '').toLowerCase()); return p ? String(p.id) : ''; };
   if (repId) {
-    const rep = (d.settings.systemSalesReps || []).find((r: Row) => r && r.id === repId);
+    const rep = systemSalesReps().find((r: Row) => r && r.id === repId);
     if (rep) {
       if (rep.userId && d.profiles.some((p) => p.id === rep.userId)) return rep.userId;
       const v = byEmail(rep.email);
