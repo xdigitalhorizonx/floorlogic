@@ -192,16 +192,10 @@ describe('the page around the phone', () => {
 });
 
 // Installs, site surveys and deliveries never fall on a Sunday, Christmas or New Year's Day.
-// KNOWN lists the ones the film harness's offsets (tools/export-fixture.mjs, outside the phone's
-// files) still put there; a new one fails, and so does a known one once it is fixed (drop it).
-const KNOWN = new Set([
-  'install WO-318 2026-11-08',
-  'install WO-322 2026-12-20',
-  'install ce-3 2026-12-20',
-  'survey LD-048 2026-12-13',
-  'delivery JPO-1192 2026-12-13',
-  'delivery WO-321 2026-12-13',
-]);
+// KNOWN lists any the film harness's offsets (tools/export-fixture.mjs) still put there: none
+// since WO-318, WO-322 (and its calendar days), LD-048's survey and JPO-1192 moved. A new one
+// fails, and so would a known one once it is fixed (drop it).
+const KNOWN = new Set<string>([]);
 function workDays(): string[] {
   const d = freshPhoneWorld().data, out: string[] = [];
   const day = (v: unknown) => String(v || '').slice(0, 10);
