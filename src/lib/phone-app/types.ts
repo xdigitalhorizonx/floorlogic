@@ -1,7 +1,7 @@
 // The contract between the build-time screens and the island that runs them.
 
-/** Which bottom tab a screen belongs to (the app lights that tab). */
-export type TabKey = 'ops' | 'cli' | 'proj' | '';
+/** Which bottom tab a screen belongs to (the app lights that tab). 'csp': Caspar's own page. */
+export type TabKey = 'ops' | 'cli' | 'proj' | 'csp' | '';
 
 /** One screen, as the app's screen functions return it (title, back, actions, bigSub, body). */
 export interface Screen {
@@ -17,6 +17,10 @@ export interface Screen {
   /** Everything under the big title (HTML). */
   body: string;
   tab: TabKey;
+  /** Docked at the bottom over the screen (an editor's Total and Save bar). */
+  footer?: string;
+  /** The bottom tabs are hidden (the editors): the app shows Caspar's round button instead. */
+  noTabs?: true;
 }
 
 /** A bottom sheet (the app's sheet()/actionSheet()). */

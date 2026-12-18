@@ -106,6 +106,8 @@ function scopeSelector(tokens) {
     else if (t.type === 'attribute' && t.name === 'class') { weight += 1; if (t.value !== 'lf-m') state.push(t.value); }
     else if (t.type === 'pseudo' && t.name !== 'root') pseudos.push(t);
     else if (t.type === 'pseudo-element') return null; // html::before etc.
+    // The app marks <html> while Caspar's round button is up; the island marks .pa the same way.
+    else if (t.type === 'attribute' && t.name === 'data-m-csp-fab') pseudos.push(t);
     else if (t.type === 'attribute') return null;
   }
   const root = '.pa' + '.pa'.repeat(Math.min(3, weight)) + state.map((c) => '.' + c).join('') + (pseudos.length ? stringifySel([pseudos]) : '');
