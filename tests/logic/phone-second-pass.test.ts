@@ -3,6 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import { phonePayload } from '../../src/lib/phone-app/render';
 import { systemSalesReps } from '../../src/lib/phone-app/html';
+import { mqTotals } from '../../src/lib/phone-app/screens-projects';
+import { phoneWorld } from '../../src/data/phone-app/world';
+import { thread } from '../../src/data/sample-data';
+import { fmtMoney } from '../../src/lib/logic';
 
 const P = phonePayload();
 const unesc = (s: string): string => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -62,6 +66,19 @@ describe('the editors', () => {
     expect(build.f).toContain('data-sheet="totals/qt-5981"');
     expect(textOf(draft.m)).not.toContain('approved and unlocked');
     expect(textOf(draft.m)).toContain('Lead · tap to change');
+  });
+  it('QT-330: the floor options carry the measured cartons, and the totals are the quote’s own', () => {
+    const q = phoneWorld().data.quotes.find((r) => r.id === 'qt-330')!;
+    const floor = q.materials.filter((m: { _section?: number }) => (m._section || 0) === 0);
+    expect(floor.map((m: { quantity: number }) => m.quantity)).toEqual(thread.quote.sections[0]!.materials.map((m) => m.quantity));
+    expect(floor.every((m: { quantity: number; totalPrice: number }) => m.quantity > 0 && m.totalPrice > 0)).toBe(true);
+    expect(q.sections[0]).toMatchObject({ multipleChoice: true });
+    const t = mqTotals(q);
+    expect([t.subtotal, t.tax, t.total]).toEqual([thread.quote.totalsAtSend.subtotal, thread.quote.totalsAtSend.tax, thread.quote.totalsAtSend.total]);
+    expect([q.subtotal, q.tax, q.total]).toEqual([t.subtotal, t.tax, t.total]);
+    expect(textOf(draft.m)).toContain(`Cost ${fmtMoney(t.cost)} · Margin`);
+    expect(textOf(draft.f || '')).toContain(`Total ${fmtMoney(t.total)}`);
+    expect(textOf(draft.m)).not.toMatch(/\b0(\.00)? SqFt/);
   });
   it('QT-5981’s Edit asks to unlock first; QT-330’s opens the builder; IN-5981 and WO-5981 open theirs', () => {
     expect(P.screens['quote/qt-5981'].h).toContain('data-sheet="unlock/qt-5981"');

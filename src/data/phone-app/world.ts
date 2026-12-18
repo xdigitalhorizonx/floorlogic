@@ -9,7 +9,7 @@
 //   src/lib/logic — the app's own rules (approveQuote, which also converts the lead through
 //   convertLeadOnQuoteApproval; computeQuoteTotals).
 import rows from './world-rows.json';
-import { DEMO_TODAY } from '../sample-data';
+import { DEMO_TODAY, thread } from '../sample-data';
 import {
   approveQuote,
   computeQuoteTotals,
@@ -17,6 +17,7 @@ import {
   laborLineTotal,
   materialLineCost,
   materialLineTotal,
+  round2,
   type QuoteSection,
 } from '../../lib/logic';
 import {
@@ -205,6 +206,33 @@ function applyChain(data: PhoneData): PhoneWorld['chain'] {
   return { ...ids, customerId: conv.id, propertyId };
 }
 
+// ------------------------------------------------------ QT-330, measured --
+/**
+ * The film's rows hold QT-330 the moment before the floor is measured (its three floor options
+ * with no quantity, for "apply job area" on camera). The phone shows the shop at midday, after
+ * Marisol's site survey (912 SqFt): the floor section is the dataset's Pick One — Good / Better /
+ * Best snapped to whole cartons — and the stored totals are the quote's own (default pick, the
+ * optional stairs not added), as `thread.quote` has them.
+ */
+function measureQt330(data: PhoneData): void {
+  const q = data.quotes.find((r) => r.id === thread.quote.id);
+  if (!q) return;
+  const floor = thread.quote.sections[0]!;
+  let n = 0;
+  q.materials = (q.materials as Row[]).map((m) => {
+    if ((m._section || 0) !== 0) return m;
+    const src = floor.materials[n++];
+    if (!src || src.matNum !== m.matNum) return m;
+    const qty = Number(src.quantity) || 0;
+    return { ...m, quantity: src.quantity, totalPrice: round2(qty * m.retailPrice), totalCost: round2(qty * m.companyCost) };
+  });
+  q.sections = (q.sections as Row[]).map((s, i) => (i === 0 && floor.kind === 'pickOne' ? { ...s, multipleChoice: true, chosenRowKey: floor.chosenRowKey ?? null } : s));
+  const t = thread.quote.totalsAtSend;
+  q.subtotal = t.subtotal;
+  q.tax = t.tax;
+  q.total = t.total;
+}
+
 // ------------------------------------------------------------------ world --
 function buildWorld(): PhoneWorld {
   const data: PhoneData = {
@@ -225,6 +253,7 @@ function buildWorld(): PhoneWorld {
     settings: fromApi((rows.tables.app_settings as Row[])[0] || {}, 'appSettings'),
     preferences: fromApi((rows.tables.user_preferences as Row[])[0] || {}, 'userPreferences'),
   };
+  measureQt330(data);
   const chain = applyChain(data);
   const rep = data.contractors.find((c) => c.userId === rows.session.id);
   return {
