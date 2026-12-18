@@ -14,6 +14,7 @@ import Faq from '../components/site/Faq.astro';
 import FinalCta from '../components/site/FinalCta.astro';
 import { HOME_FAQ } from '../data/faq';
 import { faqNode, videoNode } from '../lib/schema';
+import '../styles/grounds.css';
 
 // The placeholder review (owner, 2026-10-22: "I'll replace it before live") renders only on Vercel PREVIEW
 // deployments, or a local build run with FL_PLACEHOLDER_REVIEW=1. Anything else — production, or a build
@@ -23,9 +24,8 @@ const title = 'FloorLogic — Flooring Business Software with a Free Trial';
 const description = 'Flooring business management software for dealers and installers: quotes in cartons and roll goods, online approval, work orders, invoices and job costing. Prices on the page. 14-day free trial, no credit card.';
 ---
 <BaseLayout title={title} description={description} path="/" schema={[faqNode('/', HOME_FAQ), videoNode('/')]}>
-  <!-- The hero's living room (67 KB desktop / 25 KB phone), fetched with the HTML so it never pops in late. -->
-  <link slot="head" rel="preload" as="image" href="/img/hero-room-2560.webp" imagesrcset="/img/hero-room-2560.webp 1x, /img/hero-room-3056.webp 2x" media="(min-width: 900px)" type="image/webp" fetchpriority="high" />
-  <link slot="head" rel="preload" as="image" href="/img/hero-room-m.webp" media="(max-width: 899px)" type="image/webp" fetchpriority="high" />
+  <!-- The hero's drawn room (one SVG for desktop and phone), fetched with the HTML so it never pops in late. -->
+  <link slot="head" rel="preload" as="image" href="/img/hero-ground.svg" type="image/svg+xml" fetchpriority="high" />
   <HeroCaspar />
   {showPlaceholderReview ? <ReviewPlaceholder /> : <ProofStrip />}
   <VideoSection />
