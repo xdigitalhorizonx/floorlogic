@@ -27,7 +27,7 @@ import type { WoStatus, ISODate } from '../lib/logic';
 import {
   womInitialState, womFreshPO, womPrimary, womStock, womChip, womLineFate, womBalance, womPaid, womInvoiceStatus, womTakePayDue,
   womDueNote, womScheduleHint, womTakePayAmount, womTaskDue, womTasks, womNotice, womGoTo, womNextStop, womOrder, womReceive, womSchedule, womStart,
-  womComplete, womToggleFinal, womRecordPayment, womPayout, womMarkPaid, womTotalsCard, womRowPricing, womStepDay, womUsDate, womUnits,
+  womComplete, womNoticeSchedule, womNoticeUrgency, womNoticeWhen, womToggleFinal, womRecordPayment, womPayout, womMarkPaid, womTotalsCard, womRowPricing, womStepDay, womUsDate, womUnits,
   womItem,
 } from '../lib/logic/wo-module';
 import type { WomData, WomState, WomPO, WomPayment, WomStep, WomStepKey } from '../lib/logic/wo-module';
@@ -59,7 +59,6 @@ export const HONEST: Readonly<Record<string, string>> = {
   share: 'In FloorLogic, Share previews or exports the work order PDF (English or Spanish) or emails it to a teammate.',
   save: 'In FloorLogic, Save stores your edits and adds a version snapshot to history.',
   gear: 'In FloorLogic, the gear menu holds Project, Quote, Invoice, Files, Job Costing, Move to project, Paper view / Full width, Duplicate and Delete.',
-  bell: 'The bell lists the jobs, tasks and payments that need you — nothing for WO-5981 right now.',
   ro: 'In FloorLogic you edit this right on the work order; this sample keeps the paper read-only.',
   when: 'In FloorLogic you can set the install dates and installer here too; this sample uses 📅 Schedule Install.',
   addInst: 'In FloorLogic, + Add Installer splits this job into a second work order for another installer.',
@@ -150,10 +149,20 @@ export function renderWomTotalsCard(d: WomData): string {
     + '<hr class="wom-tc-sep">' + row('Margin', esc(t.margin), ' is-margin');
 }
 
-/** The app's top bar: date, where you are, the bell. */
+/**
+ * The app's top bar bell and its panel (`renderNotifPanel`, Notifications → Active): the job's one
+ * notice under "🔨 Jobs" (icon, title, second line, 🕒 date stamp), or "🎉 All caught up!".
+ * The stamp is the app's `n.date` fallback (no first-seen time in a demo).
+ */
 export function renderWomBell(d: WomData, s: WomState): string {
   const n = womNotice(d, s);
-  return `<button type="button" class="wom-bell${n ? ' has-n' : ''}" data-wom-bell aria-label="${n ? `Notifications: 1 new — ${esc(n.label)}` : 'Notifications: none new'}"${n ? ` title="${esc(n.title)}"` : ''}>🔔${n ? '<span class="wom-bell-n" aria-hidden="true">1</span>' : ''}</button>`;
+  const body = n
+    ? `<div class="wom-np-sec"><span><span aria-hidden="true">🔨</span> Jobs</span><span class="wom-np-ct">1</span></div>`
+      + `<button type="button" class="wom-np-item is-p${n.priority}" data-wom-notice><span class="wom-np-ic" aria-hidden="true">🔨</span>`
+      + `<span class="wom-np-b"><span class="wom-np-t">${esc(n.title)}</span><span class="wom-np-s">${esc(n.sub)}</span><span class="wom-np-st" title="Dated ${esc(fmtDate(n.date))}">🕒 ${esc(fmtDate(n.date))}</span></span></button>`
+    : '<div class="wom-np-empty">🎉 All caught up!<br><span>No active alerts right now</span></div>';
+  return `<button type="button" class="wom-bell${n ? ' has-n' : ''}" data-wom-bell aria-expanded="false" aria-controls="wom-np" aria-label="${n ? `Notifications: 1 new — ${esc(n.label)}` : 'Notifications: none'}">🔔${n ? '<span class="wom-bell-n" aria-hidden="true">1</span>' : ''}</button>`
+    + `<div class="wom-np" id="wom-np" role="region" aria-label="Notifications" tabindex="-1" data-wom-np hidden><div class="wom-np-h"><strong>Notifications</strong></div>${body}</div>`;
 }
 
 // ----------------------------------------------------------- the paper --
@@ -187,17 +196,19 @@ export function renderWomStatus(_d: WomData, s: WomState): string {
   return `<span class="wom-st-k">Status:</span> ${pillHTML(s.status, ' wom-st-pill')}`;
 }
 
-const pdfPill = (on: boolean, label: string) => `<button type="button" class="wom-pdf${on ? ' is-on' : ''}" data-wom-honest="pdf" title="${on ? 'Visible in PDF — click to hide' : 'Hidden from the work order PDF — click to show'}">${on ? '👁 in PDF' : `🚫 ${label}`}</button>`;
+/** A column's or the section totals' PDF pill. The app gives these no tooltip (only the row rails' and
+ *  the Site Details pills have one), so the name says what it switches. */
+const pdfPill = (on: boolean, label: string, what: string) => `<button type="button" class="wom-pdf${on ? ' is-on' : ''}" data-wom-honest="pdf" aria-label="${esc(what)}: ${on ? 'in PDF' : 'hidden from PDF'}">${on ? '👁 in PDF' : `🚫 ${label}`}</button>`;
 /** A row's ⋮ tools and PDF eye; each names its own line, so four rows are four different buttons. */
 const railPill = (item: string): string => `<span class="wom-rail"><button type="button" class="wom-rail-t" data-wom-honest="rail" title="Row tools" aria-label="Row tools: ${esc(item)}">⋮</button><button type="button" class="wom-rail-p" data-wom-honest="pdf" title="Visible in PDF — click to hide" aria-label="Visible in PDF: ${esc(item)} — click to hide">👁 in PDF</button></span>`;
 
 function linesHead(first: string): string {
   return `<thead><tr>
     <th scope="col" class="wom-c-item">${first} <span class="wom-ti" aria-hidden="true">ⓘ</span></th>
-    <th scope="col" class="wom-c-desc"><span class="wom-thp">${pdfPill(true, '')}</span>Description <span class="wom-ti" aria-hidden="true">ⓘ</span></th>
-    <th scope="col" class="wom-c-qty"><span class="wom-thp">${pdfPill(true, '')}</span>Qty <span class="wom-th-sub">/ UOM</span> <span class="wom-ti" aria-hidden="true">ⓘ</span></th>
-    <th scope="col" class="wom-c-cost"><span class="wom-thp">${pdfPill(false, 'hidden')}</span>Co. Cost <span class="wom-ti" aria-hidden="true">ⓘ</span></th>
-    <th scope="col" class="wom-c-tot"><span class="wom-thp">${pdfPill(false, 'hidden')}</span>Total <span class="wom-ti" aria-hidden="true">ⓘ</span></th>
+    <th scope="col" class="wom-c-desc"><span class="wom-thp">${pdfPill(true, '', 'Description column')}</span>Description <span class="wom-ti" aria-hidden="true">ⓘ</span></th>
+    <th scope="col" class="wom-c-qty"><span class="wom-thp">${pdfPill(true, '', 'Qty / UOM column')}</span>Qty <span class="wom-th-sub">/ UOM</span> <span class="wom-ti" aria-hidden="true">ⓘ</span></th>
+    <th scope="col" class="wom-c-cost"><span class="wom-thp">${pdfPill(false, 'hidden', 'Co. Cost column')}</span>Co. Cost <span class="wom-ti" aria-hidden="true">ⓘ</span></th>
+    <th scope="col" class="wom-c-tot"><span class="wom-thp">${pdfPill(false, 'hidden', 'Total column')}</span>Total <span class="wom-ti" aria-hidden="true">ⓘ</span></th>
   </tr></thead>`;
 }
 
@@ -243,7 +254,7 @@ export function renderWomPaper(d: WomData, s: WomState): string {
       <td class="wom-c-cost wom-priv" data-l="Co. Cost"><div class="wom-mrow"><span class="wom-cur" aria-hidden="true">$</span>${roBox(l.companyCost.toFixed(2), ' wom-in-num')}</div><button type="button" class="wom-price" data-wom-honest="price" title="Click to edit price &amp; margin">$ Price ${fmtMoney(l.retailPrice)}</button></td>
       <td class="wom-c-tot wom-priv" data-l="Total"><div class="wom-mrow"><span class="wom-cur is-g" aria-hidden="true">$</span>${roBox(laborLineCost(l).toFixed(2), ' wom-in-num is-g')}</div></td>
     </tr>`).join('');
-  const secFoot = `<div class="wom-addrow"><button type="button" class="wom-addline" data-wom-honest="addLine">+ Add line item</button></div><div class="wom-sectot"><span>Section totals</span>${pdfPill(false, 'hidden')}</div>`;
+  const secFoot = `<div class="wom-addrow"><button type="button" class="wom-addline" data-wom-honest="addLine">+ Add line item</button></div><div class="wom-sectot"><span>Section totals</span>${pdfPill(false, 'hidden', 'Section totals')}</div>`;
   return `<div class="wom-p-top">
       <div class="wom-p-co">
         <div class="wom-logo">${PINYON_LOGO}<span class="wom-logo-t"><b>Pinyon</b><small>Flooring Co.</small></span></div>
@@ -751,7 +762,11 @@ function initOne(root: HTMLElement): void {
           <div class="a-field" data-tp-chk hidden><label for="wom-tp-chk">Check #</label><input class="a-input" id="wom-tp-chk" type="text" placeholder="e.g. 1042" autocomplete="off"></div>
           <div class="a-field"><label for="wom-tp-date">Date</label><input class="a-input" id="wom-tp-date" type="date" value="${s.today}"></div>
         </div>
-        <div id="wom-pane-card" role="tabpanel" aria-labelledby="wom-tab-card" class="wom-pane" hidden><div class="wom-cardbox"><span class="a-label">Card</span><p>${esc(HONEST.card)}</p></div></div></div>`
+        <div id="wom-pane-card" role="tabpanel" aria-labelledby="wom-tab-card" class="wom-pane" hidden>
+          <div class="wom-cardrow"><div class="wom-cardcol"><label class="a-label" for="wom-tp-camt">Amount</label><span class="wom-camt"><span aria-hidden="true">$</span><input class="a-input num" id="wom-tp-camt" type="number" step="0.01" min="0.50" inputmode="decimal" value="${Math.max(0.5, amt).toFixed(2)}"></span></div>
+          <div class="wom-cardcol"><span class="a-label">Customer</span><div class="wom-cname2">${esc(d.customer.name)}</div>${d.customer.email ? `<div class="wom-cmail">${esc(d.customer.email)}</div>` : ''}</div></div>
+          <div class="wom-cardbox"><p>${esc(HONEST.card)}</p></div>
+        </div></div>`
       + '<div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Cancel</button><button type="button" class="a-btn a-primary" data-tp-save>Record Payment</button></div>',
       { labelledBy: 'wom-tp-h', width: 480, focus: '#wom-tp-amt' },
     );
@@ -775,7 +790,13 @@ function initOne(root: HTMLElement): void {
     box.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest('button');
       if (!t) return;
-      if (t.matches('[data-tp-set]')) { amtEl.value = t.dataset.tpSet!; amtEl.focus(); return; }
+      if (t.matches('[data-tp-set]')) {
+        // _takePaySetAmt: the card's amount follows, never below $0.50.
+        amtEl.value = t.dataset.tpSet!;
+        box.querySelector<HTMLInputElement>('#wom-tp-camt')!.value = Math.max(0.5, Number(t.dataset.tpSet)).toFixed(2);
+        amtEl.focus();
+        return;
+      }
       if (t.matches('[data-tp-tab]')) { setTab(t.dataset.tpTab!); return; }
       if (!t.matches('[data-tp-save]')) return;
       const a = paymentAmount(amtEl.value);
@@ -831,6 +852,7 @@ function initOne(root: HTMLElement): void {
       rows: [{ amount: owed, estText: `est. ${fmtMoney(owed)}`, costIds: [], ticked: true, pre: true, note: '' }],
       closesJob: pre,
       checkTaken: () => null,
+      checkOnFile: () => null,
       record: (spec) => {
         const row = spec.lines.filter((l) => l.kind === 'labor').reduce((t, l) => t + l.amount, 0);
         const other = spec.lines.filter((l) => l.kind === 'other').reduce((t, l) => t + l.amount, 0);
@@ -845,32 +867,71 @@ function initOne(root: HTMLElement): void {
   }
 
   // ------------------------------------------------------ the bell's notice --
-  function openJobToday(): void {
+  /** The bell's panel: open under the bell, closed by Escape, a click outside, or opening the notice. */
+  function bellPanel(open?: boolean): void {
+    const bell = bellSlot.querySelector<HTMLElement>('[data-wom-bell]');
+    const np = bellSlot.querySelector<HTMLElement>('[data-wom-np]');
+    if (!bell || !np) return;
+    const on = open ?? np.hidden;
+    np.hidden = !on;
+    bell.setAttribute('aria-expanded', String(on));
+    if (on) (np.querySelector<HTMLElement>('[data-wom-notice]') ?? np).focus?.({ preventScroll: true });
+  }
+  document.addEventListener('click', (e) => {
+    const np = bellSlot.querySelector<HTMLElement>('[data-wom-np]');
+    if (np && !np.hidden && !bellSlot.contains(e.target as Node)) bellPanel(false);
+  });
+  bellSlot.addEventListener('keydown', (e) => {
+    if ((e as KeyboardEvent).key !== 'Escape') return;
+    const np = bellSlot.querySelector<HTMLElement>('[data-wom-np]');
+    if (!np || np.hidden) return;
+    e.stopPropagation();
+    bellPanel(false);
+    bellSlot.querySelector<HTMLElement>('[data-wom-bell]')?.focus();
+  });
+
+  /** The notice's window (`openNotificationDetailModal`, the job types): what the app shows and offers. */
+  function openNotice(): void {
     const n = womNotice(d, s);
-    if (!n) { say(HONEST.bell!); return; }
+    if (!n) return;
     const crew = d.installers.find((p) => p.id === s.crew);
-    const today = n.kind === 'job-today';
+    const urg = womNoticeUrgency(n);
     const row = (k: string, v: string) => `<div class="wom-nd-row"><span class="wom-nd-k">${k}</span><span class="wom-nd-v">${v}</span></div>`;
-    const when = s.start ? `${fmtDate(s.start)}${s.end && s.end !== s.start ? ` – ${fmtDate(s.end)}` : ''}${today ? ' (today)' : ''}` : 'Not scheduled yet';
-    const urg = today ? 'Due today' : n.kind === 'job-overdue' ? 'Overdue' : n.kind === 'job-scheduled' ? n.title.slice(n.title.lastIndexOf('— ') + 2).replace(/^in /, 'In ').replace(/^tomorrow$/, 'Tomorrow') : 'Needs a date';
-    const acts = today
-      ? `${s.status === 'scheduled' ? `<button type="button" class="a-btn a-btn-sm a-primary" data-nd-start>${d.icons.play} Mark In Progress</button>` : ''}<button type="button" class="a-btn a-btn-sm a-success" data-nd-done>✅ Mark Complete</button>`
-      : n.kind === 'job-needs-schedule' ? '<button type="button" class="a-btn a-btn-sm a-primary" data-nd-sched>📅 Schedule Install</button>' : '';
+    const whenCls = n.kind === 'job-overdue' ? 'wom-nd-late' : n.kind === 'job-today' ? 'wom-today' : n.kind === 'job-scheduled' ? 'wom-nd-soon' : 'wom-muted';
+    // _ndRangeInputs: Start "to" End; the end keeps the job's days on site and moves with the start.
+    const from = n.kind === 'job-scheduled' ? s.start : s.today;
+    let days = n.kind === 'job-needs-schedule' ? 1 : Math.max(1, s.start && s.end ? installSpan(s.start, s.end).days ?? 1 : 1);
+    const range = `<input type="date" class="a-input wom-nd-date" id="wom-nd-start" value="${from}" title="Start date" aria-label="Start date"><span class="wom-muted">to</span><input type="date" class="a-input wom-nd-date" id="wom-nd-end" value="${endFollowingStart(from, days)}" min="${from}" title="End date" aria-label="End date">`;
+    const btn = (cls: string, attr: string, label: string) => `<button type="button" class="a-btn a-btn-sm ${cls}" ${attr}>${label}</button>`;
+    const startBtn = s.status !== 'in_progress' ? btn('a-primary', 'data-nd-start', `${d.icons.play} Mark In Progress`) : '';
+    const startOutline = s.status !== 'in_progress' ? btn('a-outline', 'data-nd-start', `${d.icons.play} Mark In Progress`) : '';
+    const quick = n.kind === 'job-needs-schedule' ? ['Set the install dates', range + btn('a-primary', 'data-nd-set', '📅 Schedule')]
+      : n.kind === 'job-overdue' ? ['Resolve', btn('a-success', 'data-nd-done', '✅ Mark Complete') + range + btn('a-primary', 'data-nd-set', '📅 Reschedule')]
+      : n.kind === 'job-scheduled' ? ['Reschedule or update', range + btn('a-primary', 'data-nd-set', '📅 Save new date') + startOutline]
+      : ['Today\'s job', startBtn + btn('a-success', 'data-nd-done', '✅ Mark Complete')];
     const box = openModal(
-      `<div class="wom-nd-h"><span class="wom-nd-ic" aria-hidden="true">🔨</span><div><h4 id="wom-nd-t">${esc(n.title)}</h4><span class="wom-urg">${esc(urg)}</span></div><button type="button" class="a-x" data-close aria-label="Close">✕</button></div>`
-      + `<div class="a-dlg-b"><div class="wom-nd-sum">${row('Job', `<strong>${esc(d.wo)}</strong> ${pillHTML(s.status)}`) + row('Customer', `<strong>${esc(d.customer.name)}</strong> · <button type="button" class="a-link" data-wom-honest="call">${esc(d.customer.phone)}</button>`) + row('Site', esc(d.site.address)) + row('Scheduled', today ? `<span class="wom-today">${when}</span>` : esc(when)) + row('Crew', crew ? esc(crew.name) : '—') + row('Scope', esc(d.jobNotes))}</div>
-        ${acts ? `<div class="wom-nd-g"><div class="wom-nd-l">${today ? 'Today\'s job' : 'This job'}</div><div class="wom-nd-btns">${acts}</div></div>` : ''}
+      `<div class="wom-nd-h"><span class="wom-nd-ic is-p${n.priority}" aria-hidden="true">🔨</span><div><h4 id="wom-nd-t">${esc(n.title)}</h4><span class="wom-urg is-${urg.cls}">${esc(urg.label)}</span></div><button type="button" class="a-x" data-close aria-label="Close">✕</button></div>`
+      + `<div class="a-dlg-b"><div class="wom-nd-sum">${row('Job', `<strong>${esc(d.wo)}</strong> ${pillHTML(s.status)}`) + row('Customer', `<strong>${esc(d.customer.name)}</strong> · <button type="button" class="a-link" data-wom-honest="call">${esc(d.customer.phone)}</button>`) + (d.site.address ? row('Site', esc(d.site.address)) : '') + row('Scheduled', `<span class="${whenCls}">${esc(womNoticeWhen(n, s))}</span>`) + row('Crew', crew ? esc(crew.name) : '<span class="wom-nd-nocrew">⚠ No crew assigned</span>') + (d.jobNotes ? row('Scope', esc(d.jobNotes)) : '')}</div>
+        <div class="wom-nd-g"><div class="wom-nd-l">${quick[0]}</div><div class="wom-nd-btns">${quick[1]}</div></div>
         <div class="wom-nd-g"><div class="wom-nd-l">Contact ${esc(d.customer.name)}</div><div class="wom-nd-btns"><button type="button" class="a-btn a-btn-sm a-outline" data-wom-honest="call">📞 Call</button><button type="button" class="a-btn a-btn-sm a-outline" data-wom-honest="email">✉️ Email</button></div></div></div>`
       + '<div class="a-dlg-f wom-nd-f"><span class="wom-nd-fl"><button type="button" class="a-btn a-btn-sm a-outline" data-wom-honest="snooze">🕒 Snooze</button><button type="button" class="a-btn a-btn-sm a-outline" data-nd-dismiss>✕ Dismiss</button></span><button type="button" class="a-btn a-btn-sm a-outline" data-close>Close</button><button type="button" class="a-btn a-btn-sm a-primary" data-nd-open>Open Job →</button></div>',
-      { labelledBy: 'wom-nd-t', width: 560, focus: today ? (s.status === 'scheduled' ? '[data-nd-start]' : '[data-nd-done]') : n.kind === 'job-needs-schedule' ? '[data-nd-sched]' : '[data-nd-open]' },
+      { labelledBy: 'wom-nd-t', width: 560, focus: n.kind === 'job-today' ? (s.status !== 'in_progress' ? '[data-nd-start]' : '[data-nd-done]') : n.kind === 'job-overdue' ? '[data-nd-done]' : '#wom-nd-start' },
     );
+    const startEl = box.querySelector<HTMLInputElement>('#wom-nd-start');
+    const endEl = box.querySelector<HTMLInputElement>('#wom-nd-end');
+    startEl?.addEventListener('change', () => { if (!endEl) return; endEl.value = endFollowingStart(startEl.value, days); endEl.min = startEl.value || ''; });
+    endEl?.addEventListener('change', () => { const sp = installSpan(startEl?.value, endEl.value); if (sp.days !== undefined) days = sp.days; });
     box.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest('button');
       if (!t) return;
       if (t.matches('[data-nd-start]')) { closeModal(false); finish(womStart(d, s)); focusNext(); }
       else if (t.matches('[data-nd-done]')) { closeModal(false); finish(womComplete(d, s)); focusNext(); }
-      else if (t.matches('[data-nd-sched]')) { closeModal(false); openSchedule(); }
-      else if (t.matches('[data-nd-dismiss]')) { s.noticeDismissed = n.id; closeModal(false); render(); say('Notice dismissed'); focusNext(); }
+      else if (t.matches('[data-nd-set]')) {
+        const r = womNoticeSchedule(d, s, (startEl?.value ?? '') as ISODate | '', (endEl?.value ?? '') as ISODate | '');
+        if (!r.ok) { say(r.toast, r.toastKind); return; }
+        closeModal(false); finish(r); focusNext();
+      }
+      else if (t.matches('[data-nd-dismiss]')) { s.noticeDismissed = n.id; closeModal(false); render(); announce('Notice dismissed'); focusNext(); }
       else if (t.matches('[data-nd-open]')) { closeModal(false); say(HONEST.openJob!); focusNext(); }
     });
   }
@@ -885,7 +946,8 @@ function initOne(root: HTMLElement): void {
     if (b.matches('[data-wom-ro]')) { say(HONEST[b.dataset.womRo || 'ro'] ?? HONEST.ro!); return; }
     if (b.matches('[data-wom-info]')) { const [k, i] = b.dataset.womInfo!.split(':'); openInfo(k as 'mat' | 'lab', Number(i)); return; }
     if (b.matches('[data-wom-pos]')) { openOrderMaterials(); return; }
-    if (b.matches('[data-wom-bell]')) { openJobToday(); return; }
+    if (b.matches('[data-wom-bell]')) { bellPanel(); return; }
+    if (b.matches('[data-wom-notice]')) { bellPanel(false); bellSlot.querySelector<HTMLElement>('[data-wom-bell]')?.focus({ preventScroll: true }); openNotice(); return; }
     if (b.matches('[data-wom-total]')) { if (totHover.onClick() === 'toggle') toggleTotals(); return; }
     if (b.matches('[data-wom-tclose]')) { toggleTotals(false); return; }
     if (b.matches('[data-wom-task]')) {

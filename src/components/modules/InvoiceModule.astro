@@ -61,7 +61,7 @@ function lineRow(l: IvmLine): string {
 
 function bundleHtml(b: IvmBundle, i: number): string {
   return `<div class="ivm-bnd" role="group" aria-labelledby="ivm-bnd-${i}">`
-    + `<div class="ivm-bnd-head"><button type="button" class="ivm-bnd-tab" aria-label="Bundle total: hidden on the customer’s invoice"${say('In the app, this sets whether the bundle’s total shows on the customer’s invoice and PDF.')}>📦 <span class="ivm-bnd-hid">🚫 Total hidden</span> ▾</button>`
+    + `<div class="ivm-bnd-head"><button type="button" class="ivm-bnd-tab" aria-label="Bundle menu: total hidden on the customer copy"${say('In the app, this opens the bundle’s menu: Unbundle All, Show bundle total (on the customer’s invoice and PDF), Description and Delete Bundle.')}>📦 <span class="ivm-bnd-hid" title="Total hidden on the customer copy">🚫 Total hidden</span> ▾</button>`
     + `<span class="ivm-fake ivm-bnd-name" id="ivm-bnd-${i}">${esc(b.name)}</span>`
     + `<span class="ivm-bnd-al">Areas</span><span class="ivm-fake ivm-bnd-areas">${esc(b.areas)}</span></div>`
     + `<table class="ivm-lt" aria-labelledby="ivm-bnd-${i}"><colgroup><col class="ivm-w-item"><col class="ivm-w-desc"><col class="ivm-w-qty"><col class="ivm-w-price"><col class="ivm-w-total"></colgroup>`
@@ -89,21 +89,21 @@ const officeHtml = `
   <div class="ivm-r1">
     <div class="ivm-who">
       <button type="button" class="ivm-back"${say('In the app, ← Back returns to the invoice list.')}>← Back</button>
-      <button type="button" class="ivm-cust" title="${esc(d.customer)}"${say(`In the app, the customer chip opens ${d.customer}’s account.`)}><span class="ivm-cust-av" aria-hidden="true">${esc(d.initials)}</span><span class="ivm-cust-name">${esc(d.customer)}</span><span class="ivm-ctag">Customer</span></button>
-      <button type="button" class="ivm-eye" aria-label="Opened 0 times"${say('In the app, 👁 lists each time the customer opened the live invoice.')}>👁 0</button>
+      <button type="button" class="ivm-cust" title="Open ${esc(d.customer)}"${say(`In the app, the customer chip opens ${d.customer}’s account.`)}><span class="ivm-cust-av" aria-hidden="true">${esc(d.initials)}</span><span class="ivm-cust-name">${esc(d.customer)}</span><span class="ivm-ctag">Customer</span></button>
+      <button type="button" class="ivm-eye" aria-label="Not viewed yet, 0 views" title="Click for sends, views and PDFs"${say('In the app, 👁 lists this invoice’s sends, the customer’s views of the live invoice and every PDF made — none yet.')}>👁 0</button>
     </div>
     <div class="ivm-tools">
       <button type="button" class="ivm-hbtn ivm-final" data-ivm-final aria-pressed="false" title="${esc(FINAL_TITLE)}">☐ Final Invoice</button>
-      <button type="button" class="ivm-hbtn"${say('In the app, Share opens Preview PDF, Export PDF, Email, SMS and Copy Customer Link.')}>📤 Share <span class="ivm-caret" aria-hidden="true">▾</span></button>
-      <button type="button" class="ivm-hbtn ivm-save" data-ivm-save title="Save this invoice and snapshot a version">💾 Save</button>
-      <button type="button" class="ivm-gearbtn" aria-label="Invoice settings"${say('In the app, ⚙ links to the project, quote and work order, and holds Change amount due now…, Duplicate, Discard changes and Delete.')}>${IVM_SVG.gear}</button>
+      <button type="button" class="ivm-hbtn" title="Share this invoice"${say('In the app, Share opens Preview PDF, Export PDF, Email, SMS, Email to a teammate and Copy Customer Link.')}>📤 Share <span class="ivm-caret" aria-hidden="true">▾</span></button>
+      <button type="button" class="ivm-hbtn ivm-save" data-ivm-save title="Save changes + add a version snapshot to history (keeps the last 3)">💾 Save</button>
+      <button type="button" class="ivm-gearbtn" aria-label="Invoice settings" title="Settings"${say('In the app, ⚙ links to the quote, the work order and its Job Costing, and holds Move to project…, Paper view, Change amount due now…, Duplicate, Discard changes and Delete.')}>${IVM_SVG.gear}</button>
     </div>
   </div>
   <div class="ivm-r2">
     <div class="ivm-money-col">
       <div class="ivm-r2-act" data-ivm-act>${renderIvmAct(d, s)}</div>
       <div class="ivm-r2-due">
-        <button type="button" class="ivm-due" data-ivm-duebtn aria-expanded="false" aria-controls="ivm-break" title="Show the invoice totals">${renderIvmHeadDue(d, s)}</button>
+        <button type="button" class="ivm-due" data-ivm-duebtn aria-expanded="false" aria-controls="ivm-break" title="Hover or click to see the breakdown">${renderIvmHeadDue(d, s)}</button>
         <div class="ivm-break" id="ivm-break" data-ivm-break role="region" aria-label="Invoice totals" hidden></div>
       </div>
     </div>
@@ -114,8 +114,8 @@ const officeHtml = `
     <span class="ivm-r2-pad" aria-hidden="true"></span>
   </div>
   <div class="ivm-r3">
-    <div class="ivm-undo" role="group" aria-label="Undo and redo"><button type="button" disabled aria-label="Undo" title="Undo">${IVM_SVG.undo}</button><button type="button" disabled aria-label="Redo" title="Redo">${IVM_SVG.redo}</button></div>
-    <span class="ivm-docname" title="Document name">${esc(d.docName)}</span>
+    <div class="ivm-undo" role="group" aria-label="Undo and redo"><button type="button" disabled aria-label="Undo" title="Nothing to undo yet">${IVM_SVG.undo}</button><button type="button" disabled aria-label="Redo" title="Nothing to redo">${IVM_SVG.redo}</button></div>
+    <span class="ivm-docname">${esc(d.docName)}</span>
     <button type="button" class="ivm-cardsw" role="switch" aria-checked="true" data-ivm-card title="${esc(cardTitle(false))}"><span class="ivm-cardsw-t">💳 Card payments</span><span class="ivm-sw-track" aria-hidden="true"><span class="ivm-sw-knob"></span></span></button>
   </div>
 </div>
@@ -685,8 +685,14 @@ const officeHtml = `
   .ivm-tp-tabs { margin-bottom: 14px; }
   /* Record Payment / Charge Card, as the work order's Take Payment (the card tab says why it cannot charge here). */
   .ivm-tp-pane { display: grid; gap: 12px; }
-  .ivm-tp-cardbox { display: grid; gap: 6px; padding: 12px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #fafbfc; }
+  .ivm-tp-cardbox { display: grid; align-content: center; gap: 6px; min-height: 120px; padding: 12px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #fafbfc; }
   .ivm-tp-cardbox p { margin: 0; font-size: 13px; line-height: 1.5; color: #4b5563; }
+  .ivm-tp-cardrow { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+  .ivm-tp-cardcol { display: grid; flex: 1 1 140px; align-content: start; gap: 3px; min-width: 140px; }
+  .ivm-tp-camt { display: flex; align-items: center; gap: 4px; color: #6b7280; }
+  .ivm-tp-camt .a-input { width: 120px; font-size: 18px; font-weight: 700; }
+  .ivm-tp-cname { font-size: 13px; font-weight: 600; }
+  .ivm-tp-cmail { font-size: 11px; color: #6b7280; }
   .ivm-dn-line { margin: 0 0 12px; color: #374151; font-size: 13px; line-height: 1.5; }
   .ivm-dn-help { margin: 6px 0 0; color: #4b5563; font-size: 12.5px; line-height: 1.5; }
   .ivm-dn-err { margin: 8px 0 0; color: var(--ivm-red); font-size: 12.5px; }

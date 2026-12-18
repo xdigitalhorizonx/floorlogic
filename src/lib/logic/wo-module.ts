@@ -16,7 +16,7 @@
  * Imported by direct path (not through ./index) — it is the module's own helper.
  */
 import {
-  WO_LABELS, woPrimaryAction, woTransition, autoAdvance, installSpan, orderMaterials, saveSchedule,
+  WO_LABELS, woPrimaryAction, woTransition, autoAdvance, installSpan, installRangeLabel, orderMaterials, saveSchedule,
   orderMaterialsLineDefaults, nextJobPONumber, completeToast, startedToast,
 } from './wo-stages';
 import type { WoStatus, WoPrimary, WoMaterialLine } from './wo-stages';
@@ -322,6 +322,46 @@ export interface WomNotice {
   sub: string;
   /** Short words for the bell's label ("1 new — Upcoming job"). */
   label: string;
+  /** The app's priority: 1 overdue, 2 needs doing today (ready to schedule, job today), 3 coming up. */
+  priority: 1 | 2 | 3;
+  /** The date the app stamps on the row when it has no first-seen time (`n.date`). */
+  date: ISODate;
+}
+
+/**
+ * The detail window's heading badge (`openNotificationDetailModal`): by priority, never by type —
+ * so "Schedule: …" reads "Due today" like "Job today: …", and an upcoming job "Coming up".
+ */
+export function womNoticeUrgency(n: Pick<WomNotice, 'priority'>): { cls: 'overdue' | 'today' | 'soon'; label: string } {
+  return n.priority === 1 ? { cls: 'overdue', label: 'Overdue' } : n.priority === 2 ? { cls: 'today', label: 'Due today' } : { cls: 'soon', label: 'Coming up' };
+}
+
+/**
+ * The detail window's "Scheduled" value: the start date alone (never the range), with how far
+ * it is — "(3 days ago)", "(today)", "(in 5 days)" — and "Not scheduled yet" on a "Schedule:" notice.
+ */
+export function womNoticeWhen(n: Pick<WomNotice, 'kind'>, s: Pick<WomState, 'start' | 'today'>): string {
+  if (n.kind === 'job-needs-schedule' || !s.start) return 'Not scheduled yet';
+  if (n.kind === 'job-overdue') { const days = daysBetween(s.start, s.today); return `${fmtDate(s.start)} (${days} day${days === 1 ? '' : 's'} ago)`; }
+  if (n.kind === 'job-today') return `${fmtDate(s.start)} (today)`;
+  const days = s.start > s.today ? daysBetween(s.today, s.start) : 0;
+  return `${fmtDate(s.start)} (${days ? `in ${days} day${days === 1 ? '' : 's'}` : 'today'})`;
+}
+
+/**
+ * The notice window's own date pair + "📅 Schedule" / "📅 Reschedule" / "📅 Save new date"
+ * (`_ndSetJobSchedule`): start and end save as a pair; a Ready to Schedule job becomes Scheduled.
+ * No installer is set here — the app leaves the crew as it was.
+ */
+export function womNoticeSchedule(d: WomData, s: WomState, start: ISODate | '', end: ISODate | ''): WomStep {
+  if (!start) return { ok: false, toast: 'Pick a date', toastKind: 'warning' };
+  const span = installSpan(start, end);
+  if (span.error !== undefined) return { ok: false, toast: span.error, toastKind: 'warning' };
+  s.start = start;
+  s.end = end as ISODate;
+  if (s.status === 'ready_to_schedule') womSetStatus(s, 'scheduled');
+  const swept = womSweep(d, s);
+  return { ok: true, toast: `📅 ${d.wo} scheduled for ${installRangeLabel(start, span.days)}`, notes: swept ? [swept] : [] };
 }
 
 /** How far ahead the bell lists a scheduled job (the app's default look-ahead for "job-scheduled"). */
@@ -332,6 +372,7 @@ export const WOM_NOTICE_LEAD_DAYS = 7;
  * Scheduled with the start already past → "Job overdue: <address>"; Ready to Schedule →
  * "Schedule: <address>"; Scheduled and starting today → "Job today: <address>"; starting within
  * the next 7 days → "<address> — in N days" (an upcoming job). Null otherwise, or once dismissed.
+ * Ids are the app's — type + job — so a dismissed notice stays gone until the job's notice changes type.
  */
 export function womNotice(d: WomData, s: WomState): WomNotice | null {
   const addr = d.site.address;
@@ -340,16 +381,16 @@ export function womNotice(d: WomData, s: WomState): WomNotice | null {
   let n: WomNotice | null = null;
   if (s.status === 'scheduled' && s.start && s.start < s.today) {
     const days = daysBetween(s.start, s.today);
-    n = { kind: 'job-overdue', id: `job-overdue-${s.start}`, title: `Job overdue: ${addr}`, sub: `${sp}scheduled ${days} day${days === 1 ? '' : 's'} ago — not yet complete`, label: 'Job overdue' };
+    n = { kind: 'job-overdue', id: `job-overdue-${d.wo}`, title: `Job overdue: ${addr}`, sub: `${sp}scheduled ${days} day${days === 1 ? '' : 's'} ago — not yet complete`, label: 'Job overdue', priority: 1, date: s.start };
   } else if (s.status === 'ready_to_schedule') {
-    n = { kind: 'job-needs-schedule', id: 'job-needs-schedule', title: `Schedule: ${addr}`, sub: `${sp}materials ready`, label: 'Schedule this job' };
+    n = { kind: 'job-needs-schedule', id: `job-needs-schedule-${d.wo}`, title: `Schedule: ${addr}`, sub: `${sp}materials ready`, label: 'Job ready to schedule', priority: 2, date: d.issued };
   } else if (s.status === 'scheduled' && s.start && s.start === s.today) {
-    n = { kind: 'job-today', id: `job-today-${s.start}`, title: `Job today: ${addr}`, sub: `${sp}${crew}`, label: 'Job today' };
+    n = { kind: 'job-today', id: `job-today-${d.wo}`, title: `Job today: ${addr}`, sub: `${sp}${crew}`, label: 'Job today', priority: 2, date: s.today };
   } else if ((['order_materials', 'materials_ordered', 'scheduled', 'in_progress'] as WoStatus[]).includes(s.status) && s.start && s.start > s.today) {
     const days = daysBetween(s.today, s.start);
     if (days <= WOM_NOTICE_LEAD_DAYS) {
       const due = days === 1 ? 'tomorrow' : `in ${days} days`;
-      n = { kind: 'job-scheduled', id: `job-scheduled-${s.start}-${s.today}`, title: `${addr} — ${due}`, sub: `${sp}${crew}`, label: 'Upcoming job' };
+      n = { kind: 'job-scheduled', id: `job-scheduled-${d.wo}`, title: `${addr} — ${due}`, sub: `${sp}${crew}`, label: 'Upcoming job', priority: 3, date: s.start };
     }
   }
   return n && n.id !== s.noticeDismissed ? n : null;

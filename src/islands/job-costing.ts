@@ -27,13 +27,14 @@ import {
   PAY_METHODS, CHECK_HINT, isCheckMethod, suggestedCheckNumber, kindMeta, recordedTotals, laborOwed, poRecordedLine, byRecordedOrder,
   paymentPillText, paymentPillTitle, settledDeleteRefusal, settledBy, payoutLaborRows, payoutRowTicked, costPaidLabel, woMarkAsPaid,
   markJobPaid, joinPayment, jobCostCheckConfirm, updatePersonPayment, editCheckTakenConfirm, estLaborOwed, recordPersonPayment,
-  paymentRecordedToast, jobCostPayNote, suppliesAddedToast, checkTakenConfirm, voidPrompt, voidPersonPayment, paymentVoidedToast,
+  paymentRecordedToast, jobCostPayNote, suppliesAddedToast, checkTakenConfirm, checkOnFile, voidPrompt, voidPersonPayment, paymentVoidedToast,
   nextCostNumber,
 } from '../lib/logic/costing-module';
 import type { CmBook, CmCost, CmPayment, CmRegister, CmPaySpecLine } from '../lib/logic/costing-module';
 import { iconSvg, withAppIcons } from '../data/modules/app-icons';
 import { appToaster } from '../data/modules/app-toast';
-import { openPayoutWindow, showCheckPreview } from './payout-window';
+import { openPayoutWindow, showCheckPreview, checkPaneHTML, paintCheckPane } from './payout-window';
+import { checkPane } from '../lib/logic/check-preview';
 import type { CheckInput } from '../lib/logic/check-preview';
 
 // ------------------------------------------------------------------ data --
@@ -597,6 +598,7 @@ function initOne(root: HTMLElement): void {
       rows: payoutLaborRows(book, person.id, opts).map((r) => ({ amount: r.amount, estText: r.estText, costIds: r.costIds, ticked: payoutRowTicked(r, opts), pre: r.preselected, note: r.note })),
       closesJob: job.status === 'ready_to_be_paid' || opts.preselect,
       checkTaken: (method, ref) => checkTakenConfirm(s.book, method, ref),
+      checkOnFile: (ref) => checkOnFile(s.book, ref),
       record: (spec) => {
         const r = recordPersonPayment(s.book, { personId: person.id, personName: person.name, source: 'manual', today: d.today, ...spec });
         if ('error' in r) return r.error;
@@ -616,7 +618,7 @@ function initOne(root: HTMLElement): void {
     return {
       number: (edit.ref ?? p.checkNumber).trim(), payee: edit.payee ?? p.payee, personName: p.personName, amount: p.amount,
       date: edit.date || p.payDate, memo: edit.memo ?? p.memo,
-      lines: p.lines.map((l) => ({ kind: l.kind, jobNumber: l.jobNumber, description: l.description, amount: l.amount })),
+      lines: p.lines.map((l) => ({ kind: l.kind, label: l.kind === 'labor' && l.jobNumber ? d.address : '', jobNumber: l.jobNumber, description: l.description, amount: l.amount })),
     };
   }
   function openPayment(id: string): void {
@@ -646,7 +648,7 @@ function initOne(root: HTMLElement): void {
       + (isVoid ? '' : '<button type="button" class="a-btn a-danger jcm-mr-auto" data-pp-void title="The labor goes back to owed; the check number stays on file as void">Void</button>')
       + '<button type="button" class="a-btn a-outline" data-close>Close</button>'
       + (isVoid ? '' : '<button type="button" class="a-btn a-outline" data-pp-edit>✏️ Edit details</button>')
-      + (!isVoid && isCheck ? '<button type="button" class="a-btn a-outline" data-pp-preview title="See the check and its stubs — nothing is printed">👁 Preview check</button>' : '')
+      + (!isVoid && isCheck ? '<button type="button" class="a-btn a-outline" data-pp-preview title="See the check as it prints, to scale">👁 Preview check</button>' : '')
       + (!isVoid && isCheck ? '<button type="button" class="a-btn a-primary" data-soon="print">🖨️ Print check</button>' : '')
       + '</div>';
     const box = openModal(html, { width: 640, focus: '[data-close].a-btn' });
@@ -654,9 +656,23 @@ function initOne(root: HTMLElement): void {
       const t = e.target as HTMLElement;
       if (t.closest('[data-pp-job]')) { closeModal(true, titleEl()); return; }
       if (t.closest('[data-pp-edit]')) { openPaymentEdit(p.id); return; }
-      if (t.closest('[data-pp-preview]')) { showCheckPreview(box, paymentCheck(p, {}), 'jcm-dlg-t', t.closest<HTMLElement>('[data-pp-preview]'), ic); return; }
+      if (t.closest('[data-pp-preview]')) { openPaymentCheck(p.id); return; }
       if (t.closest('[data-pp-void]')) void doVoid(p);
     });
+  }
+  /** `openPpCheckPreview(id, {back:true})`: a recorded payment's check, in a window of its own. */
+  function openPaymentCheck(id: string): void {
+    const p = s.book.payments.find((x) => x.id === id);
+    if (!p) return;
+    const v = checkPane(paymentCheck(p, {}), { unsaved: false, onFile: true });
+    const html = `<div class="a-dlg-h"><h4 id="jcm-dlg-t">👁 Payment ${esc(p.number)} — ${esc(p.personName)}</h4><button type="button" class="a-x" data-close aria-label="Close">✕</button></div>`
+      + `<div class="a-dlg-b pw-ckp">${checkPaneHTML(v, false)}</div>`
+      + '<div class="a-dlg-f"><button type="button" class="a-btn a-outline jcm-mr-auto" data-pc-back>← Back to payment</button>'
+      + (p.status !== 'void' && v.sheet ? '<button type="button" class="a-btn a-primary" data-soon="print">🖨️ Print check</button>' : '')
+      + '</div>';
+    const box = openModal(html, { width: 900, focus: '[data-pc-back]' });
+    paintCheckPane(box.querySelector<HTMLElement>('.pw-ckp')!, v, ic);
+    box.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-pc-back]')) openPayment(p.id); });
   }
   async function doVoid(p: CmPayment): Promise<void> {
     const reason = await promptAsk(voidPrompt(p), 'Reason (optional)');
@@ -692,7 +708,12 @@ function initOne(root: HTMLElement): void {
     box.addEventListener('click', async (e) => {
       const t = e.target as HTMLElement;
       if (t.closest('[data-pe-cancel]')) { openPayment(p.id); return; }
-      if (t.closest('[data-pe-preview]')) { showCheckPreview(box, paymentCheck(p, { date: v('[data-pe-date]') as ISODate, ref: v('[data-pe-ref]'), payee: v('[data-pe-payee]'), memo: v('[data-pe-memo]') }), 'jcm-dlg-t', prevBtn, ic); return; }
+      if (t.closest('[data-pe-preview]')) {
+        // `ppePreviewCheck`: the payment as Save Changes would leave it.
+        const check = paymentCheck(p, { date: v('[data-pe-date]') as ISODate, ref: v('[data-pe-ref]'), payee: v('[data-pe-payee]'), memo: v('[data-pe-memo]') });
+        showCheckPreview(box, checkPane(check, { unsaved: false, onFile: false, taken: checkOnFile(s.book, check.number, p.id) }), prevBtn, ic);
+        return;
+      }
       if (!t.closest('[data-pe-save]')) return;
       const method = v('[data-pe-method]');
       const ref = v('[data-pe-ref]');

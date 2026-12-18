@@ -564,7 +564,11 @@ function initOne(root: HTMLElement): void {
         <div class="a-field" data-tp-chk hidden><label for="ivm-tp-chk">Check #</label><input class="a-input" id="ivm-tp-chk" type="text" placeholder="e.g. 1042" autocomplete="off"></div>
         <div class="a-field"><label for="ivm-tp-date">Date</label><input class="a-input" id="ivm-tp-date" type="date" value="${ivmToday(d, s)}"></div>
         </div>
-        <div id="ivm-pane-card" role="tabpanel" aria-labelledby="ivm-tab-card" class="ivm-tp-pane" hidden><div class="ivm-tp-cardbox"><span class="a-label">Card</span><p>${esc(CARD_CHARGE_NOTE)}</p></div></div>
+        <div id="ivm-pane-card" role="tabpanel" aria-labelledby="ivm-tab-card" class="ivm-tp-pane" hidden>
+          <div class="ivm-tp-cardrow"><div class="ivm-tp-cardcol"><label class="a-label" for="ivm-tp-camt">Amount</label><span class="ivm-tp-camt"><span aria-hidden="true">$</span><input class="a-input num" id="ivm-tp-camt" type="number" step="0.01" min="0.50" inputmode="decimal" value="${Math.max(0.5, v.amount).toFixed(2)}"></span></div>
+          <div class="ivm-tp-cardcol"><span class="a-label">Customer</span><div class="ivm-tp-cname">${esc(d.customer)}</div>${d.email ? `<div class="ivm-tp-cmail">${esc(d.email)}</div>` : ''}</div></div>
+          <div class="ivm-tp-cardbox"><p>${esc(CARD_CHARGE_NOTE)}</p></div>
+        </div>
       </div>
       <div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Cancel</button><button type="button" class="a-btn a-primary" data-tp-save>Record Payment</button></div>`, 'ivm-tp-h', '560px');
     const amtIn = box.querySelector<HTMLInputElement>('#ivm-tp-amt')!;
@@ -593,8 +597,10 @@ function initOne(root: HTMLElement): void {
       if (b.matches('[data-close]')) { closeModal(); return; }
       if (b.matches('[data-tp-tab]')) { setTab(b.dataset.tpTab!); return; }
       if (b.matches('[data-tp-set]')) {
-        // _takePaySetAmt: rounded, never below zero.
-        amtIn.value = Math.max(0, round2(Number(b.dataset.tpSet))).toFixed(2);
+        // _takePaySetAmt: rounded, never below zero; the card's amount never below $0.50.
+        const n = Math.max(0, round2(Number(b.dataset.tpSet)));
+        amtIn.value = n.toFixed(2);
+        box.querySelector<HTMLInputElement>('#ivm-tp-camt')!.value = Math.max(0.5, n).toFixed(2);
         amtIn.focus();
         return;
       }
