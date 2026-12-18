@@ -34,8 +34,10 @@ describe('fictional shop + people', () => {
   });
 
   it('shop, reps, installers', () => {
-    expect(shop).toEqual({ name: 'Pinyon Flooring Co.', address: '4120 Sierra Commerce Way', city: 'Reno, NV 89502', phone: '(775) 555-0140', email: 'office@pinyon.test' });
-    expect(reps.map((r) => [r.id, r.name, r.initials])).toEqual([['ct-rep-1', 'Dale Whitaker', 'DW'], ['ct-rep-2', 'Marisol Vega', 'MV']]);
+    expect(shop).toEqual({ name: 'Pinyon Flooring Co.', address: '4120 Sierra Commerce Way', city: 'Reno, NV 89502', phone: '(775) 555-0140', email: 'office@pinyon.test', website: 'pinyon.test', license: 'NV #0074221' });
+    expect(reps.map((r) => [r.id, r.name, r.initials])).toEqual([['ct-rep-1', 'Dale Whitaker', 'DW'], ['ct-rep-2', 'Marisol Vega', 'MV'], ['ct-rep-3', 'Jeff Bozos', 'JB']]);
+    // Jeff Bozos is QT-5981's rep, kept by the owner's decision; his email and rate are sample values like the others'.
+    expect(reps.map((r) => [r.email, r.commissionRate])).toEqual([['dale@pinyon.test', 8], ['marisol@pinyon.test', 8], ['jeff@pinyon.test', 8]]);
     expect(installers).toEqual([{ id: 'ct-ins-1', name: 'Ruben Ortiz', trade: 'Installer' }, { id: 'ct-ins-2', name: 'Tanner Cole', trade: 'Installer' }]);
   });
 
@@ -87,10 +89,11 @@ describe('leads mirror the demo seed', () => {
   });
 
   it('dates hang off DEMO_TODAY', () => {
-    expect(DEMO_TODAY).toBe('2026-10-14');
-    expect(demoDate(1)).toBe('2026-10-15');
+    // Thursday, December 17, 2026: QT-5981's issue day (the Chuck Miller story).
+    expect(DEMO_TODAY).toBe('2026-12-17');
+    expect(demoDate(1)).toBe('2026-12-18');
     const l = leads.find((x) => x.number === 'LD-056')!;
-    expect(l).toMatchObject({ createdAt: '2026-10-06', siteSurveyDate: '2026-10-12', followUpDate: '2026-10-15', quoteCount: 1, sampleCount: 1, type: 'Retail', city: 'Reno, NV' });
+    expect(l).toMatchObject({ createdAt: '2026-12-09', siteSurveyDate: '2026-12-15', followUpDate: '2026-12-18', quoteCount: 1, sampleCount: 1, type: 'Retail', city: 'Reno, NV' });
     expect(leads.find((x) => x.number === 'LD-051')!.stageAgeDays).toBe(0);
     expect(leads.filter((x) => x.number !== 'LD-051').every((x) => x.stageAgeDays === 1)).toBe(true);
     for (const x of leads) expect(LEAD_STATUSES).toContain(x.status);
@@ -216,7 +219,7 @@ describe('the thread: LD-056 → QT-330 → WO-330 / IN-330 → job costing', ()
   it('work order walks every stage, ending Paid', () => {
     // Ordering every line at once skips Materials Ordered (straight to Ready to Schedule), as the October app does.
     expect(thread.workOrder.history.map((h) => h.status)).toEqual(WO_SEQUENCE.filter((s) => s !== 'materials_ordered'));
-    expect(thread.workOrder.scheduledEndDate).toBe('2026-10-22');
+    expect(thread.workOrder.scheduledEndDate).toBe(demoDate(8));
     expect(thread.workOrder.status).toBe('paid');
     expect(thread.workOrder.installerId).toBe('ct-ins-1');
     expect(thread.workOrder.history[0]!.note).toBe('Quote QT-330 approved! Work Order WO-330 & Invoice IN-330 created.');

@@ -111,4 +111,10 @@ describe('weekday dates', () => {
     expect(fmtWeekdayShort('')).toBe('');
     expect(fmtWeekdayShort('soon')).toBe('');
   });
+  it('statusBarTime: a phone status bar\'s "12:23" from shop wall-clock time', async () => {
+    const { statusBarTime } = await import('../../src/lib/logic');
+    expect(['2026-12-17T12:23', '2026-12-17T09:05', '2026-12-17T00:10', '2026-12-17T13:05', '2026-12-17T23:59'].map(statusBarTime)).toEqual(['12:23', '9:05', '12:10', '1:05', '11:59']);
+    expect(statusBarTime('2026-12-17')).toBe('');
+    expect(statusBarTime(null)).toBe('');
+  });
 });

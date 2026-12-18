@@ -1,61 +1,50 @@
 ---
 /**
- * "Run the install" — WO-330's header and the app's one status-driven button (renderJobDetail,
- * main L16824-16922) in today's sequence, with the Projects pipeline above it and a demo clock
- * beside it (the app completes the job itself the day after the install ends). Server-renders
- * the starting picture (Order Materials); the island (src/islands/wo-button.ts) walks it.
+ * "Run the install" — FloorLogic's work-order page for WO-5981 (landmark-flooring-app 355eda6,
+ * renderJobDetail) right after QT-5981 was approved and converted: the header with its one
+ * status-driven button, the paper (Pinyon's letterhead, site, materials, labor, notes, totals),
+ * the job tasks and internal notes. A demo clock outside the frame runs the story's days and shows
+ * the stock the job holds. Server-renders the start (Order Materials); src/islands/wo-button.ts
+ * makes it live.
  */
-import { workOrderData as data } from '../../data/modules/work-order';
-import { fmtMoney } from '../../lib/logic';
-import { womInitialState, womPill, renderWomActions, renderWomBoard, renderWomMeta, renderWomMats, renderWomClock } from '../../islands/wo-button';
+import { workOrderData as d } from '../../data/modules/work-order';
+import { womInitialState } from '../../lib/logic/wo-module';
+import { fmtDate, fmtWeekdayShort } from '../../lib/logic';
+import { renderWomHeader, renderWomPaper, renderWomTasks, renderWomClock, renderWomBell } from '../../islands/wo-button';
 import { appRailHtml, withAppIcons } from '../../data/modules/app-icons';
 
-const s = womInitialState(data);
-const pill = womPill(s.status);
-const json = JSON.stringify(data).replace(/</g, '\\u003c');
-const matCost = data.lines.reduce((a, l) => a + l.qty * l.cost, 0);
+const s = womInitialState(d);
+const json = JSON.stringify(d).replace(/</g, '\\u003c');
+const short = (iso: string) => fmtDate(iso).replace(/, \d{4}$/, '');
 ---
 <article class="mod wom" aria-labelledby="wom-title" data-wom>
   <header class="mod-head">
-    <div><span class="mod-kicker">Run the install</span><h3 id="wom-title">One button runs the job.</h3></div>
-    <p class="mod-task" data-task>Try it: press the work order’s button until the job is paid.</p>
+    <div><span class="mod-kicker">Run the install</span><h3 id="wom-title">One work order runs the job, from materials to paid.</h3></div>
+    <p class="mod-task" data-task>Try it: press WO-5981’s status button until the job is paid.</p>
   </header>
 
-  <div class="mod-ctl wom-clock" data-wom-clock set:html={renderWomClock(data, s)} />
+  <div class="mod-ctl wom-clock" data-wom-clock set:html={withAppIcons(renderWomClock(d, s))} />
+  <p class="mod-note wom-note" data-wom-note aria-live="off" hidden></p>
 
-  <div class="app wom-app">
+  <div class="app wom-app" role="region" aria-label={`FloorLogic work order ${d.wo} (sample data)`}>
     <div class="app-frame wom-frame">
       <div class="app-rail" aria-hidden="true" set:html={appRailHtml('jobs')} />
-      <div class="app-main" data-wom-main>
+      <div class="app-main">
         <div class="app-top wom-top">
-          <span class="app-clock" aria-hidden="true"><b data-wom-topdate>Thu, Oct 15</b></span>
+          <span class="app-clock"><small>Today</small><b data-wom-topdate>{fmtWeekdayShort(s.today)}</b></span>
           <span class="wom-topsep" aria-hidden="true"></span>
-          <h4>Work Orders</h4><span class="app-crumb">› {data.wo}</span>
+          <span class="wom-crumb">Work Orders <span aria-hidden="true">›</span> {d.wo}</span>
+          <span class="wom-bellslot" data-wom-bellslot set:html={withAppIcons(renderWomBell(d, s))} />
         </div>
+        <div class="wom-hdr"><div class="wom-h" data-wom-hdr set:html={withAppIcons(renderWomHeader(d, s))} /></div>
         <div class="a-tdock"><div class="a-toast" data-wom-toast aria-hidden="true"></div></div>
-        <div class="app-body wom-body">
-          <div class="wom-board" data-wom-board set:html={withAppIcons(renderWomBoard(data, s))} />
-
-          <div class="wom-split">
-            <section class="app-card wom-head" aria-label={`Work order ${data.wo}`}>
-              <div class="wom-title">
-                <span class="wom-doc" set:html={withAppIcons('🔨 Work Order')} />
-                <span class="wom-num">{data.wo}</span>
-                <span class={pill.cls} data-wom-pill>{pill.label}</span>
-              </div>
-              <div class="wom-cust"><span class="wom-ava" aria-hidden="true">{data.initials}</span><span class="wom-cname">{data.customer}</span><span class="wom-ctag">Customer</span></div>
-              <dl class="wom-meta" data-wom-meta set:html={renderWomMeta(data, s)} />
-              <div class="wom-actions" data-wom-actions set:html={withAppIcons(renderWomActions(data, s))} />
-            </section>
-
-            <section class="app-card wom-mats" aria-labelledby="wom-mats-h">
-              <div class="wom-band"><h5 id="wom-mats-h" set:html={withAppIcons('📦 Materials')} /><span class="num">Cost: {fmtMoney(matCost)}</span></div>
-              <table class="app-table wom-mtable">
-                <thead><tr><th scope="col">Item</th><th scope="col" class="wom-c-qty">Qty <span class="wom-th-sub">/ UOM</span></th><th scope="col" class="r wom-c-cost">Co. Cost</th><th scope="col" class="r wom-c-tot">Total</th></tr></thead>
-                <tbody data-wom-mats set:html={withAppIcons(renderWomMats(data, s))} />
-              </table>
-            </section>
-          </div>
+        <div class="app-body wom-body" data-wom-body role="region" aria-label={`Work order ${d.wo}: the paper, job tasks and notes`} tabindex="0">
+          <div class="wom-paper" data-wom-paper set:html={withAppIcons(renderWomPaper(d, s))} />
+          <section class="wom-card wom-tasks" data-wom-tasks aria-labelledby="wom-tasks-h" set:html={withAppIcons(renderWomTasks(d, s))} />
+          <section class="wom-card wom-notes" aria-labelledby="wom-notes-h">
+            <div class="wom-card-h"><span class="wom-card-ic is-red" aria-hidden="true" set:html={withAppIcons('🔒')} /><h5 class="wom-card-t" id="wom-notes-h">Internal Notes <span class="wom-card-sub">(not shown to customer)</span></h5><button type="button" class="wom-addnote" data-wom-honest="note">+ Add</button></div>
+            <button type="button" class="wom-notes-empty" data-wom-honest="note">Click anywhere to add a note</button>
+          </section>
         </div>
       </div>
     </div>
@@ -63,13 +52,13 @@ const matCost = data.lines.reduce((a, l) => a + l.qty * l.cost, 0);
   </div>
 
   <p class="sr-only" data-wom-live aria-live="polite"></p>
-  <p class="mod-foot">Sample work order for fictional customers. The deposit was paid by card on the invoice’s link the day the job was won. Nothing is saved or sent. <button type="button" class="wom-reset" data-wom-reset hidden>Start over</button></p>
+  <p class="mod-foot">Sample work order for a fictional customer. The demo clock runs it on the story’s days: deposit by card {short(d.dates.deposit)}, install {short(d.dates.installStart)}–{short(d.dates.installEnd)}, balance by check {short(d.dates.balance)}, installer paid {short(d.dates.payout)}. Nothing is saved or sent. <button type="button" class="wom-reset" data-wom-reset hidden>Start over</button></p>
   <script type="application/json" data-wom-data set:html={json}></script>
 </article>
 
 <script>
   // Hydrate on approach: the island loads when the module nears the viewport (an inactive tab
-  // loads when it is first shown). The server-rendered picture stands until then.
+  // loads when it is first shown). The server-rendered page stands until then.
   import { whenNear } from '../../lib/when-near';
   whenNear('[data-wom]', () => import('../../islands/wo-button').then((m) => m.initWorkOrderModules()));
 </script>
@@ -78,75 +67,309 @@ const matCost = data.lines.reduce((a, l) => a + l.qty * l.cost, 0);
   .wom { container: wom / inline-size; }
   .wom [hidden] { display: none !important; }
   .wom-app { min-width: 0; }
-  .wom-body { display: grid; gap: 14px; align-content: start; }
-  .wom .app-crumb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .wom-mono, .wom-num, .wom-chip { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  .wom-topsep { width: 1px; height: 24px; background: var(--app-border); }
+  .wom-mono, .wom-num { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .wom-muted { color: var(--app-muted); font-size: 12px; font-weight: 400; }
+  .wom-green { color: #047857; font-weight: 600; }
+  .wom-blue { color: var(--app-primary); }
 
-  /* Demo clock (site control, outside the frame) */
-  .wom-clock { justify-content: space-between; }
+  /* ---- Demo clock + stock readout (site controls, outside the frame) ---- */
+  .wom-clock { gap: 8px 12px; }
   .wom-clock-l { display: inline-flex; align-items: center; gap: 6px; }
-  .wom-clock .mod-note { flex-basis: 100%; }
+  .wom-clock-l b { color: var(--blue-ink); }
+  .wom-stock { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+  .wom-stock-k { font: 700 12.5px/1.25 var(--font-body); color: var(--navy-900); margin-right: 4px; }
+  .wom-stock-k small { display: block; font: 500 11.5px/1.3 var(--font-body); color: var(--grey-600); }
+  .wom-stock-v { display: grid; justify-items: center; min-width: 74px; padding: 4px 10px; border: 1px solid var(--ice-300); border-radius: 8px; background: #fff; }
+  .wom-stock-v small { font: 600 11px/1.2 var(--font-body); color: var(--grey-600); }
+  .wom-stock-v b { font: 800 16px/1.2 var(--font-body); color: var(--navy-900); }
+  .wom-note { margin: 0; }
+  .wom-note > span:last-child { min-width: 0; }
 
-  .wom-split { display: grid; gap: 14px; align-content: start; min-width: 0; }
-  @container wom (min-width: 900px) { .wom-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; } }
+  /* ---- Top bar ---- */
+  .wom-top { gap: 12px; }
+  .wom-topsep { width: 1px; height: 24px; background: var(--app-border); flex: none; }
+  .wom-crumb { min-width: 0; font: 600 13px/1.2 var(--font-app); color: #4b5563; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wom-bellslot { margin-left: auto; flex: none; }
+  .wom-bell { position: relative; display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; background: transparent; color: #475569; font-size: 19px; cursor: pointer; }
+  .wom-bell:hover { background: #f3f4f6; }
+  .wom-bell .lf-icon { vertical-align: 0; }
+  .wom-bell.has-n { color: var(--app-primary); }
+  .wom-bell-n { position: absolute; top: 1px; right: 0; min-width: 17px; padding: 1px 5px; border-radius: 999px; background: #dc2626; color: #fff; font: 700 10px/1.4 var(--font-app); }
 
-  /* Projects pipeline (JOB_BUCKETS, main L21252): light column heads, the WO's folder in its stage */
-  .wom-board { display: grid; gap: 7px; }
-  .wom-board-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font: 600 12.5px/1.35 var(--font-app); color: var(--app-text); }
-  .wom-cap-k { font: 700 10px/1 var(--font-app); letter-spacing: .07em; text-transform: uppercase; color: var(--app-muted); }
-  .wom-cap-sub { color: var(--app-muted); font-weight: 500; }
-  .wom-cols { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, .82fr); gap: 5px; }
-  .wom-col { display: grid; grid-template-rows: auto 28px; align-items: center; gap: 5px; min-width: 0; padding: 8px 5px 6px; border-radius: 8px; background: #f3f4f6; box-shadow: inset 0 3px 0 var(--c); text-align: center; transition: background-color .3s; }
-  .wom-col-h { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
-  .wom-col-l { font: 600 10.5px/1.2 var(--font-app); color: #4b5563; }
-  .wom-col-i { font-size: 12px; line-height: 1; }
-  .wom-col.is-on { background: var(--t); }
-  .wom-col.is-on .wom-col-l { color: var(--c); font-weight: 700; }
-  .wom-col-arch { --c: #4b5563; --t: rgba(107,114,128,.14); background: #fff; box-shadow: inset 0 0 0 1px var(--app-border); }
-  .wom-col-arch.is-on { box-shadow: inset 0 0 0 2px #4b5563; }
-  .wom-slot { display: flex; align-items: center; justify-content: center; min-width: 0; }
-  .wom-chip { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: .02em; padding: 6px 7px; border-radius: 6px; background: #fff; color: var(--app-text); border-left: 3px solid var(--c); box-shadow: 0 1px 2px rgba(15,23,42,.16), 0 0 0 1px rgba(15,23,42,.07); }
+  /* ---- The work-order header (qb-header-bar), laid out level: no overlap at any width ---- */
+  .wom-hdr { container: womh / inline-size; position: relative; z-index: 6; padding: 16px 20px 12px; background: var(--app-bg); border-bottom: 1px solid var(--app-border); box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+  .wom-h { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: 'l c r' 'act ver tot' 'undo name tot'; gap: 8px 16px; align-items: center; }
+  .wom-h-l { grid-area: l; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .wom-h-c { grid-area: c; justify-self: center; min-width: 0; }
+  .wom-h-r { grid-area: r; justify-self: end; display: flex; align-items: center; gap: 8px; }
+  .wom-h-act { grid-area: act; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+  .wom-h-ver { grid-area: ver; justify-self: center; }
+  .wom-h-tot { grid-area: tot; justify-self: end; position: relative; }
+  .wom-h-undo { grid-area: undo; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+  .wom-h-name { grid-area: name; justify-self: center; min-width: 0; width: min(420px, 100%); }
+  .wom-title { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 10px; }
+  .wom .wom-doc { display: inline-flex; align-items: center; gap: 6px; font: 800 24px/1.1 var(--font-app); letter-spacing: -.01em; color: var(--app-primary); }
+  .wom-num { font-size: 16px; font-weight: 700; color: var(--app-muted); letter-spacing: .04em; }
+  .wom-title .a-pill { font-size: 10px; align-self: center; }
+  .wom-back { display: inline-flex; align-items: center; gap: 4px; padding: 6px 4px; border: 0; background: none; color: var(--app-muted); font: 500 13px/1.2 var(--font-app); cursor: pointer; white-space: nowrap; }
+  .wom-back:hover { color: var(--app-text); }
+  .wom-cust { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 10px 4px 4px; border: 1px solid var(--app-border); border-radius: 999px; background: #fff; cursor: pointer; font-family: var(--font-app); }
+  .wom-cust:hover { border-color: #bfdbfe; }
+  .wom-ava { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #1e40af); color: #fff; font: 700 11px/1 var(--font-app); }
+  .wom-cname { min-width: 0; font: 600 13px/1.25 var(--font-app); color: var(--app-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wom-ctag { flex: none; padding: 1px 6px; border-radius: 8px; background: #b6d7a8; color: #333; font-size: 10px; line-height: 1.5; }
+  .wom-eye { display: inline-grid; place-items: center; width: 30px; height: 26px; flex: none; border: 0; border-radius: 999px; background: #f3f4f6; color: #6b7280; font-size: 13px; cursor: pointer; }
+  .wom-eye .lf-icon { vertical-align: 0; }
+  .wom-share { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 8px 14px; border: 1px solid var(--app-border); border-radius: 8px; background: #fff; color: #1e3a8a; font: 600 13px/1.2 var(--font-app); cursor: pointer; white-space: nowrap; }
+  .wom-share:hover { border-color: #bfdbfe; }
+  .wom-caret { opacity: .6; font-size: 12px; }
+  .wom-save { min-height: 38px; }
+  .wom-gear { width: 38px; height: 38px; min-height: 38px; padding: 0; color: #475569; }
+  .wom-gear svg { display: block; }
+  .wom-ver { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 2px 8px 2px 7px; border: 1px solid var(--app-border); border-radius: 999px; background: #fff; color: #475569; font: 600 10px/1 var(--font-app); box-shadow: 0 1px 2px rgba(0,0,0,.03); cursor: pointer; }
+  .wom-total { display: inline-flex; flex-direction: column; align-items: flex-end; padding: 6px 14px; border: 1px solid #bfdbfe; border-radius: 12px; background: linear-gradient(135deg, #eff6ff, #f0f9ff); line-height: 1.1; cursor: pointer; font-family: var(--font-app); }
+  .wom-total-cap { font: 700 10px/1.2 var(--font-app); text-transform: uppercase; letter-spacing: .06em; color: #1e3a8a; }
+  .wom-total-val { margin-top: 2px; font: 700 24px/1.1 var(--font-app); color: #005fae; white-space: nowrap; }
+  .wom-total-caret { font-size: 13px; color: #1e3a8a; opacity: .55; }
+  .wom-primary { min-height: 32px; }
+  .wom-pos { min-height: 32px; }
+  .wom-paidtext { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 4px; color: #047857; font: 600 13px/1.3 var(--font-app); border-radius: 6px; }
+  .wom-lock { font-size: 11.5px; line-height: 1.4; color: #4b5563; }
+  .wom-lock:empty { display: none; }
+  .wom-undo { display: inline-flex; height: 30px; border: 1px solid var(--app-border); border-radius: 8px; background: #fff; overflow: hidden; flex: none; }
+  .wom-undo-b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 34px; border: 0; background: none; color: #334155; font: 600 13px/1 var(--font-app); }
+  .wom-undo-b + .wom-undo-b { border-left: 1px solid var(--app-border); }
+  .wom-undo-b:disabled { color: #b6c0cd; cursor: not-allowed; }
+  .wom-undo-l { display: none; }
+  .wom-name { width: 100%; padding: 3px 10px; border: 1px dashed transparent; border-radius: 6px; background: transparent; color: var(--app-text); font: 600 13px/1.4 var(--font-app); text-align: center; text-overflow: ellipsis; }
+  .wom-name:hover { border-color: #cbd5e1; }
+  .wom-name:focus { outline: none; border-color: var(--app-primary); background: #fff; box-shadow: 0 0 0 3px rgba(0,116,211,.18); }
+  @container womh (min-width: 1100px) { .wom-undo-b { width: 78px; } .wom-undo-l { display: inline; } }
+  /* Three-column header: the centre column is only as wide as the title, so give the address its own
+     width — otherwise a short status pill (Scheduled, Paid…) narrows it and cuts the address off. */
+  @container womh (min-width: 981px) { .wom-h-name { width: 380px; } }
+  @container womh (max-width: 980px) {
+    .wom-h { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'l r' 'c c' 'ver ver' 'name name' 'act tot' 'undo tot'; }
+  }
+  @container womh (max-width: 600px) {
+    .wom-h { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'l' 'r' 'c' 'ver' 'name' 'act' 'tot' 'undo'; gap: 10px; }
+    .wom-h-l, .wom-h-r, .wom-h-act, .wom-h-undo { justify-self: center; justify-content: center; flex-wrap: wrap; }
+    .wom-h-tot { justify-self: center; }
+    .wom .wom-doc { font-size: 21px; }
+  }
 
-  /* Work-order header (renderJobDetail, main L16916) */
-  .wom-head { padding: 14px 16px; display: grid; gap: 12px; }
-  .wom-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-  .wom-doc { display: inline-flex; align-items: center; gap: 6px; font: 800 20px/1.15 var(--font-app); color: var(--app-primary); letter-spacing: -.01em; }
-  .wom-num { font-size: 14px; font-weight: 700; color: var(--app-muted); letter-spacing: .04em; }
-  .wom-cust { display: inline-flex; align-items: center; gap: 8px; justify-self: start; max-width: 100%; min-width: 0; padding: 4px 10px 4px 4px; border: 1px solid var(--app-border); border-radius: 999px; background: #fff; }
-  .wom-ava { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #2563eb, #1e40af); color: #fff; font: 700 11px/1 var(--font-app); letter-spacing: .02em; }
-  .wom-cname { min-width: 0; font: 600 13px/1.25 var(--font-app); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .wom-ctag { flex: none; font-size: 10px; line-height: 1.5; background: #b6d7a8; color: #1f2d1a; padding: 0 6px; border-radius: 8px; }
-  .wom-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px 12px; margin: 0; padding-top: 11px; border-top: 1px solid #f1f2f4; }
-  .wom-meta div { min-width: 0; }
-  .wom-meta dt { font: 700 9.5px/1.2 var(--font-app); color: #6b7280; text-transform: uppercase; letter-spacing: .05em; }
-  .wom-meta dd { margin: 3px 0 0; font: 600 12.5px/1.3 var(--font-app); color: var(--app-text); overflow-wrap: anywhere; }
-  .wom-actions { display: grid; gap: 6px; justify-items: end; }
-  .wom-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
-  .wom-primary { min-width: 12.5rem; min-height: 40px; }
-  .wom-pos { min-height: 40px; }
-  .wom-paidtext { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 6px; color: #047857; font: 600 13px/1.3 var(--font-app); border-radius: 6px; }
-  .wom-lock { max-width: 100%; text-align: right; font-size: 11.5px; line-height: 1.4; color: #4b5563; }
+  /* The header GRAND TOTAL's breakdown ("WORK ORDER TOTAL", the app's dropdown fallback) */
+  .wom-tcard { position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; width: 248px; padding: 12px 0 14px; border: 1px solid #bfdbfe; border-radius: 12px; background: #fff; box-shadow: 0 4px 16px rgba(37,99,235,.10), 0 1px 3px rgba(0,0,0,.04); font-family: var(--font-app); }
+  .wom-tc-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px 8px 18px; border-bottom: 1px solid var(--app-border); font: 700 10px/1.2 var(--font-app); text-transform: uppercase; letter-spacing: .08em; color: var(--app-muted); }
+  .wom-tc-x { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 4px; background: none; color: var(--app-muted); font-size: 13px; cursor: pointer; }
+  .wom-tc-x:hover { background: #f3f4f6; color: var(--app-text); }
+  .wom-tc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 16px; font-size: 12px; }
+  .wom-tc-l { display: inline-flex; align-items: center; gap: 6px; color: #334155; }
+  .wom-tc-v { font-weight: 700; color: #0f172a; }
+  .wom-tc-mat { display: inline-flex; align-items: center; gap: 6px; color: #b45309; }
+  .wom-tc-lab { display: inline-flex; align-items: center; gap: 6px; color: #047857; }
+  .wom-tc-row.is-hi { margin: 6px 8px; padding: 8px 10px; border: 1px solid #bfdbfe; border-radius: 8px; background: linear-gradient(135deg, #eff6ff, #dbeafe); }
+  .wom-tc-row.is-hi .wom-tc-l { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #1e3a8a; }
+  .wom-tc-row.is-hi .wom-tc-v { font-size: 16px; color: #005fae; }
+  .wom-tc-row.is-margin .wom-tc-v { color: #005fae; }
+  .wom-tc-sep { margin: 6px 12px; border: 0; border-top: 1px solid var(--app-border); }
 
-  /* Materials (woBuildMatRowHtml, main L13821): a band like the paper's, rows with the delivery line */
-  .wom-mats { padding: 0 0 4px; min-width: 0; overflow: hidden; }
-  .wom-band { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 12px 12px 0 0; background: var(--app-primary); color: #fff; font: 700 10.5px/1.3 var(--font-app); letter-spacing: .06em; text-transform: uppercase; }
+  /* ---- Body: the paper, tasks and notes; scrolls inside the frame on wide screens ---- */
+  .wom-body { container: wombody / inline-size; display: grid; gap: 16px; align-content: start; padding: 16px; background: var(--app-bg); }
+  .wom-body:focus-visible { outline-offset: -3px; }
+  @media (min-width: 1100px) { .wom-body { max-height: min(72vh, 760px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; } }
+  .wom-paper, .wom-card { width: 100%; max-width: 850px; margin-inline: auto; }
+  .wom-paper { position: relative; padding: 20px; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06); font-family: Arial, sans-serif; color: #111; }
+  .wom-paper h5 { font-family: Arial, sans-serif; }
+
+  .wom-p-top { display: flex; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+  .wom-logo { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+  .wom-logo svg { flex: none; }
+  .wom-logo-t { display: grid; line-height: 1; }
+  .wom-logo-t b { color: #24382c; font: 800 22px/1 Georgia, 'Times New Roman', serif; letter-spacing: -.01em; }
+  .wom-logo-t small { margin-top: 3px; color: #6b5a44; font: 700 8.5px/1 Arial, sans-serif; letter-spacing: .16em; text-transform: uppercase; }
+  .wom-shop { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 2px 8px; margin: 0; }
+  .wom-shop dt { font-size: 9px; font-weight: 700; line-height: 1.85; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; }
+  .wom-shop dd { margin: 0; font-size: 11px; line-height: 1.5; color: #555; }
+  .wom-p-wo { width: 260px; flex: none; }
+  .wom-wobox { width: 170px; margin: 0 0 14px auto; border: 1px solid #bfdbfe; border-radius: 4px; overflow: hidden; text-align: center; }
+  .wom-wobox-h { padding: 4px 10px; background: #0074d3; color: #fff; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  .wom-wobox-n { padding: 6px 10px; color: #005fae; font-size: 16px; font-weight: 700; }
+  .wom-fields { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 5px 8px; margin: 0; font-size: 11px; color: #444; }
+  .wom-fields dt { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #444; }
+  .wom-fields dd { margin: 0; display: grid; gap: 4px; justify-items: start; min-width: 0; }
+  .wom-in { display: block; min-height: 26px; padding: 3px 6px; border: 1px solid #e5e7eb; border-radius: 4px; background: #fff; color: #111; font: 400 13px/1.4 Arial, sans-serif; overflow-wrap: anywhere; cursor: default; }
+  .wom-fields .wom-in { width: 100%; min-height: 20px; padding: 1px 4px; border-color: #d1d5db; border-radius: 3px; font-size: 11px; }
+  .wom-in.is-b { font-weight: 700; }
+  .wom-in.is-ph { color: #6b7280; }
+  .wom-in.is-off { background: #f4f6fa; color: #4b5563; }
+  .wom-in-sel { position: relative; padding-right: 18px !important; }
+  .wom-in-sel::after, .wom-in-uom::after { content: ''; position: absolute; right: 6px; top: calc(50% - 3px); width: 9px; height: 6px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 6'%3E%3Cpath d='M1 1l3.5 3.5L8 1' fill='none' stroke='%23374151' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat center / 9px 6px; }
+  .wom-addinst { padding: 2px 8px; border: 1px solid #0074d3; border-radius: 3px; background: #fff; color: #005fae; font: 700 10px/1.4 Arial, sans-serif; cursor: pointer; }
+
+  .wom-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .wom-box { border: 1px solid #0074d3; border-radius: 4px; overflow: hidden; }
+  .wom .wom-box-h { padding: 6px 10px; background: #0074d3; color: #fff; font: 700 10px/1.3 Arial, sans-serif; text-transform: uppercase; letter-spacing: .06em; }
+  .wom-box-b { padding: 12px 10px; }
+  .wom-site { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: center; gap: 6px 8px; margin: 0; }
+  .wom-site dt { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #444; }
+  .wom-site dd { margin: 0; display: grid; gap: 4px; min-width: 0; }
+  .wom-site .wom-in { font-size: 12px; }
+  .wom-showpdf { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #e5e7eb; }
+  .wom-showpdf-k { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #444; }
+  .wom-pdf { display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border: 1px solid #ef4444; border-radius: 9px; background: #fee2e2; color: #b91c1c; font: 700 10px/1.3 Arial, sans-serif; cursor: pointer; white-space: nowrap; }
+  .wom-pdf.is-on { border-color: #10b981; background: #d1fae5; color: #047857; }
+  .wom-warn { padding: 6px 8px; border: 1px solid #fcd34d; border-radius: 4px; background: #fef3c7; }
+  .wom-ta { display: block; width: 100%; min-height: 80px; padding: 8px; border: 1px solid #e5e7eb; border-radius: 4px; background: #fff; color: #111; font: 400 12px/1.5 Arial, sans-serif; resize: vertical; }
+  .wom-ta::placeholder { color: #6b7280; }
+  .wom-ta:focus { outline: none; border-color: var(--app-primary); box-shadow: 0 0 0 3px rgba(0,116,211,.18); }
+  .wom-warn-f { margin: 6px 0 0; font-size: 10px; font-style: italic; color: #92400e; }
+
+  .wom-sec { margin-bottom: 24px; }
+  .wom-band { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 10px; padding: 6px 10px; border-radius: 4px 4px 0 0; background: #0074d3; color: #fff; font: 700 10px/1.3 Arial, sans-serif; text-transform: uppercase; letter-spacing: .04em; }
   .wom .wom-band h5 { display: inline-flex; align-items: center; gap: 5px; color: #fff; font: inherit; }
-  .wom-mtable td { vertical-align: top; }
-  .wom-th-sub { color: #9ca3af; font-weight: 600; }
-  .wom-mname { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--app-primary); }
-  .wom-msub { display: block; margin-top: 2px; font-size: 10.5px; color: var(--app-muted); overflow-wrap: anywhere; }
-  .wom-eta { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 10.5px; color: var(--app-muted); }
-  .wom-eta.is-on { color: #047857; font-weight: 600; }
-  .wom-c-qty { white-space: nowrap; text-align: center !important; }
-  .wom-uom { font-size: 11px; color: var(--app-muted); }
-  .wom-hint { display: block; margin-top: 3px; font-size: 11px; line-height: 1.4; white-space: nowrap; }
-  .wom-hint b { display: inline-flex; align-items: center; gap: 3px; color: var(--app-primary); font-weight: 700; }
-  .wom-hint span { color: var(--app-muted); }
-  .wom-c-cost { color: #4b5563; white-space: nowrap; }
-  .wom-c-tot { color: #047857; font-weight: 700; white-space: nowrap; }
+  .wom-band.is-note { justify-content: flex-start; }
+  .wom-band.is-crew { justify-content: flex-start; background: #0f766e; }
+  .wom-band-sub { font-weight: 600; text-transform: none; letter-spacing: 0; }
+  .wom-emoji { font-size: 11px; }
+  .wom-sec-b { padding: 12px; border: 1px solid #bfdbfe; border-top: 0; border-radius: 0 0 4px 4px; background: #fafbfc; }
+  .wom-sec-b.is-white { background: #fff; }
+  .wom-sec.is-crew .wom-sec-b { border-color: #99f6e4; }
 
-  /* Order Materials window (main L21096) */
+  .wom-lt { width: 100%; border-collapse: collapse; }
+  .wom-lt th { padding: 6px; border-bottom: 2px solid #e5e7eb; text-align: left; vertical-align: bottom; font: 700 11px/1.3 Arial, sans-serif; text-transform: uppercase; letter-spacing: .04em; color: #4b5563; white-space: nowrap; }
+  .wom-thp { display: flex; justify-content: center; margin-bottom: 6px; }
+  .wom-th-sub { font-weight: 400; color: #6b7280; text-transform: none; }
+  .wom-ti { font-weight: 400; color: #6b7280; }
+  .wom-lt td { padding: 8px 6px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+  .wom-lt th.wom-c-qty, .wom-lt td.wom-c-qty { width: 140px; text-align: center; }
+  .wom-lt th.wom-c-cost, .wom-lt td.wom-c-cost { width: 96px; }
+  .wom-lt th.wom-c-tot, .wom-lt td.wom-c-tot { width: 104px; }
+  .wom-lt td.wom-c-item { position: relative; min-width: 200px; }
+  .wom-lt td.wom-priv { background: #fee2e2; }
+  .wom-in-name.is-mat { color: #005fae; }
+  .wom-in-name.is-lab { color: #7e22ce; }
+  .wom-infoline { margin-top: 4px; font-size: 12px; color: #4b5563; }
+  .wom-info { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; }
+  .wom-info:hover { color: var(--app-primary); }
+  .wom-bar { margin: 0 4px; color: #9ca3af; }
+  .wom-areas { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .wom-pin { color: #4b5563; font-size: 12px; }
+  .wom-in-area { flex: 1; min-width: 0; background: #f3f4f6; color: #3730a3; }
+  .wom-chipline { margin-top: 3px; }
+  .wom-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; color: #4b5563; }
+  .wom-chip.is-alloc { color: #047857; font-weight: 700; }
+  .wom-chip.is-eta { color: #047857; font-weight: 600; }
+  .wom-qrow, .wom-mrow { display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .wom-in-num { min-width: 62px; text-align: right; }
+  .wom-in-num.is-g { color: #047857; font-weight: 700; }
+  .wom-in-uom { position: relative; min-width: 50px; padding-right: 18px; color: #374151; }
+  .wom-qhint { margin-top: 4px; font-size: 11px; line-height: 1.4; }
+  .wom-qhint b { display: inline-flex; align-items: center; gap: 3px; color: #005fae; }
+  .wom-qhint span { color: #4b5563; }
+  .wom-cur { color: #4b5563; font-size: 12px; }
+  .wom-cur.is-g { color: #047857; }
+  .wom-price { display: block; margin: 4px 0 0 auto; padding: 0; border: 0; background: none; color: #4b5563; font: 400 12px/1.4 Arial, sans-serif; text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; text-align: right; }
+  .wom-addrow { padding-top: 12px; }
+  .wom-addline { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 1px dashed #93c5fd; border-radius: 6px; background: #fff; color: #005fae; font: 600 13px/1.3 var(--font-app); cursor: pointer; }
+  .wom-sectot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #e5e7eb; font: 700 10px/1 Arial, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: #4b5563; }
+
+  /* Row rails: "⋮ 👁 in PDF" in the gutter left of the paper, when there is room for them */
+  .wom-rail { display: none; }
+  @container wombody (min-width: 1110px) {
+    .wom-rail { position: absolute; top: 6px; right: calc(100% + 43px); display: flex; align-items: center; gap: 6px; width: 114px; height: 36px; padding: 0 30px 0 8px;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 114 36'%3E%3Cpath d='M 4 4 L 92 4 L 110 18 L 92 32 L 4 32 Z' fill='white' stroke='%230074D3' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,.1)); }
+  }
+  .wom-rail-t { width: 16px; height: 26px; padding: 0; border: 0; background: none; color: #005fae; font: 700 14px/1 Arial, sans-serif; cursor: pointer; }
+  .wom-rail-p { padding: 3px 7px; border: 1px solid #10b981; border-radius: 9px; background: #d1fae5; color: #047857; font: 700 10px/1.2 Arial, sans-serif; white-space: nowrap; cursor: pointer; }
+
+  /* Note editors (rich-wrap) */
+  .wom-rich { border: 1px solid var(--app-border); border-radius: 8px; overflow: hidden; background: #fff; }
+  .wom-rich:focus-within { box-shadow: 0 0 0 3px rgba(0,116,211,.15); }
+  .wom-rtb { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 5px 7px; border-bottom: 1px solid var(--app-border); background: #f3f4f6; }
+  .wom-rt { position: relative; min-width: 26px; height: 26px; padding: 0 5px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: #111; font: 400 12px/1 Arial, sans-serif; cursor: pointer; }
+  .wom-rt:hover { border-color: var(--app-border); background: #fff; }
+  .wom-rt i { font-family: Georgia, serif; }
+  .wom-rsep { width: 1px; height: 18px; margin: 0 3px; background: var(--app-border); }
+  .wom-rsize { height: 26px; width: 96px; padding: 0 4px; border: 1px solid var(--app-border); border-radius: 4px; background: #fff; font: 400 12px/1 Arial, sans-serif; }
+  .wom-rhi { margin: 0 2px; font-size: 11px; color: #4b5563; }
+  .wom-rsw { position: relative; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; }
+  .wom-rsw::before { content: ''; position: absolute; inset: 3px; border: 1px solid rgba(0,0,0,.12); border-radius: 3px; background: var(--sw, #fff); }
+  .wom-rsw.is-x::before { border: 1.5px solid #ccc; }
+  .wom-rsw.is-x > span[aria-hidden] { position: relative; font: 400 11px/24px Arial, sans-serif; color: #4b5563; }
+  .wom-red { min-height: 90px; padding: 10px 12px; font: 400 13px/1.65 Arial, sans-serif; color: #111; outline: none; overflow-wrap: anywhere; }
+  .wom-rich.is-tall .wom-red { min-height: 120px; }
+  .wom-red:empty::before { content: attr(data-placeholder); color: #6b7280; }
+
+  .wom-ptot { min-width: 340px; margin: 0 0 20px auto; border-collapse: collapse; }
+  .wom-ptot th { padding: 5px 12px; border-bottom: 1px solid #eee; text-align: right; font: 400 13px/1.4 Arial, sans-serif; color: #555; }
+  .wom-ptot td { width: 120px; padding: 5px 16px; border-bottom: 1px solid #eee; text-align: right; font: 400 13px/1.4 Arial, sans-serif; color: #111; }
+  .wom-ptot tr.is-total th, .wom-ptot tr.is-total td { border-top: 2px solid #0074d3; border-bottom: 0; background: #e8f0fe; color: #005fae; }
+  .wom-ptot tr.is-total th { padding: 10px 30px 10px 12px; font: 800 18px/1.2 Arial, sans-serif; text-transform: uppercase; letter-spacing: .02em; }
+  .wom-ptot tr.is-total td { padding: 10px 16px; font: 800 20px/1.2 Arial, sans-serif; }
+  .wom-status { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; padding: 10px 12px; border: 1px solid #bfdbfe; border-radius: 4px; font-size: 12px; color: #555; }
+  .wom-st-k { font-weight: 600; color: #333; }
+  .wom-st-pill { font-size: 10px; }
+  .wom-pfoot { padding-top: 14px; border-top: 1px solid #eee; text-align: center; font-size: 11px; line-height: 1.6; color: #555; }
+  .wom-pfoot em { display: block; }
+
+  /* Job Tasks + Internal Notes */
+  .wom-card { padding: 20px; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06); }
+  .wom-tasks { border-left: 4px solid var(--app-primary); }
+  .wom-card-h { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .wom-card-ic { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; background: rgba(37,99,235,.12); color: #1d4ed8; font-size: 13px; }
+  .wom-card-ic.is-red { background: rgba(239,68,68,.12); color: #b91c1c; }
+  .wom-card-ic .lf-icon { vertical-align: 0; }
+  .wom .wom-card-t { font: 700 11px/1.3 var(--font-app); letter-spacing: .06em; color: var(--app-muted); text-transform: uppercase; }
+  .wom-card-sub { margin-left: 4px; font-size: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--app-muted); }
+  .wom-tasklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .wom-task { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--app-border); border-radius: 6px; background: #fff; }
+  .wom-task-ok { min-height: 28px; padding: 4px 8px; }
+  .wom-task-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .wom-task-n { font: 600 13px/1.35 var(--font-app); color: var(--app-text); overflow-wrap: anywhere; }
+  .wom-task-d { font-size: 11px; line-height: 1.4; color: var(--app-muted); }
+  .wom-task.is-today .wom-task-d { color: #b45309; font-weight: 600; }
+  .wom-task.is-overdue .wom-task-d { color: #c81e1e; font-weight: 600; }
+  .wom-task-open { min-height: 28px; font-size: 11px; }
+  .wom-tasknone { margin: 0; font-size: 13px; color: var(--app-muted); }
+  .wom-tdone { margin-top: 8px; font-size: 12px; color: var(--app-muted); }
+  .wom-tdone summary { cursor: pointer; font-weight: 600; }
+  .wom-tdone ul { margin: 6px 0 0; padding-left: 18px; }
+  .wom-notes { padding: 14px 16px; border: 1px solid var(--app-border); border-radius: 8px; }
+  .wom-addnote { margin-left: auto; padding: 5px 11px; border: 0; border-radius: 6px; background: #005fae; color: #fff; font: 600 11px/1.2 var(--font-app); cursor: pointer; }
+  .wom-addnote:hover { background: #1d4ed8; }
+  .wom-notes-empty { display: block; width: 100%; padding: 22px 14px; border: 1px dashed var(--app-border); border-radius: 6px; background: #f3f4f6; color: #4b5563; font: italic 400 12px/1.4 var(--font-app); text-align: center; cursor: pointer; }
+
+  .wom-reset { margin-left: 4px; padding: 4px 2px; border: 0; background: none; color: var(--blue-ink); font: 700 var(--fs-small)/1.2 var(--font-body); text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
+  .wom-reset:hover { color: var(--navy-900); }
+
+  /* ---- The paper on narrower screens ---- */
+  @container wombody (max-width: 760px) {
+    .wom-p-top { flex-direction: column; gap: 16px; }
+    .wom-p-wo { width: 100%; }
+    .wom-wobox { margin-left: 0; }
+    .wom-two { grid-template-columns: minmax(0, 1fr); }
+    .wom-lt thead { display: none; }
+    .wom-lt, .wom-lt tbody { display: block; }
+    .wom-lt tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px 0; border-bottom: 1px solid #e5e7eb; }
+    .wom-lt td { display: block; width: auto !important; min-width: 0 !important; padding: 6px; border: 0; }
+    .wom-lt td.wom-c-item, .wom-lt td.wom-c-desc, .wom-lt td.wom-c-qty { grid-column: 1 / -1; }
+    .wom-lt td.wom-c-qty { text-align: left; }
+    .wom-lt td::before { content: attr(data-l); display: block; margin-bottom: 4px; font: 700 9px/1.2 Arial, sans-serif; text-transform: uppercase; letter-spacing: .04em; color: #4b5563; }
+    .wom-qrow { justify-content: flex-start; }
+    .wom-mrow { justify-content: flex-start; }
+    .wom-price { margin-left: 0; text-align: left; }
+    .wom-ptot { width: 100%; min-width: 0; }
+    .wom-ptot td { width: auto; }
+  }
+  @container wombody (max-width: 520px) {
+    .wom-paper, .wom-card { padding: 14px 12px; }
+    .wom-ptot tr.is-total th { padding: 10px 12px; font-size: 16px; }
+    .wom-ptot tr.is-total td { font-size: 18px; }
+  }
+
+  /* ---- Order Materials / Manage POs (_renderOrderMaterialsModal) ---- */
   .wom-om-b { gap: 12px; background: var(--app-bg); }
   .wom-selall { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 12px; border: 1px solid var(--app-border); border-radius: 6px; background: #fff; font-size: 13px; }
   .wom-selall label { font-weight: 600; cursor: pointer; }
@@ -161,71 +384,121 @@ const matCost = data.lines.reduce((a, l) => a + l.qty * l.cost, 0);
   .wom-tile.is-sel b { color: #047857; }
   .wom-tile.is-done { background: #dbeafe; border-color: #93c5fd; color: #005ba8; }
   .wom-tile.is-skip { background: #f8fafc; border-color: #cbd5e1; color: #475569; }
-  .wom-tile.is-total { background: linear-gradient(135deg, var(--app-primary), #1d4ed8); border-color: transparent; color: #fff; }
+  .wom-tile.is-total { background: linear-gradient(135deg, #0074d3, #1d4ed8); border-color: transparent; color: #fff; }
   .wom-lines { display: grid; gap: 10px; }
   .wom-line { overflow: hidden; border: 1px solid var(--app-border); border-left: 4px solid #cbd5e1; border-radius: 6px; background: #fff; }
   .wom-line-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 13px; background: #f8fafc; border-bottom: 1px solid var(--app-border); }
   .wom-line[data-fate='selected'] { border-left-color: #10b981; }
   .wom-line[data-fate='selected'] .wom-line-h { background: #d1fae5; }
-  .wom-line[data-fate='ordered'] { border-left-color: #0074d3; }
-  .wom-line[data-fate='ordered'] .wom-line-h { background: #dbeafe; }
+  .wom-line[data-fate='ordered'], .wom-line[data-fate='allocated'] { border-left-color: #0074d3; }
+  .wom-line[data-fate='ordered'] .wom-line-h, .wom-line[data-fate='allocated'] .wom-line-h { background: #dbeafe; }
   .wom-line-name { flex: 1 1 200px; min-width: 0; cursor: pointer; }
-  .wom-line-name b { display: block; font-size: 13.5px; font-weight: 700; line-height: 1.3; color: var(--app-text); }
-  .wom-line-name > span { display: block; margin-top: 2px; font-size: 11px; color: var(--app-muted); overflow-wrap: anywhere; }
-  .wom-line-f { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 12px; padding: 12px 13px 13px; }
+  .wom-line-name b { display: block; font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--app-text); }
+  .wom-line-name > span { display: block; margin-top: 2px; font-size: 11px; color: #4b5563; overflow-wrap: anywhere; }
+  .wom-line-f { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) repeat(3, minmax(0, 1fr)) minmax(0, .9fr); gap: 10px 12px; padding: 12px 13px 13px; }
   .wom-line-f > div { display: grid; gap: 4px; align-content: start; min-width: 0; }
   .wom-line-f .a-label { font-size: 10px; letter-spacing: .06em; }
   .wom-line-f .a-input { width: 100%; min-width: 0; min-height: 34px; padding: 5px 8px; font-size: 12.5px; }
   .wom-line-f .a-input.num { text-align: right; }
   .wom-po-in { font-weight: 600; }
   .wom-inrow { display: flex; align-items: center; gap: 4px; min-width: 0; }
-  .wom-lt { font-size: 11px; color: var(--app-muted); }
-  .wom-lt b { color: var(--app-text); }
+  .wom-lt-cell, .wom-lt { }
+  .wom-line-f .wom-lt, .wom-inrow .wom-lt, .wom-pyamt .wom-lt { font-size: 11px; color: #4b5563; }
+  .wom-line-f > div > span.wom-lt { font-size: 11px; color: #4b5563; }
+  .wom-jpo h5 { margin: 0 0 6px; font: 700 12px/1.4 var(--font-app); }
+  .wom-jpo-s { overflow-x: auto; border: 1px solid var(--app-border); border-radius: 6px; background: #fff; }
+  .wom-jpo-t { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 12.5px; }
+  .wom-jpo-t th { padding: 7px 10px; border-bottom: 1px solid var(--app-border); text-align: left; font: 700 10.5px/1.2 var(--font-app); text-transform: uppercase; letter-spacing: .04em; color: var(--app-muted); }
+  .wom-jpo-t td { padding: 8px 10px; vertical-align: middle; }
+  .wom-jpo-t .r { text-align: right; }
 
-  /* Schedule Install (main L19435) */
+  /* Schedule Install */
   .wom-mt { margin-top: 6px; }
   .wom-span { margin-top: 5px; font-size: 11.5px; color: var(--app-text); }
   .wom-span.is-err { color: #b91c1c; font-weight: 600; }
 
+  /* Material / Labor Info */
+  .wom-info-b { gap: 14px; }
+  .wom .wom-isec h5, .wom .wom-ipriv h5 { margin-bottom: 8px; font: 700 11px/1.3 var(--font-app); color: var(--app-muted); text-transform: uppercase; letter-spacing: .06em; }
+  .wom-kv { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--app-border); font-size: 13px; }
+  .wom-kv > span:first-child { min-width: 120px; font: 700 11px/1.6 var(--font-app); color: var(--app-muted); text-transform: uppercase; letter-spacing: .04em; }
+  .wom-avail { color: #b91c1c; font-weight: 600; }
+  .wom-avail.is-ok { color: #047857; }
+  .wom-ipriv { padding: 10px; border: 1px solid rgba(239,68,68,.3); border-radius: 8px; background: #fee2e2; }
+  .wom .wom-ipriv h5 { color: #991b1b; }
+  .wom-ipriv h5 small { font-size: 10px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+  .wom-ipriv .wom-kv > span:first-child { color: #4b5563; }
+  .wom-ipriv .wom-muted { color: #4b5563; }
+
   /* Invoice + Take Payment */
   .wom-sub { margin: 0; font-size: 12.5px; color: var(--app-muted); }
+  .wom-iv-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .wom-final { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 8px 14px; border: 1px solid var(--app-border); border-radius: 8px; background: #fff; color: #1e3a8a; font: 600 13px/1.2 var(--font-app); cursor: pointer; }
+  .wom-final.is-final { border-color: #047857; background: #047857; color: #fff; box-shadow: 0 2px 8px rgba(16,185,129,.35); }
+  .wom-iv-due { display: grid; justify-items: end; gap: 1px; padding: 6px 12px; border: 1px solid #bfdbfe; border-radius: 12px; background: linear-gradient(135deg, #eff6ff, #f0f9ff); text-align: right; }
+  .wom-iv-due span { font: 700 10px/1.2 var(--font-app); text-transform: uppercase; letter-spacing: .06em; color: #1e3a8a; }
+  .wom-iv-due b { font-size: 20px; color: #b91c1c; }
+  .wom-iv-due small { max-width: 280px; font-size: 11px; color: #4b5563; }
   .wom-itot { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .wom-itot td { padding: 6px 12px; text-align: right; color: #111; }
-  .wom-itot td:first-child { color: #555; }
-  .wom-itot td.num { width: 9rem; }
-  .wom-itot tr.wom-grand td { background: #e8f0fe; border-top: 2px solid #0074d3; color: #0074d3; font-size: 15px; font-weight: 800; text-transform: uppercase; }
-  .wom-itot tr.wom-paidrow td { color: #047857; }
-  .wom-itot tr.wom-bal td { padding: 8px 12px; background: #f0fff4; color: #047857; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; }
-  .wom-itot tr.wom-bal.is-due td { background: #fff5f5; color: #dc2626; }
+  .wom-itot th { padding: 6px 12px; text-align: right; font-weight: 400; color: #555; }
+  .wom-itot td { width: 9rem; padding: 6px 12px; text-align: right; color: #111; }
+  .wom-itot tr.is-grand th, .wom-itot tr.is-grand td { border-top: 2px solid #0074d3; background: #e8f0fe; color: #005fae; font-size: 15px; font-weight: 800; text-transform: uppercase; }
+  .wom-itot tr.is-paid td, .wom-itot tr.is-paid th { color: #047857; }
+  .wom-itot tr.is-bal th, .wom-itot tr.is-bal td { background: #f0fdf4; color: #047857; font-weight: 800; }
+  .wom-itot tr.is-bal.is-due th, .wom-itot tr.is-bal.is-due td { background: #fef2f2; color: #b91c1c; }
   .wom .wom-pays h5 { margin: 0 0 6px; font: 600 14px/1.3 var(--font-app); }
-  .wom-nopay { margin: 0; font-size: 13px; color: var(--app-muted); }
   .wom-ptable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  .wom-ptable th { text-align: left; padding: 5px 8px; font-size: 10.5px; font-weight: 700; color: var(--app-muted); text-transform: uppercase; letter-spacing: .04em; border-bottom: 2px solid var(--app-border); }
+  .wom-ptable th { padding: 5px 8px; border-bottom: 2px solid var(--app-border); text-align: left; font: 700 10.5px/1.2 var(--font-app); text-transform: uppercase; letter-spacing: .04em; color: var(--app-muted); }
   .wom-ptable td { padding: 7px 8px; border-bottom: 1px solid var(--app-border); }
   .wom-ptable .r { text-align: right; }
-  .wom-ptd td { background: #f3f4f6; font-weight: 700; text-align: right; }
-  .wom-green { color: #047857; font-weight: 600; }
-  .wom-chk { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: var(--app-muted); }
+  .wom-tpdue { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff; color: #1e3a8a; font-size: 13px; }
+  .wom-tpdue small { color: #1d4ed8; font-size: 12px; line-height: 1.45; }
+  .wom-tpq { display: flex; gap: 6px; margin-top: 4px; }
   .wom-pane { display: grid; gap: 12px; }
   .wom-cardbox { display: grid; gap: 6px; padding: 12px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #fafbfc; }
   .wom-cardbox p { margin: 0; font-size: 13px; line-height: 1.5; color: #4b5563; }
 
-  /* Installer payout (openTechPaymentModal, main L20755) */
+  /* Installer payout (openTechPaymentModal) */
   .wom-owed { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 8px; background: #f3f4f6; }
   .wom-owed .r { text-align: right; }
-  .wom-owed-k { display: block; font: 700 11px/1.2 var(--font-app); color: var(--app-muted); text-transform: uppercase; letter-spacing: .04em; }
+  .wom-owed-k { display: block; font: 700 11px/1.2 var(--font-app); color: #4b5563; text-transform: uppercase; letter-spacing: .04em; }
   .wom-owed b { font-size: 20px; font-weight: 800; }
-  .wom-pyrow { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--app-border); border-radius: 8px; background: rgba(30,99,232,.06); font-size: 12.5px; }
-  .wom-pyrow-t { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
-  .wom-pyrow-s { flex-basis: 100%; font-size: 11px; color: var(--app-muted); }
-  .wom-pyrow .wom-mono { font-size: 11px; color: var(--app-muted); }
-  .wom-this { font-size: 10px; font-weight: 700; color: var(--app-primary); }
-  .wom-muted { color: var(--app-muted); font-size: 12px; font-weight: 400; }
+  .wom-pyfor { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+  .wom-pyfor legend { padding: 0; margin-bottom: 6px; font: 600 13px/1.4 var(--font-app); color: var(--app-text); }
+  .wom-pyh { font: 700 10.5px/1.2 var(--font-app); text-transform: uppercase; letter-spacing: .06em; color: #4b5563; }
+  .wom-pyrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid #bfdbfe; border-radius: 8px; background: rgba(30,99,232,.06); font-size: 12.5px; }
+  .wom-pyrow > input { width: 18px; height: 18px; flex: none; accent-color: var(--app-primary); }
+  .wom-pyrow-t { flex: 1 1 220px; min-width: 0; display: grid; gap: 3px; cursor: pointer; }
+  .wom-pyrow-t .a-pill { font-size: 10px; }
+  .wom-pyrow-s { font-size: 11px; color: #4b5563; }
+  .wom-pyrow .wom-muted { color: #4b5563; }
+  .wom-this { display: inline-flex; align-items: center; gap: 2px; font-size: 10px; font-weight: 700; color: #005fae; }
+  .wom-pyamt { display: grid; grid-template-columns: auto 96px; align-items: center; gap: 2px 4px; }
+  .wom-pyamt small { grid-column: 1 / -1; text-align: right; }
+  .wom-pyamt .a-input { min-height: 32px; text-align: right; }
+  .wom-pyother { display: grid; grid-template-columns: minmax(0, 1fr) 110px auto; align-items: end; gap: 8px; }
+  @container (max-width: 460px) { .wom-pyother { grid-template-columns: minmax(0, 1fr); } }
 
-  .wom-reset { margin-left: 4px; padding: 4px 2px; border: 0; background: none; color: var(--blue-ink); font: 700 var(--fs-small)/1.2 var(--font-body); text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
-  .wom-reset:hover { color: var(--navy-900); }
+  /* Job today (notification detail) */
+  .wom-nd-h { display: flex; align-items: flex-start; gap: 14px; padding: 18px 14px 16px 22px; border-bottom: 1px solid var(--app-border); }
+  .wom-nd-h > div { flex: 1; min-width: 0; }
+  .wom-nd-h h4 { font: 600 16px/1.3 var(--font-app); }
+  .wom-nd-ic { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #f3f4f6; color: #b45309; font-size: 22px; }
+  .wom-nd-ic .lf-icon { vertical-align: 0; }
+  .wom-urg { display: inline-block; margin-top: 5px; padding: 2px 9px; border-radius: 6px; background: rgba(245,158,11,.14); color: #92400e; font: 700 10px/1.4 var(--font-app); text-transform: uppercase; letter-spacing: .06em; }
+  .wom-nd-sum { padding: 6px 16px; border-radius: 8px; background: #f3f4f6; }
+  .wom-nd-row { display: flex; gap: 14px; padding: 6px 0; font-size: 13px; }
+  .wom-nd-row + .wom-nd-row { border-top: 1px solid rgba(0,0,0,.05); }
+  .wom-nd-k { min-width: 96px; font: 600 11px/1.8 var(--font-app); color: #4b5563; text-transform: uppercase; letter-spacing: .04em; }
+  .wom-nd-v { flex: 1; min-width: 0; line-height: 1.45; }
+  .wom-nd-v .a-pill { font-size: 10px; margin-left: 4px; }
+  .wom-today { color: #b45309; font-weight: 700; }
+  .wom-nd-g { padding: 12px 14px; border: 1px solid var(--app-border); border-radius: 8px; background: #fff; }
+  .wom-nd-l { margin-bottom: 8px; font: 700 11px/1.3 var(--font-app); color: var(--app-muted); text-transform: uppercase; letter-spacing: .06em; }
+  .wom-nd-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .wom-nd-f { background: #f3f4f6; }
+  .wom-nd-fl { display: flex; gap: 6px; margin-right: auto; }
 
-  /* Inside a dialog these query the dialog card's own width (it is the nearest container). */
   @container (max-width: 700px) {
     .wom-line-f { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .wom-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -233,23 +506,16 @@ const matCost = data.lines.reduce((a, l) => a + l.qty * l.cost, 0);
   @container (max-width: 440px) {
     .wom-line-f { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .wom-selcount { margin-left: 0; flex-basis: 100%; }
-  }
-  @container wom (max-width: 620px) {
-    .wom-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .wom-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .wom-mtable .wom-c-cost { display: none; }
+    .wom-kv { flex-wrap: wrap; gap: 2px 10px; }
+    .wom-nd-fl { margin-right: 0; flex-basis: 100%; }
   }
   @container wom (max-width: 460px) {
     .wom .wom-frame { grid-template-columns: minmax(0, 1fr); }
     .wom .wom-frame > .app-rail { display: none; }
-    .wom-body { padding: 12px; }
-    .wom-head { padding: 12px; }
-    .wom-actions { justify-items: stretch; }
-    .wom-btns { justify-content: stretch; }
-    .wom-btns > .a-btn { flex: 1 1 auto; }
-    .wom-primary { min-width: 0; }
-    .wom-lock { text-align: left; }
-    .wom-mtable th, .wom-mtable td { padding-inline: 8px; }
-    .wom-clock { justify-content: flex-start; }
+    .wom-body { padding: 10px; }
+    .wom-hdr { padding: 14px 10px 12px; }
+    .wom-top { padding: 0 10px; }
+    .wom-stock { margin-left: 0; }
   }
+  @media (prefers-reduced-motion: reduce) { .wom *, .wom *::before, .wom *::after { transition: none !important; } }
 </style>

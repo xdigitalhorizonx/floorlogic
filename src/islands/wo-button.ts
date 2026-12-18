@@ -1,224 +1,322 @@
 /**
- * "Run the install" — WO-330 and the ONE status-driven button the current app puts in the work
- * order header (renderJobDetail, main L16824-16922), walked through today's sequence:
+ * "Run the install" — FloorLogic's work-order page for WO-5981 (landmark-flooring-app 355eda6,
+ * renderJobDetail) and its ONE status-driven header button, walked from Order Materials to Paid:
  *
- *   📦 Order Materials  → the Order Materials window (main L21032-21231): PO # "WO-330-1"…, Order
- *                         Date, Est. Delivery (+14 days), Est. Freight. Ordering EVERY line goes
- *                         straight to Ready to Schedule (_matMaybeAdvance L21513); Finish files the
- *                         purchase orders under the next JPO numbers (_nextJobPONumber L21030).
- *   📅 Schedule Install → Start date *, End date *, Assigned Installer (main L19435-19522).
- *   ✅ Mark Job Complete — or nothing at all: the day after the install ends the app completes the
- *                         job itself (_plAutoAdvanceSweep L29503). The demo clock shows that.
- *   📄 View Final Invoice → IN-330 → 💰 Take Payment → Record Payment (main L20865, L21005); paid in
- *                         full moves the job to Ready to be Paid on its own (_advanceJobToReady).
- *   💰 Mark as Paid…    → the installer payout (openTechPaymentModal L20755) → Paid → Archive.
+ *   📦 Order Materials   → the Order Materials window (_renderOrderMaterialsModal): PO # WO-5981-1,
+ *                          order date, est. delivery +14 days. Ordering every line → Ready to Schedule.
+ *   📅 Schedule Install  → Start / End / Assigned Installer (saveScheduleJob) → Scheduled.
+ *   📦 Manage POs        → the same window, done; its Job PO row's "✓ Receive" (markJobPOReceived)
+ *                          holds the stock for this job (Allocated up, On hand not).
+ *   ✅ Mark Job Complete → completeJob: stock used, Final Invoice. (The day after the install ends
+ *                          the app does it by itself: _plAutoAdvanceSweep.)
+ *   📄 View Final Invoice → IN-5981, ☐ Final Invoice, 💰 Take Payment → Record Payment; paid in
+ *                          full moves the job to Ready to be Paid.
+ *   💰 Mark as Paid…     → the installer payout (openTechPaymentModal) → Paid, "✅ Paid in Full".
  *
- * Labels, colours, transitions and toasts come from src/lib/logic. The app's emoji become its line
- * icons where the app swaps them (screens and windows; toasts keep emoji). Fictional sample data;
- * nothing is saved or sent.
+ * Rules, labels, toasts and money come from src/lib/logic (wo-module.ts holds this page's state
+ * machine). The page renders on the server; this island makes it live. Fictional sample data:
+ * nothing is saved, sent, fetched or navigated.
  */
 import gsap from 'gsap';
 import {
-  WO_LABELS, WO_BUCKETS, MANAGE_POS, MARK_PAID_DISABLED_TITLE, JOB_STATUS_COLOR_NAMES, ORDER_MATERIALS_INFO, ORDER_NEEDS_PO_TOAST,
-  ORDER_NOTHING_TICKED_TOAST, RECORD_PAYMENT_METHODS, ENTER_VALID_AMOUNT, APP_BADGE_TINT, siteHex, woPrimaryAction, showsManagePOs,
-  woTransition, completeToast, saveSchedule, orderMaterials, orderMaterialsLineDefaults, nextJobPONumber, poFieldSavedToast, installRangeHint,
-  endFollowingStart, installEnd, installSpan, autoAdvance, invoiceStatus, paymentRecordedToast, paymentTypeLabel, canTakePayment, qtyExtra,
-  fmtMoney, fmtDate, fmtQty, fmtWeekdayShort, addDays, round2,
+  WO_LABELS, MANAGE_POS, ORDER_MATERIALS_INFO, RECORD_PAYMENT_METHODS, ENTER_VALID_AMOUNT, JOB_STATUS_COLOR_NAMES, showsManagePOs,
+  installRangeHint, endFollowingStart, installSpan, poFieldSavedToast, cartonHint, laborLineCost, materialLineCost, canTakePayment,
+  paymentTypeLabel, fmtMoney, fmtDate, fmtWeekdayShort, addDays, round2, laborBillQty,
 } from '../lib/logic';
-import type { WoStatus, WoPrimary, ISODate, InvoiceStatus, ColorName, WoMaterialLine } from '../lib/logic';
+import type { WoStatus, ISODate } from '../lib/logic';
+import {
+  womInitialState, womFreshPO, womPrimary, womStock, womChip, womLineFate, womBalance, womPaid, womInvoiceStatus, womTakePayDue,
+  womDueNote, womTakePayAmount, womTaskDue, womTasks, womNotice, womGoTo, womNextStop, womOrder, womReceive, womSchedule, womStart,
+  womComplete, womToggleFinal, womRecordPayment, womPayout, womMarkPaid, womTotalsCard, womRowPricing, womStepDay, womUsDate, womUnits,
+  womItem,
+} from '../lib/logic/wo-module';
+import type { WomData, WomState, WomPO, WomPayment, WomStep, WomStepKey } from '../lib/logic/wo-module';
 import { withAppIcons } from '../data/modules/app-icons';
-import { appToaster, type AppToastType } from '../data/modules/app-toast';
+import { appToaster } from '../data/modules/app-toast';
 
-// ------------------------------------------------------------------ data --
-
-export interface WomLine {
-  name: string; matNum: string; vendor: string; uom: string; qty: number; cost: number;
-  purchaseUOM: string; coveragePerUOM: number; costUOM: string; coverageUOM: string;
-  rollWidth?: number; lengthFt?: number; lengthIn?: number;
-}
-export interface WomPerson { id: string; name: string; trade: string }
-export interface WomPayment { amount: number; method: string; date: ISODate; checkNumber?: string; label?: string }
-export interface WomData {
-  wo: string;
-  customer: string;
-  initials: string;
-  phone: string;
-  /** Site, for the windows (sample leads carry a city only). */
-  site: string;
-  issued: ISODate;
-  /** The demo clock starts here: the day QT-330 was converted and WO-330 created. */
-  today: ISODate;
-  rep: string;
-  invoice: { number: string; total: number; payments: WomPayment[] };
-  /** People who can be put on the job (the app lists those whose Role is Installer). */
-  people: WomPerson[];
-  lines: WomLine[];
-  /** Σ labor qty × company cost — the payout window's "Est. Labor Owed". */
-  laborOwed: number;
-  /** The last JPO number in the system; Finish numbers new POs after it. */
-  poCounter: number;
-  start: WoStatus;
-}
-export interface WomPO {
-  /** The work-order line's state in the Order Materials window. */
-  ordered: boolean;
-  poNumber: string;
-  orderDate: ISODate;
-  eta: ISODate;
-  freight: number | '';
-  qty: number;
-  cost: number;
-  /** The purchase-order record Finish made ("JPO-1193"). */
-  jpo: string;
-}
-export interface WomState {
-  status: WoStatus;
-  today: ISODate;
-  start: ISODate | '';
-  end: ISODate | '';
-  crew: string;
-  pos: WomPO[];
-  poCounter: number;
-  payments: WomPayment[];
-  /** What the app did overnight on the last clock step (shown as a note), or ''. */
-  overnight: string;
-}
-
-export function womInitialState(d: WomData): WomState {
-  return {
-    status: d.start,
-    today: d.today,
-    start: '',
-    end: '',
-    crew: '',
-    pos: d.lines.map((l, i) => {
-      const def = orderMaterialsLineDefaults(d.wo, i, d.today);
-      return { ordered: false, poNumber: def.poNumber, orderDate: def.orderDate, eta: def.estimatedDelivery, freight: def.freight, qty: l.qty, cost: l.cost, jpo: '' };
-    }),
-    poCounter: d.poCounter,
-    payments: d.invoice.payments.map((p) => ({ ...p })),
-    overnight: '',
-  };
-}
-
-// ------------------------------------------------------- pure renderers --
+// --------------------------------------------------------------- helpers --
 
 export function esc(v: unknown): string {
   return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
-/** Labels without their leading emoji, for screen-reader announcements. */
+/** A label without its leading emoji (for announcements). */
 export function plain(label: string): string {
-  return label.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+  return label.replace(/^[^\p{L}\p{N}$]+/u, '').trim();
 }
-
-const paidTotal = (s: WomState): number => round2(s.payments.reduce((a, p) => a + p.amount, 0));
-export const womBalance = (d: WomData, s: WomState): number => round2(d.invoice.total - paidTotal(s));
-/** The stored status `recordPayment` writes (paid ≥ total → paid, anything → deposit). */
-export const womInvoiceStatus = (d: WomData, s: WomState): InvoiceStatus => invoiceStatus(d.invoice.total, s.payments);
-
-export function womPrimary(d: WomData, s: WomState): WoPrimary {
-  return woPrimaryAction(s.status, { hasLinkedInvoice: true, anyInvoicePaid: womInvoiceStatus(d, s) === 'paid' });
+export function womPill(status: WoStatus): { cls: string; label: string } {
+  return { cls: `a-pill a-${JOB_STATUS_COLOR_NAMES[status]}`, label: WO_LABELS[status] };
 }
+const pillHTML = (status: WoStatus, extra = '') => { const p = womPill(status); return `<span class="${p.cls}${extra}">${esc(p.label)}</span>`; };
+
+/** The one-line toasts for controls that only work inside FloorLogic (what they do there). */
+export const HONEST: Readonly<Record<string, string>> = {
+  back: 'In FloorLogic, ← Back returns to the Work Orders list.',
+  cust: 'In FloorLogic, the customer chip opens Chuck Miller’s customer card.',
+  eye: 'In FloorLogic, Activity lists who made this work order and every send, link open and PDF.',
+  ver: 'In FloorLogic, Current Version lists saved versions of this work order (the last 3).',
+  share: 'In FloorLogic, Share emails or texts the work order PDF, or a link to it.',
+  save: 'In FloorLogic, Save stores your edits and adds a version snapshot to history.',
+  gear: 'In FloorLogic, the gear holds this work order’s page and PDF settings.',
+  bell: 'The bell lists the jobs, tasks and payments that need you — nothing for WO-5981 right now.',
+  ro: 'In FloorLogic you edit this right on the work order; this sample keeps the paper read-only.',
+  when: 'In FloorLogic you can set the install dates and installer here too; this sample uses 📅 Schedule Install.',
+  addInst: 'In FloorLogic, + Add Installer splits this job into a second work order for another installer.',
+  pdf: 'In FloorLogic, these switches show or hide a column or detail on the work order PDF.',
+  rail: 'In FloorLogic, ⋮ opens the row’s tools: move, duplicate, hide or delete the line.',
+  addLine: 'In FloorLogic, + Add line item adds a material or labor line from the catalog.',
+  price: 'In FloorLogic, this edits the line’s price and margin.',
+  fmt: 'In FloorLogic, these buttons format the note: bold, size, highlight and lists.',
+  taskOpen: 'In FloorLogic, Open shows the task’s details, notes and due date.',
+  note: 'In FloorLogic, this adds an internal sticky note to the work order.',
+  call: 'In FloorLogic, Call rings (775) 123-1234 from your phone or Dialpad.',
+  email: 'In FloorLogic, Email starts a message to chuckmiller@example.test.',
+  snooze: 'In FloorLogic, Snooze hides this notice for an hour, until tomorrow or next week.',
+  openJob: 'This is the work order already — Open Job → goes to it in FloorLogic.',
+  editProduct: 'In FloorLogic, Edit Product changes Great Basin in the Product List and Inventory.',
+  replace: 'In FloorLogic, Search / Replace swaps this line for another catalog product.',
+  draft: 'In FloorLogic, Save draft keeps the payment to finish later — nothing is paid.',
+  print: 'In FloorLogic, this records the payment and opens the check to print.',
+  addPay: 'In FloorLogic, + Add line adds an amount that is not for a job, like a bonus.',
+  card: 'Cards are charged through the shop’s own Stripe account in FloorLogic; this sample cannot charge one.',
+};
+
+const PINYON_LOGO = '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" focusable="false"><rect x="18.2" y="25" width="3.6" height="9" rx="1.4" fill="#7a5a3a"/><path d="M20 3.5c5.4 4.8 10.2 9.6 10.2 15.3 0 4-2.9 6.7-6.6 6.7h-7.2c-3.7 0-6.6-2.7-6.6-6.7C9.8 13.1 14.6 8.3 20 3.5z" fill="#3f6b4f"/><path d="M20 12.2c3.9 3.4 7 6.6 7 10.3 0 2.6-1.9 4.3-4.3 4.3h-5.4c-2.4 0-4.3-1.7-4.3-4.3 0-3.7 3.1-6.9 7-10.3z" fill="#5a8a68"/><path d="M5 36.5h30" stroke="#c4a87c" stroke-width="2.2" stroke-linecap="round"/></svg>';
+
+// ---------------------------------------------------------- the header --
 
 export interface PrimaryView { kind: 'button' | 'text' | 'none'; action: string; text: string; cls: string; locked: boolean; title: string }
-
 export function womPrimaryView(d: WomData, s: WomState): PrimaryView {
   const p = womPrimary(d, s);
-  if (!p) return { kind: 'none', action: '', text: '', cls: 'a-btn wom-primary', locked: true, title: '' };
-  if (p.kind === 'text') return { kind: 'text', action: '', text: p.label, cls: 'wom-paidtext', locked: true, title: '' };
-  const variant = p.variant === 'success' ? 'a-success' : p.variant === 'warning' ? 'a-warning' : 'a-primary';
-  return { kind: 'button', action: p.action, text: p.label, cls: `a-btn ${variant} wom-primary`, locked: !p.enabled, title: p.title ?? '' };
+  if (!p) return { kind: 'none', action: '', text: '', cls: '', locked: false, title: '' };
+  if (p.kind === 'text') return { kind: 'text', action: '', text: p.label, cls: '', locked: false, title: '' };
+  return { kind: 'button', action: p.action, text: p.label, cls: `a-${p.variant}`, locked: !p.enabled, title: p.title ?? '' };
 }
 
-export function womPill(status: WoStatus): { cls: string; label: string } {
-  return { cls: `a-pill a-${JOB_STATUS_COLOR_NAMES[status]} wom-pill`, label: WO_LABELS[status] };
-}
-
-type Bucket = (typeof WO_BUCKETS)[number];
-/** On Hold is the board's optional column, drawn only when a job sits in it (main L21252). */
-const BOARD: readonly Bucket[] = WO_BUCKETS.filter((b) => b.key !== 'on_hold');
-const bucketOf = (status: WoStatus): Bucket | null => WO_BUCKETS.find((b) => (b.statuses as readonly WoStatus[]).includes(status)) ?? null;
-
-/** The Projects pipeline (JOB_BUCKETS, main L21252) — no Done column; Paid jobs live on the 🗄️ Archive tab. */
-export function renderWomBoard(d: WomData, s: WomState): string {
-  const cur = bucketOf(s.status);
-  const archived = s.status === 'paid' || s.status === 'complete';
-  const chip = `<span class="wom-chip" data-wom-chip>${esc(d.wo)}</span>`;
-  const cols = BOARD.map((b) => {
-    const on = cur?.key === b.key;
-    const color = b.color as ColorName;
-    return `<li class="wom-col${on ? ' is-on' : ''}" data-bucket="${b.key}" style="--c:${siteHex(color)};--t:${APP_BADGE_TINT[color]}"${on ? ' aria-current="step"' : ''}>`
-      + `<span class="wom-col-h"><span class="wom-col-i" aria-hidden="true">${b.icon}</span><span class="wom-col-l">${esc(b.label)}</span></span>`
-      + `<span class="wom-slot">${on ? chip : ''}</span></li>`;
-  }).join('');
-  const arch = `<li class="wom-col wom-col-arch${archived ? ' is-on' : ''}" data-bucket="archive"${archived ? ' aria-current="step"' : ''}>`
-    + `<span class="wom-col-h"><span class="wom-col-i" aria-hidden="true">🗄️</span><span class="wom-col-l">Archive</span></span><span class="wom-slot">${archived ? chip : ''}</span></li>`;
-  const cap = archived
-    ? '🗄️ Archive <span class="wom-cap-sub">· Projects → Archive tab — off the board</span>'
-    : cur ? `${cur.icon} ${esc(cur.label)}${cur.sub ? ` <span class="wom-cap-sub">· ${esc(cur.sub)}</span>` : ''}` : '—';
-  return `<p class="wom-board-cap"><span class="wom-cap-k">Pipeline</span> <span data-wom-cap>${cap}</span></p><ol class="wom-cols" aria-label="Projects pipeline columns">${cols}${arch}</ol>`;
-}
-
-export function renderWomMeta(d: WomData, s: WomState): string {
-  const crew = d.people.find((p) => p.id === s.crew);
-  return `<div><dt>Issued</dt><dd>${fmtDate(d.issued)}</dd></div>`
-    + `<div><dt>Start</dt><dd>${s.start ? fmtDate(s.start) : '—'}</dd></div>`
-    + `<div><dt>End</dt><dd>${s.end ? fmtDate(s.end) : '—'}</dd></div>`
-    + `<div><dt>Installer</dt><dd>${crew ? `${esc(crew.name)} · ${esc(crew.trade)}` : 'Select…'}</dd></div>`
-    + `<div><dt>Sales Rep</dt><dd>${esc(d.rep)}</dd></div>`
-    + '<div><dt>Sales Rep 2</dt><dd>— None —</dd></div>';
-}
-
-/** Header buttons: 📦 Manage POs (every status but Order Materials) + the one status button. */
+/** Manage POs + the status button (renderJobDetail L16922), and the lock note under a disabled one. */
 export function renderWomActions(d: WomData, s: WomState): string {
   const v = womPrimaryView(d, s);
-  const pos = showsManagePOs(s.status) ? `<button type="button" class="a-btn a-outline wom-pos" data-wom-pos title="${esc(MANAGE_POS.title)}">${MANAGE_POS.label}</button>` : '';
+  const pos = showsManagePOs(s.status) ? `<button type="button" class="a-btn a-btn-sm a-outline wom-pos" data-wom-pos title="${esc(MANAGE_POS.title)}">${MANAGE_POS.label}</button>` : '';
   let main = '';
-  if (v.kind === 'text') main = `<span class="wom-paidtext" data-wom-done tabindex="-1">${esc(v.text)}</span>`;
-  else if (v.kind === 'button') {
-    main = `<button type="button" class="${v.cls}" data-wom-primary data-action="${v.action}"${v.title ? ` title="${esc(v.title)}"` : ''}${v.locked ? ' disabled aria-describedby="wom-lock"' : ''}>${esc(v.text)}</button>`;
+  if (v.kind === 'button') {
+    main = `<button type="button" class="a-btn a-btn-sm ${v.cls} wom-primary" data-wom-primary data-action="${v.action}"${v.title ? ` title="${esc(v.title)}"` : ''}${v.locked ? ' disabled aria-describedby="wom-lock"' : ''}>${esc(v.text)}</button>`;
+  } else if (v.kind === 'text') {
+    main = `<span class="wom-paidtext" data-wom-done tabindex="-1">${esc(v.text)}</span>`;
   }
-  const lock = v.kind === 'button' && v.locked ? `<p class="wom-lock" id="wom-lock">${esc(MARK_PAID_DISABLED_TITLE)}</p>` : '';
-  return `<div class="wom-btns">${pos}${main}</div>${lock}`;
+  return pos + main;
+}
+export function renderWomLock(d: WomData, s: WomState): string {
+  const v = womPrimaryView(d, s);
+  return v.locked ? `🔒 Locked until ${esc(d.invoice.number)} is paid in full` : '';
 }
 
-function lineHint(l: WomLine): string {
-  const x = qtyExtra({ quantity: l.qty, coveragePerUOM: l.coveragePerUOM, purchaseUOM: l.purchaseUOM, costUOM: l.costUOM, coverageUOM: l.coverageUOM, rollWidth: l.rollWidth, lengthFt: l.lengthFt, lengthIn: l.lengthIn, matNum: l.matNum });
-  if (x?.kind === 'cartons') return `<span class="wom-hint"><b>📦 ${esc(x.hint.count)}</b> <span>${esc(x.hint.equals)}</span></span>`;
-  if (x?.kind === 'roll') return `<span class="wom-hint"><b>📐 ${esc(x.text)}</b>${x.width ? ` <span>${esc(x.width.text)}</span>` : ''}</span>`;
-  return '';
+export function renderWomHeader(d: WomData, s: WomState): string {
+  const ic = d.icons;
+  return `<div class="wom-h-l">
+      <button type="button" class="wom-back" data-wom-honest="back">← Back</button>
+      <button type="button" class="wom-cust" data-wom-honest="cust" title="Open ${esc(d.customer.name)}"><span class="wom-ava" aria-hidden="true">${esc(d.customer.initials)}</span><span class="wom-cname">${esc(d.customer.name)}</span><span class="wom-ctag">Customer</span></button>
+      <button type="button" class="wom-eye" data-wom-honest="eye" title="Who made this work order, and every send, link open and PDF" aria-label="Activity">👁</button>
+    </div>
+    <div class="wom-h-c">
+      <div class="wom-title"><h4 class="wom-doc" id="wom-doc-h">🔨 Work Order</h4><span class="wom-num">${esc(d.wo)}</span><span data-wom-pill>${pillHTML(s.status)}</span></div>
+    </div>
+    <div class="wom-h-r">
+      <button type="button" class="wom-share" data-wom-honest="share" title="Share this work order">📤 Share <span class="wom-caret">▾</span></button>
+      <button type="button" class="a-btn a-primary wom-save" data-wom-honest="save" title="Save changes + add a version snapshot to history (keeps the last 3)">💾 Save</button>
+      <button type="button" class="a-btn a-outline wom-gear" data-wom-honest="gear" title="Settings" aria-label="Settings">${ic.gear}</button>
+    </div>
+    <div class="wom-h-act" data-wom-actions>${renderWomActions(d, s)}</div>
+    <div class="wom-h-ver"><button type="button" class="wom-ver" data-wom-honest="ver">📋 Current Version <span class="wom-caret">▾</span></button></div>
+    <div class="wom-h-tot">
+      <button type="button" class="wom-total" data-wom-total aria-expanded="false" aria-controls="wom-tcard" title="Hover or click to see the breakdown"><span class="wom-total-cap">Grand Total</span><span class="wom-total-val num">${fmtMoney(d.costTotals.total)} <span class="wom-total-caret">▾</span></span></button>
+      <div class="wom-tcard" id="wom-tcard" data-wom-tcard role="region" aria-label="Work order total breakdown" hidden>${renderWomTotalsCard(d)}</div>
+    </div>
+    <div class="wom-h-undo">
+      <span class="wom-undo" role="group" aria-label="Undo and redo"><button type="button" class="wom-undo-b" disabled title="Nothing to undo yet" aria-label="Undo">${ic.undo}<span class="wom-undo-l">Undo</span></button><button type="button" class="wom-undo-b" disabled title="Nothing to redo" aria-label="Redo"><span class="wom-undo-l">Redo</span>${ic.redo}</button></span>
+      <span class="wom-lock" id="wom-lock" data-wom-lock>${renderWomLock(d, s)}</span>
+    </div>
+    <div class="wom-h-name"><input class="wom-name" value="${esc(d.docName)}" aria-label="Job name" placeholder="+ Name this job — e.g. Crest Drive, Kitchen &amp; Bath"></div>`;
 }
 
-export function renderWomMats(d: WomData, s: WomState): string {
-  return d.lines.map((l, i) => {
-    const po = s.pos[i]!;
-    // woBuildMatRowHtml (main L13821): "🚚 Est. delivery: —" until the line has a PO with dates.
-    const eta = po.ordered
-      ? `<span class="wom-eta is-on" title="Estimated delivery — set in the Order Materials window">🚚 Est. delivery: ${esc(fmtDate(po.eta))}</span>`
-      : '<span class="wom-eta" title="Not yet ordered — set delivery date in Order Materials window">🚚 Est. delivery: —</span>';
-    const total = l.qty * l.cost;
-    return `<tr><td><span class="wom-mname">${esc(l.name)}</span><span class="wom-msub">#${esc(l.matNum)} · ${esc(l.vendor)}</span>${eta}</td>`
-      + `<td class="wom-c-qty"><span class="num">${fmtQty(l.qty)}</span> <span class="wom-uom">${esc(l.uom)}</span>${lineHint(l)}</td>`
-      + `<td class="r num wom-c-cost">${(l.cost).toFixed(2)}</td><td class="r num wom-c-tot">${total.toFixed(2)}</td></tr>`;
+/** "WORK ORDER TOTAL" — the header GRAND TOTAL's breakdown card (the work order's own 0% tax). */
+export function renderWomTotalsCard(d: WomData): string {
+  const t = womTotalsCard(d);
+  const row = (l: string, v: string, cls = '') => `<div class="wom-tc-row${cls}"><span class="wom-tc-l">${l}</span><span class="wom-tc-v num">${v}</span></div>`;
+  return `<div class="wom-tc-h"><span>Work Order Total</span><button type="button" class="wom-tc-x" data-wom-tclose aria-label="Close the breakdown">✕</button></div>`
+    + row('<span class="wom-tc-mat">🧱 Materials</span>', fmtMoney(t.materials)) + row('<span class="wom-tc-lab">🔨 Labor</span>', fmtMoney(t.labor))
+    + '<hr class="wom-tc-sep">' + row('Subtotal', fmtMoney(t.subtotal)) + row(esc(t.taxLabel), fmtMoney(t.tax))
+    + '<hr class="wom-tc-sep">' + row('Total', fmtMoney(t.total), ' is-hi')
+    + '<hr class="wom-tc-sep">' + row('Margin', esc(t.margin), ' is-margin');
+}
+
+/** The app's top bar: date, where you are, the bell. */
+export function renderWomBell(_d: WomData, s: WomState): string {
+  const n = womNotice(s);
+  return `<button type="button" class="wom-bell${n ? ' has-n' : ''}" data-wom-bell aria-label="${n ? 'Notifications: 1 new — Job today' : 'Notifications: none new'}">🔔${n ? '<span class="wom-bell-n" aria-hidden="true">1</span>' : ''}</button>`;
+}
+
+// ----------------------------------------------------------- the paper --
+
+const roBox = (v: string, cls = '') => `<span class="wom-in${cls}" data-wom-ro>${v}</span>`;
+
+/** ISSUED / START / END / INSTALLER / SALES REP / SALES REP 2 beside the WORK ORDER box. */
+export function renderWomFields(d: WomData, s: WomState): string {
+  const crew = d.installers.find((p) => p.id === s.crew);
+  const date = (iso: ISODate | '', ph: string, cls: string, title: string) => `<span class="wom-in wom-in-d${iso ? '' : ' is-ph'}${cls}" data-wom-ro="when" title="${esc(title)}">${iso ? womUsDate(iso) : ph}</span>`;
+  return `<dt>Issued</dt><dd>${roBox(womUsDate(d.issued), ' wom-in-d is-b')}</dd>
+    <dt>Start</dt><dd>${date(s.start, 'mm/dd/yyyy', '', 'First day on site — moving it keeps the same number of days')}</dd>
+    <dt>End</dt><dd>${date(s.end, 'mm/dd/yyyy', s.start ? '' : ' is-off', s.start ? 'Last day on site' : 'Pick a start date first')}</dd>
+    <dt>Installer</dt><dd><span class="wom-in wom-in-sel${crew ? '' : ' is-ph'}" data-wom-ro="when">${crew ? `${esc(crew.name)} · ${esc(crew.trade ?? 'Installer')}` : 'Select...'}</span><button type="button" class="wom-addinst" data-wom-honest="addInst" title="Split this job into a second work order for another installer">+ Add Installer</button></dd>
+    <dt>Sales Rep</dt><dd><span class="wom-in wom-in-sel" data-wom-ro>${esc(d.rep.name)}</span></dd>
+    <dt>Sales Rep 2</dt><dd><span class="wom-in wom-in-sel" data-wom-ro>— None —</span></dd>`;
+}
+
+export function renderWomMatInfo(_d: WomData, s: WomState, i: number): string {
+  const inv = womItem(s);
+  const st = womStock(s);
+  return `<button type="button" class="wom-info" data-wom-info="mat:${i}" title="Click for full product details">ⓘ Material Info</button>${inv ? `<span class="wom-bar" aria-hidden="true">|</span> Available: <span class="num">${st.available}</span> ${esc(st.uom)}` : ''}`;
+}
+export function renderWomMatChip(_d: WomData, s: WomState, i: number): string {
+  const c = womChip(s, i);
+  if (c.kind === 'allocated') return '<span class="wom-chip is-alloc" title="Allocated from on-hand inventory">📦 Allocated from inventory</span>';
+  if (c.kind === 'eta') return `<span class="wom-chip is-eta" title="Estimated delivery — set in the Order Materials window">🚚 Est. delivery: ${fmtDate(c.eta)}</span>`;
+  return '<span class="wom-chip" title="Not yet ordered — set delivery date in Order Materials window">🚚 Est. delivery: —</span>';
+}
+export function renderWomStatus(_d: WomData, s: WomState): string {
+  return `<span class="wom-st-k">Status:</span> ${pillHTML(s.status, ' wom-st-pill')}`;
+}
+
+const pdfPill = (on: boolean, label: string) => `<button type="button" class="wom-pdf${on ? ' is-on' : ''}" data-wom-honest="pdf" title="${on ? 'Visible in PDF — click to hide' : 'Hidden from the work order PDF — click to show'}">${on ? '👁 in PDF' : `🚫 ${label}`}</button>`;
+const railPill = '<span class="wom-rail"><button type="button" class="wom-rail-t" data-wom-honest="rail" title="Row tools" aria-label="Row tools">⋮</button><button type="button" class="wom-rail-p" data-wom-honest="pdf" title="Visible in PDF — click to hide">👁 in PDF</button></span>';
+
+function linesHead(first: string): string {
+  return `<thead><tr>
+    <th scope="col" class="wom-c-item">${first} <span class="wom-ti" aria-hidden="true">ⓘ</span></th>
+    <th scope="col" class="wom-c-desc"><span class="wom-thp">${pdfPill(true, '')}</span>Description <span class="wom-ti" aria-hidden="true">ⓘ</span></th>
+    <th scope="col" class="wom-c-qty"><span class="wom-thp">${pdfPill(true, '')}</span>Qty <span class="wom-th-sub">/ UOM</span> <span class="wom-ti" aria-hidden="true">ⓘ</span></th>
+    <th scope="col" class="wom-c-cost"><span class="wom-thp">${pdfPill(false, 'hidden')}</span>Co. Cost <span class="wom-ti" aria-hidden="true">ⓘ</span></th>
+    <th scope="col" class="wom-c-tot"><span class="wom-thp">${pdfPill(false, 'hidden')}</span>Total <span class="wom-ti" aria-hidden="true">ⓘ</span></th>
+  </tr></thead>`;
+}
+
+function richEditor(id: string, label: string, text: string, ph: string, cls: string): string {
+  const sw = [['#FEF08A', 'yellow'], ['#BBF7D0', 'green'], ['#BAE6FD', 'blue'], ['#FBCFE8', 'pink'], ['#FED7AA', 'orange']];
+  // Names come from sr-only text (no aria-label), so the visible glyph never fights the name;
+  // swatches keep an 18px look on a 24px target.
+  const tb = (label: string, glyph: string) => `<button type="button" class="wom-rt" data-wom-honest="fmt" title="${label}"><span aria-hidden="true">${glyph}</span><span class="sr-only">${label}</span></button>`;
+  return `<div class="wom-rich ${cls}"><div class="wom-rtb" role="toolbar" aria-label="Format ${esc(label)}">
+      ${tb('Bold', '<b>B</b>')}${tb('Italic', '<i>I</i>')}${tb('Underline', '<u>U</u>')}${tb('Strikethrough', '<s>S</s>')}
+      <span class="wom-rsep" aria-hidden="true"></span>
+      <select class="wom-rsize" data-wom-fmtsel aria-label="Text size"><option value="">Size</option>${[10, 11, 12, 13, 14, 16, 18, 20, 24].map((n) => `<option>${n}${n === 13 ? ' (default)' : ''}</option>`).join('')}</select>
+      <span class="wom-rsep" aria-hidden="true"></span>
+      <span class="wom-rhi" aria-hidden="true">Hi:</span>${sw.map(([c, n]) => `<button type="button" class="wom-rsw" style="--sw:${c}" data-wom-honest="fmt" title="Highlight ${n}"><span class="sr-only">Highlight ${n}</span></button>`).join('')}${tb('Remove highlight', '×').replace('wom-rt', 'wom-rsw is-x')}
+      <span class="wom-rsep" aria-hidden="true"></span>
+      ${tb('Bulleted list', '•≡')}${tb('Numbered list', '1≡')}
+      <span class="wom-rsep" aria-hidden="true"></span>
+      ${tb('Clear formatting', 'T<sub>x</sub>')}
+    </div><div class="wom-red" id="${id}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${esc(label)}" data-placeholder="${esc(ph)}">${esc(text)}</div></div>`;
+}
+
+export function renderWomPaper(d: WomData, s: WomState): string {
+  const ct = d.costTotals;
+  const mats = d.materials.map((m, i) => {
+    const h = cartonHint({ quantity: m.quantity, coveragePerUOM: m.coveragePerUOM, purchaseUOM: m.purchaseUOM, costUOM: m.coverageUOM, coverageUOM: m.coverageUOM });
+    return `<tr class="wom-row">
+      <td class="wom-c-item" data-l="Item">${railPill}${roBox(esc(m.item), ' wom-in-name is-mat')}
+        <div class="wom-infoline" data-wom-matinfo="${i}">${renderWomMatInfo(d, s, i)}</div>
+        <div class="wom-areas"><span class="wom-pin" aria-hidden="true">📍</span>${roBox(esc(m.areas), ' wom-in-area')}</div>
+        <div class="wom-chipline" data-wom-matchip="${i}">${renderWomMatChip(d, s, i)}</div></td>
+      <td class="wom-c-desc" data-l="Description">${roBox(esc(m.style))}</td>
+      <td class="wom-c-qty" data-l="Qty / UOM"><div class="wom-qrow">${roBox(m.quantity.toFixed(2), ' wom-in-num')}${roBox('—', ' wom-in-uom')}</div>${h ? `<div class="wom-qhint"><b>📦 ${esc(h.count)}</b> <span>${esc(h.equals)}</span></div>` : ''}</td>
+      <td class="wom-c-cost wom-priv" data-l="Co. Cost"><div class="wom-mrow"><span class="wom-cur" aria-hidden="true">$</span>${roBox(m.companyCost.toFixed(2), ' wom-in-num')}</div><button type="button" class="wom-price" data-wom-honest="price" title="Click to edit price &amp; margin">$ Price ${fmtMoney(m.retailPrice)}</button></td>
+      <td class="wom-c-tot wom-priv" data-l="Total"><div class="wom-mrow"><span class="wom-cur is-g" aria-hidden="true">$</span>${roBox(materialLineCost(m).toFixed(2), ' wom-in-num is-g')}</div></td>
+    </tr>`;
   }).join('');
+  const labs = d.labors.map((l, i) => `<tr class="wom-row">
+      <td class="wom-c-item" data-l="Labor item">${railPill}${roBox(esc(l.name), ' wom-in-name is-lab')}
+        <div class="wom-infoline"><button type="button" class="wom-info" data-wom-info="lab:${i}" title="Click for full labor details">ⓘ Labor Info</button></div>
+        <div class="wom-areas"><span class="wom-pin" aria-hidden="true">📍</span>${roBox(esc(l.areas), ' wom-in-area')}</div></td>
+      <td class="wom-c-desc" data-l="Description">${roBox(l.description ? esc(l.description) : 'Details...', l.description ? '' : ' is-ph')}</td>
+      <td class="wom-c-qty" data-l="Qty / UOM"><div class="wom-qrow">${roBox(l.quantity.toFixed(2), ' wom-in-num')}${roBox('—', ' wom-in-uom')}</div></td>
+      <td class="wom-c-cost wom-priv" data-l="Co. Cost"><div class="wom-mrow"><span class="wom-cur" aria-hidden="true">$</span>${roBox(l.companyCost.toFixed(2), ' wom-in-num')}</div><button type="button" class="wom-price" data-wom-honest="price" title="Click to edit price &amp; margin">$ Price ${fmtMoney(l.retailPrice)}</button></td>
+      <td class="wom-c-tot wom-priv" data-l="Total"><div class="wom-mrow"><span class="wom-cur is-g" aria-hidden="true">$</span>${roBox(laborLineCost(l).toFixed(2), ' wom-in-num is-g')}</div></td>
+    </tr>`).join('');
+  const secFoot = `<div class="wom-addrow"><button type="button" class="wom-addline" data-wom-honest="addLine">+ Add line item</button></div><div class="wom-sectot"><span>Section totals</span>${pdfPill(false, 'hidden')}</div>`;
+  return `<div class="wom-p-top">
+      <div class="wom-p-co">
+        <div class="wom-logo">${PINYON_LOGO}<span class="wom-logo-t"><b>Pinyon</b><small>Flooring Co.</small></span></div>
+        <dl class="wom-shop"><dt>Address</dt><dd>${esc(d.shop.address)}<br>${esc(d.shop.city)}</dd><dt>Website</dt><dd>${esc(d.shop.website)}</dd><dt>Phone</dt><dd>${esc(d.shop.phone)}</dd><dt>License</dt><dd>${esc(d.shop.license)}</dd></dl>
+      </div>
+      <div class="wom-p-wo">
+        <div class="wom-wobox"><div class="wom-wobox-h">Work Order</div><div class="wom-wobox-n">${esc(d.wo)}</div></div>
+        <dl class="wom-fields" data-wom-fields>${renderWomFields(d, s)}</dl>
+      </div>
+    </div>
+    <div class="wom-two">
+      <section class="wom-box" aria-labelledby="wom-site-h"><h5 class="wom-box-h" id="wom-site-h">Site Details</h5><div class="wom-box-b">
+        <dl class="wom-site"><dt>Label</dt><dd>${roBox(esc(d.site.label))}</dd><dt>Contact</dt><dd>${roBox(esc(d.site.contact))}</dd><dt>Address</dt><dd>${roBox(esc(d.site.address))}${roBox(d.site.address2 ? esc(d.site.address2) : 'Suite / Unit (optional)', d.site.address2 ? '' : ' is-ph')}</dd></dl>
+        <div class="wom-showpdf"><span class="wom-showpdf-k">Show on PDF</span><button type="button" class="wom-pdf" data-wom-honest="pdf" title="Hidden from the work order PDF">🚫 Contact name</button><button type="button" class="wom-pdf" data-wom-honest="pdf" title="Hidden from the work order PDF">🚫 Contact phone</button></div>
+      </div></section>
+      <section class="wom-box" aria-labelledby="wom-prop-h"><h5 class="wom-box-h" id="wom-prop-h">Property Notes &amp; Access</h5><div class="wom-box-b">
+        <div class="wom-warn"><textarea class="wom-ta" aria-labelledby="wom-prop-h" placeholder="Gate codes, lockbox, parking, alarm codes, dog in back — anything the crew needs to know on site." rows="4"></textarea>
+        <p class="wom-warn-f">💾 Also saved to <strong>${esc(d.property.name)}</strong> property — reused on the next WO for this site.</p></div>
+      </div></section>
+    </div>
+    <section class="wom-sec" aria-labelledby="wom-mat-h"><div class="wom-band"><h5 id="wom-mat-h">🧱 Materials</h5><span class="num">Cost: ${fmtMoney(ct.materials)}</span></div>
+      <div class="wom-sec-b"><table class="wom-lt" aria-labelledby="wom-mat-h">${linesHead('Item')}<tbody>${mats}</tbody></table>${secFoot}</div></section>
+    <section class="wom-sec" aria-labelledby="wom-lab-h"><div class="wom-band"><h5 id="wom-lab-h">🔨 Labor</h5><span class="num">Cost: ${fmtMoney(ct.labor)}</span></div>
+      <div class="wom-sec-b"><table class="wom-lt" aria-labelledby="wom-lab-h">${linesHead('Labor Item')}<tbody>${labs}</tbody></table>${secFoot}</div></section>
+    <section class="wom-sec" aria-labelledby="wom-jn-h"><div class="wom-band is-note"><h5 id="wom-jn-h">📝 Job Notes</h5><span class="wom-band-sub">internal · the scope, carried over from the quote · not on the work order PDF or anything sent to the installer</span></div>
+      <div class="wom-sec-b is-white">${richEditor('wom-jn', 'Job notes', d.jobNotes, 'Describe the scope of work — areas, special notes, etc.', 'is-tall')}</div></section>
+    <section class="wom-sec is-crew" aria-labelledby="wom-wn-h"><div class="wom-band is-crew"><h5 id="wom-wn-h"><span class="wom-emoji" aria-hidden="true">🧰</span> Work Order Notes</h5><span class="wom-band-sub">for the crew · printed on the work order, never on the quote or invoice</span></div>
+      <div class="wom-sec-b is-white">${richEditor('wom-wn', 'Work order notes', '', 'Notes for the crew on this job — what to check first, prep, who to call on site…', '')}</div></section>
+    <table class="wom-ptot" aria-label="Work order totals"><tbody>
+      <tr><th scope="row">Materials</th><td class="num">${fmtMoney(ct.materials)}</td></tr>
+      <tr><th scope="row">Labor</th><td class="num">${fmtMoney(ct.labor)}</td></tr>
+      <tr><th scope="row">Subtotal</th><td class="num">${fmtMoney(ct.subtotal)}</td></tr>
+      <tr><th scope="row">Tax</th><td class="num">${fmtMoney(ct.tax)}</td></tr>
+      <tr class="is-total"><th scope="row">Total</th><td class="num">${fmtMoney(ct.total)}</td></tr>
+    </tbody></table>
+    <div class="wom-status" data-wom-status>${renderWomStatus(d, s)}</div>
+    <div class="wom-pfoot">${esc(d.shop.name)} | ${esc(d.shop.address)}, ${esc(d.shop.city)} | ${esc(d.shop.phone)}<em>Thank you for choosing ${esc(d.shop.name)}!</em></div>`;
 }
 
-/** The demo clock beside the frame: today's date, the next step, and what the app did overnight. */
-export function renderWomClock(_d: WomData, s: WomState): string {
-  const end = s.start ? installEnd(s.start, installSpan(s.start, s.end).days ?? 1) : null;
-  const waiting = (s.status === 'scheduled' || s.status === 'in_progress') && end && end >= s.today;
-  const jump = waiting ? addDays(end, 1) : '';
-  const btn = jump
-    ? `<button type="button" class="mod-ctl-btn" data-wom-skip="${jump}">Skip to ${esc(fmtWeekdayShort(jump))}, the day after the install</button>`
-    : `<button type="button" class="mod-ctl-btn" data-wom-skip="${addDays(s.today, 1)}">Next day</button>`;
-  return `<span class="wom-clock-l"><span aria-hidden="true">📅</span> Demo clock: <b data-wom-today>${esc(fmtWeekdayShort(s.today))}, ${esc(s.today.slice(0, 4))}</b></span>${btn}`
-    + (s.overnight ? `<p class="mod-note" role="note">${esc(s.overnight)}</p>` : '');
+// ---------------------------------------------------- tasks and notes --
+
+export function renderWomTasks(d: WomData, s: WomState): string {
+  const t = womTasks(d, s);
+  const rows = t.pending.map((x) => {
+    const due = womTaskDue(x.due, s.today);
+    const pre = due.status === 'overdue' ? '⚠ OVERDUE · ' : '';
+    return `<li class="wom-task is-${due.status}"><button type="button" class="a-btn a-btn-sm a-success wom-task-ok" data-wom-task="${x.i}" title="Mark complete" aria-label="Mark complete: ${esc(x.title)}">✓</button>
+      <div class="wom-task-t"><span class="wom-task-n">${esc(x.title)}</span><span class="wom-task-d">${pre}Due ${esc(due.label)} · For: 🧑‍💼 ${esc(d.taskFor)}</span></div>
+      <button type="button" class="a-btn a-btn-sm a-outline wom-task-open" data-wom-honest="taskOpen">Open</button></li>`;
+  }).join('');
+  const done = t.done.length
+    ? `<details class="wom-tdone"><summary>Show ${t.done.length} completed</summary><ul>${t.done.map((x) => `<li><span aria-hidden="true">✓</span> <s>${esc(x.title)}</s></li>`).join('')}</ul></details>`
+    : '';
+  return `<div class="wom-card-h"><span class="wom-card-ic is-blue" aria-hidden="true">✅</span><h5 class="wom-card-t" id="wom-tasks-h">Job Tasks <span class="wom-card-sub">${t.pending.length} pending · ${t.done.length} done</span></h5></div>
+    ${rows ? `<ul class="wom-tasklist">${rows}</ul>` : '<p class="wom-tasknone">No pending tasks.</p>'}${done}`;
 }
 
-// ----------------------------------------------------------- the island --
+// ------------------------------------------------------ the demo clock --
 
-type ToastType = AppToastType;
-const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+export function renderWomClock(d: WomData, s: WomState): string {
+  const st = womStock(s);
+  const next = womNextStop(d, s);
+  const done = s.status === 'paid';
+  return `<div class="wom-clock-l"><span aria-hidden="true">📅</span> Demo clock <b data-wom-today>${fmtWeekdayShort(s.today)}</b></div>
+    <button type="button" class="mod-ctl-btn" data-wom-skip="${next.date}"${done ? ' disabled' : ''}>${esc(next.label)} <span aria-hidden="true">›</span></button>
+    <div class="wom-stock" role="group" aria-label="Stock of ${esc(womItem(s).productName ?? '')}, ${esc(womItem(s).matNum)}, in ${esc(st.uom)}s">
+      <span class="wom-stock-k">${esc(womItem(s).productName ?? '')} <small>${esc(womItem(s).matNum)} · ${esc(st.uom)}s</small></span>
+      <span class="wom-stock-v"><small>On hand</small><b class="num" data-wom-sv="onHand">${st.onHand}</b></span>
+      <span class="wom-stock-v"><small>Allocated</small><b class="num" data-wom-sv="allocated">${st.allocated}</b></span>
+      <span class="wom-stock-v"><small>Available</small><b class="num" data-wom-sv="available">${st.available}</b></span>
+    </div>`;
+}
+
+// ---------------------------------------------------------- the island --
+
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
 
 export function initWorkOrderModules(): void {
   document.querySelectorAll<HTMLElement>('[data-wom]').forEach(initOne);
@@ -230,16 +328,17 @@ function initOne(root: HTMLElement): void {
   const dataEl = root.querySelector('[data-wom-data]');
   if (!dataEl) return;
   const d = JSON.parse(dataEl.textContent || '{}') as WomData;
-  let s = womInitialState(d);
+  let s: WomState = womInitialState(d);
 
   const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
-  const board = $('[data-wom-board]');
-  const pill = $('[data-wom-pill]');
-  const meta = $('[data-wom-meta]');
-  const actions = $('[data-wom-actions]');
-  const mats = $('[data-wom-mats]');
+  const hdr = $('[data-wom-hdr]');
+  const paper = $('[data-wom-paper]');
+  const tasksEl = $('[data-wom-tasks]');
   const clock = $('[data-wom-clock]');
+  const noteEl = $('[data-wom-note]');
   const topDate = $('[data-wom-topdate]');
+  const bellSlot = $('[data-wom-bellslot]');
+  const body = $('[data-wom-body]');
   const dlg = $<HTMLDialogElement>('[data-wom-dlg]');
   const toastEl = $('[data-wom-toast]');
   const live = $('[data-wom-live]');
@@ -247,18 +346,14 @@ function initOne(root: HTMLElement): void {
   const reset = $<HTMLButtonElement>('[data-wom-reset]');
   const taskText = task.textContent || '';
 
-  // ---- motion: the board chip slides; dialogs rise; nothing scales above 1, nothing under reduced motion ----
-  const fx = { slide: (_el: Element, _dx: number, _dy: number) => {}, open: (_box: Element) => {}, nudge: (_el: Element) => {} };
-  gsap.matchMedia().add({ motion: '(prefers-reduced-motion: no-preference)', reduce: '(prefers-reduced-motion: reduce)' }, (ctx) => {
-    const { motion } = ctx.conditions as { motion: boolean };
-    if (!motion) { fx.slide = () => {}; fx.open = () => {}; fx.nudge = () => {}; return; }
-    fx.slide = (el, dx, dy) => { gsap.fromTo(el, { x: dx, y: dy }, { x: 0, y: 0, duration: 0.6, ease: 'power3.inOut', clearProps: 'transform' }); };
-    fx.open = (box) => { gsap.fromTo(box, { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.24, ease: 'power2.out', clearProps: 'transform,opacity' }); };
-    fx.nudge = (el) => { gsap.fromTo(el, { x: 0 }, { keyframes: { x: [0, -5, 5, -3, 3, 0] }, duration: 0.45, ease: 'none', clearProps: 'transform' }); };
+  // ---- motion: dialogs rise; changed numbers glow; nothing moves under reduced motion ----
+  const fx = { open: (_b: Element) => {}, glow: (_e: Element) => {} };
+  gsap.matchMedia().add({ motion: '(prefers-reduced-motion: no-preference)' }, () => {
+    fx.open = (b) => { gsap.fromTo(b, { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.24, ease: 'power2.out', clearProps: 'transform,opacity' }); };
+    fx.glow = (e) => { gsap.fromTo(e, { backgroundColor: 'rgba(0,116,211,.22)' }, { backgroundColor: 'rgba(0,116,211,0)', duration: 1.1, ease: 'power1.out', clearProps: 'backgroundColor' }); };
+    return () => { fx.open = () => {}; fx.glow = () => {}; };
   });
 
-  // ---- feedback (toasts are visual; the live region carries the words) ----
-  // The app's showToast; lifted above an open window (Order Materials refusals, PO saves).
   const toast = appToaster(toastEl, dlg);
   let liveTimer = 0;
   function announce(msg: string): void {
@@ -266,87 +361,98 @@ function initOne(root: HTMLElement): void {
     live.textContent = '';
     liveTimer = window.setTimeout(() => { live.textContent = msg; }, 60);
   }
+  const say = (msg: string, type: 'success' | 'info' | 'warning' | 'error' = 'info') => { toast(msg, type); announce(msg); };
 
-  // ---- render ----
-  function render(prev: WoStatus | null): void {
-    const chipFrom = root.querySelector('[data-wom-chip]')?.getBoundingClientRect() ?? null;
-    board.innerHTML = withAppIcons(renderWomBoard(d, s));
-    const chip = root.querySelector('[data-wom-chip]');
-    if (chip && chipFrom && prev && prev !== s.status) {
-      const to = chip.getBoundingClientRect();
-      const dx = Math.round(chipFrom.left - to.left);
-      const dy = Math.round(chipFrom.top - to.top);
-      if (Math.abs(dx) + Math.abs(dy) > 1) fx.slide(chip, dx, dy);
-    }
-    const p = womPill(s.status);
-    pill.className = p.cls;
-    pill.textContent = p.label;
-    meta.innerHTML = renderWomMeta(d, s);
-    actions.innerHTML = withAppIcons(renderWomActions(d, s));
-    mats.innerHTML = withAppIcons(renderWomMats(d, s));
-    clock.innerHTML = renderWomClock(d, s);
+  // ---- render: the status-driven bits only, so typing in the notes is never lost ----
+  let notes: string[] = [];
+  const slotHTML = new WeakMap<Element, string>();
+  const setHTML = (el: Element, html: string) => { if (slotHTML.get(el) === html) return; el.innerHTML = html; slotHTML.set(el, html); };
+  function render(): void {
+    const prevSv = Array.from(clock.querySelectorAll<HTMLElement>('[data-wom-sv]')).map((e) => e.textContent);
+    setHTML(clock, withAppIcons(renderWomClock(d, s)));
+    const sv = Array.from(clock.querySelectorAll<HTMLElement>('[data-wom-sv]'));
+    sv.forEach((e, i) => { if (prevSv.length && prevSv[i] !== e.textContent) fx.glow(e.parentElement!); });
+    noteEl.hidden = !notes.length;
+    setHTML(noteEl, notes.length ? `<span aria-hidden="true">🕒</span><span>${notes.map(esc).join('<br>')}</span>` : '');
     topDate.textContent = fmtWeekdayShort(s.today);
-    if (s.status === 'paid') markDone();
-    reset.hidden = !(s.status !== d.start || s.pos.some((x) => x.ordered) || s.today !== d.today || s.crew || s.payments.length !== d.invoice.payments.length);
+    setHTML(bellSlot, withAppIcons(renderWomBell(d, s)));
+    setHTML($('[data-wom-pill]'), pillHTML(s.status));
+    setHTML($('[data-wom-actions]'), withAppIcons(renderWomActions(d, s)));
+    setHTML($('[data-wom-lock]'), withAppIcons(renderWomLock(d, s)));
+    setHTML($('[data-wom-fields]'), withAppIcons(renderWomFields(d, s)));
+    paper.querySelectorAll<HTMLElement>('[data-wom-matinfo]').forEach((e) => { setHTML(e, withAppIcons(renderWomMatInfo(d, s, Number(e.dataset.womMatinfo)))); });
+    paper.querySelectorAll<HTMLElement>('[data-wom-matchip]').forEach((e) => { setHTML(e, withAppIcons(renderWomMatChip(d, s, Number(e.dataset.womMatchip)))); });
+    setHTML($('[data-wom-status]'), renderWomStatus(d, s));
+    setHTML(tasksEl, withAppIcons(renderWomTasks(d, s)));
+    if (s.status === 'paid' && !task.classList.contains('is-done')) {
+      task.classList.add('is-done');
+      task.textContent = `Done: ${d.wo} went from ordering materials to paid — on to the Archive.`;
+    }
+    reset.hidden = s.status === d.start && s.today === d.dates.approved && !s.tasksDone.some(Boolean);
+    syncScroll();
   }
+  /** The page scrolls inside the frame on wide screens: then (only) it is a keyboard stop. */
+  function syncScroll(): void {
+    const scrolls = body.scrollHeight > body.clientHeight + 2;
+    if (scrolls) body.setAttribute('tabindex', '0'); else body.removeAttribute('tabindex');
+  }
+  window.addEventListener('resize', syncScroll, { passive: true });
+
   const primaryBtn = () => root.querySelector<HTMLButtonElement>('[data-wom-primary]');
-  /** After a change, focus the next thing to do (the status button, or the "✅ Paid in Full" note). */
   function focusNext(): void {
     const b = primaryBtn();
     if (b && !b.disabled) { b.focus({ preventScroll: true }); return; }
     root.querySelector<HTMLElement>('[data-wom-done]')?.focus({ preventScroll: true });
   }
-
-  function markDone(): void {
-    if (task.classList.contains('is-done')) return;
-    task.classList.add('is-done');
-    task.textContent = `Done: ${d.wo} went from ordering materials to paid — it is on the Archive tab now.`;
-  }
-
-  /** What the button offers now, for the status announcement. */
   function nextStep(): string {
     const v = womPrimaryView(d, s);
-    if (v.kind === 'text') return ` ${plain(v.text)}. The job has left the board for the Archive.`;
+    if (v.kind === 'text') return ` ${plain(v.text)}.`;
     if (v.kind !== 'button') return '';
     return v.locked ? ` Next: ${plain(v.text)}, locked until the invoice is paid.` : ` Next: ${plain(v.text)}.`;
   }
 
-  function moveTo(next: WoStatus, msg: string | null, type: ToastType = 'success'): void {
-    const prev = s.status;
-    s.status = next;
-    s.overnight = '';
-    render(prev);
-    if (msg) toast(msg, type);
-    announce(`${msg ? msg + '. ' : ''}Work order status: ${WO_LABELS[s.status]}.${nextStep()}`);
+  /** Move the clock to a step's story day first (never back); what happened on the way goes in the strip. */
+  function goTo(date: ISODate, opts: { quietDelivery?: boolean } = {}): string[] {
+    const from = s.today;
+    const happened = womGoTo(d, s, date, opts);
+    if (s.today !== from) notes = [`Demo clock moved ${fmtWeekdayShort(from)} → ${fmtWeekdayShort(s.today)}.`, ...happened];
+    return happened;
+  }
+  function stepTo(step: WomStepKey, opts: { quietDelivery?: boolean } = {}): void {
+    goTo(womStepDay(d, s, step), opts);
+    render();
+  }
+  /** After a step: toast, render, announce, focus the next thing to do. */
+  function finish(r: WomStep, extra = ''): boolean {
+    if (!r.ok) { say(r.toast, r.toastKind); return false; }
+    if (r.notes.length) notes = [...notes, ...r.notes];
+    render();
+    toast(r.toast, 'success');
+    announce(`${r.toast}.${extra} Work order status: ${WO_LABELS[s.status]}.${nextStep()}${notes.length ? ` ${notes.join(' ')}` : ''}`);
+    return true;
   }
 
-  /** `_plAutoAdvanceSweep` on the demo clock: install END passed → complete; invoice paid → Ready to be Paid. No toast. */
-  function sweep(): string {
-    const st = womInvoiceStatus(d, s);
-    const days = s.start ? installSpan(s.start, s.end).days ?? 1 : null;
-    const r = autoAdvance({ number: d.wo, status: s.status, scheduledDate: s.start || null, durationDays: days }, s.today, { anyPaid: st === 'paid', allPaid: st === 'paid' });
-    if (!r) return '';
-    const prev = s.status;
-    s.status = r.status;
-    render(prev);
-    return r.activity.join(' · ');
-  }
-
-  // ---- dialogs (the app's openModal look) — a native modal <dialog>: page inert behind it,
-  // Esc closes, focus returns to what opened it (or to the next step) ----
+  // ---- dialogs: a native modal <dialog>; Esc closes; focus returns to the opener ----
   let opener: HTMLElement | null = null;
-  function openModal(html: string, opts: { labelledBy: string; focus?: string; alert?: boolean; width?: number }): HTMLElement {
+  let openerKey = '';
+  const KEYS = ['data-wom-pos', 'data-wom-bell', 'data-wom-total', 'data-wom-info', 'data-wom-primary', 'data-wom-skip'];
+  const keyOf = (el: HTMLElement | null): string => {
+    for (const k of KEYS) if (el?.hasAttribute(k)) { const v = el.getAttribute(k); return v ? `[${k}="${v}"]` : `[${k}]`; }
+    return '';
+  };
+  function openModal(html: string, o: { labelledBy: string; focus?: string; alert?: boolean; width?: number }): HTMLElement {
     closeModal(false);
-    const active = document.activeElement as HTMLElement | null;
-    opener = active && active !== document.body && root.contains(active) ? active : null;
-    dlg.style.setProperty('--dlg-w', `${opts.width ?? 480}px`);
-    dlg.setAttribute('aria-labelledby', opts.labelledBy);
-    if (opts.alert) dlg.setAttribute('role', 'alertdialog'); else dlg.removeAttribute('role');
+    const a = document.activeElement as HTMLElement | null;
+    opener = a && a !== document.body && root.contains(a) ? a : null;
+    openerKey = keyOf(opener);
+    dlg.style.setProperty('--dlg-w', `${o.width ?? 480}px`);
+    dlg.setAttribute('aria-labelledby', o.labelledBy);
+    if (o.alert) dlg.setAttribute('role', 'alertdialog'); else dlg.removeAttribute('role');
     dlg.innerHTML = `<div class="a-dlg">${withAppIcons(html)}</div>`;
     dlg.showModal();
     const box = dlg.querySelector<HTMLElement>('.a-dlg')!;
     fx.open(box);
-    const first = (opts.focus ? box.querySelector<HTMLElement>(opts.focus) : null) ?? box.querySelector<HTMLElement>(FOCUSABLE);
+    const first = (o.focus ? box.querySelector<HTMLElement>(o.focus) : null) ?? box.querySelector<HTMLElement>(FOCUSABLE);
     first?.focus({ preventScroll: true });
     return box;
   }
@@ -355,89 +461,95 @@ function initOne(root: HTMLElement): void {
     dlg.close();
     dlg.innerHTML = '';
     if (restore) {
-      if (opener && opener.isConnected) opener.focus({ preventScroll: true });
-      else focusNext();
+      const back = opener?.isConnected ? opener : openerKey ? root.querySelector<HTMLElement>(openerKey) : null;
+      if (back && !(back as HTMLButtonElement).disabled) back.focus({ preventScroll: true }); else focusNext();
     }
     opener = null;
+    openerKey = '';
   }
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeModal(); });
   dlg.addEventListener('mousedown', (e) => { if (e.target === dlg) closeModal(); });
+  // Every window: ✕ / Cancel / Close, and the honest buttons inside.
+  dlg.addEventListener('click', (e) => {
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-close],[data-wom-honest]');
+    if (!t) return;
+    if (t.matches('[data-close]')) closeModal();
+    else say(HONEST[t.dataset.womHonest!] ?? HONEST.ro!);
+  });
   const dlgHead = (id: string, title: string) => `<div class="a-dlg-h"><h4 id="${id}">${title}</h4><button type="button" class="a-x" data-close aria-label="Close">✕</button></div>`;
 
-  // ---------------------------------------------------- Order Materials --
+  // ---------------------------------------------- Order Materials / Manage POs --
   function openOrderMaterials(): void {
-    // openOrderMaterialsModal (main L21032): every line is shown. A line that already has a PO is
-    // locked (its dates and est. freight still change and save to that PO); any other line opens
-    // fresh with today's defaults — what was typed in a cancelled window is not kept.
-    const win: WomPO[] = s.pos.map((p, i) => {
-      if (p.ordered) return p;
-      const def = orderMaterialsLineDefaults(d.wo, i, s.today);
-      return { ordered: false, poNumber: def.poNumber, orderDate: def.orderDate, eta: def.estimatedDelivery, freight: def.freight, qty: d.lines[i]!.qty, cost: d.lines[i]!.cost, jpo: '' };
-    });
+    const win: WomPO[] = s.pos.map((p, i) => (p.ordered ? p : womFreshPO(d, i, s.today)));
     const sel = win.map(() => false);
-    const orderable = () => win.map((p, i) => (p.ordered ? -1 : i)).filter((i) => i >= 0);
+    const orderable = () => win.map((_p, i) => (womLineFate(s, i) === 'open' ? i : -1)).filter((i) => i >= 0);
     const done = orderable().length === 0;
-    const title = `📦 ${done ? 'Manage POs' : 'Order Materials'} — ${esc(d.wo)} · ${esc(d.customer)}`;
-    const info = done ? ORDER_MATERIALS_INFO.done : ORDER_MATERIALS_INFO.todo.replace('Pressing Finish', 'Pressing <strong>Finish</strong>').replace('the Ordered tab', 'the <strong>Ordered</strong> tab');
-    const lines = d.lines.map((l, i) => {
+    const inv = womItem(s);
+    const title = `📦 ${done ? 'Manage POs' : 'Order Materials'} — ${esc(d.wo)} · ${esc(d.customer.name)}`;
+    const info = (done ? ORDER_MATERIALS_INFO.done : ORDER_MATERIALS_INFO.todo).replace('Finish', '<strong>Finish</strong>').replace('Ordered tab', '<strong>Ordered</strong> tab');
+    const lineHTML = (i: number) => {
+      const m = d.materials[i]!;
       const po = win[i]!;
-      const locked = po.ordered;
+      const fate = womLineFate(s, i);
+      const locked = fate !== 'open';
       const ro = locked ? ' disabled' : '';
+      const dateRo = fate === 'allocated' ? ' disabled' : '';
       const fr = po.freight === '' ? '' : Number(po.freight).toFixed(2);
-      return `<div class="wom-line" data-om-row="${i}" data-fate="${locked ? 'ordered' : 'none'}">
-        <div class="wom-line-h">
-          <input type="checkbox" id="wom-om-${i}" data-om-line="${i}"${locked ? ' checked disabled' : ''} title="${locked ? 'This line is already ordered' : 'Select this line to mark as ordered'}">
-          <label class="wom-line-name" for="wom-om-${i}"><b>${esc(l.name)}</b><span><span class="wom-mono">#${esc(l.matNum)}</span> · ${esc(l.vendor)}</span></label>
-          <span class="a-pill ${locked ? 'a-blue' : 'a-gray'}" data-om-fate>${locked ? '✓ PO created' : '○ Not selected'}</span>
-        </div>
+      const badge = fate === 'allocated' ? ['a-green', '📦 Allocated from inventory'] : fate === 'ordered' ? ['a-blue', '✓ PO created'] : ['a-gray', '○ Not selected'];
+      return `<div class="wom-line" data-om-row="${i}" data-fate="${fate === 'open' ? 'none' : fate}">
+        <div class="wom-line-h"><input type="checkbox" id="wom-om-${i}" data-om-line="${i}"${locked ? ' checked disabled' : ''} title="${locked ? 'This line is already allocated/ordered' : 'Select this line to mark as ordered'}">
+          <label class="wom-line-name" for="wom-om-${i}"><b>${esc(m.item)}</b><span><span class="wom-mono">#${esc(m.matNum)}</span> · ${esc(m.style)} · ${esc(m.vendor)}</span></label>
+          <span class="a-pill ${badge[0]}" data-om-fate>${badge[1]}</span></div>
         <div class="wom-line-f">
-          <div><label class="a-label" for="wom-om-q-${i}">Quantity</label><div class="wom-inrow"><input class="a-input num" type="number" step="0.01" id="wom-om-q-${i}" data-om-q="${i}" value="${po.qty.toFixed(2)}"${ro}><span class="wom-lt">${esc(l.uom || '—')}</span></div><span class="wom-lt">Not in inventory yet</span></div>
+          <div><label class="a-label" for="wom-om-q-${i}">Quantity</label><div class="wom-inrow"><input class="a-input num" type="number" step="0.01" id="wom-om-q-${i}" data-om-q="${i}" value="${po.qty.toFixed(2)}"${ro}><span class="wom-lt">${esc(m.coverageUOM)}</span></div><span class="wom-lt">${inv ? `📦 ${womStock(s).onHand} on hand` : 'Not in inventory yet'}</span></div>
           <div><label class="a-label" for="wom-om-c-${i}">Cost / Unit</label><div class="wom-inrow"><span class="wom-lt" aria-hidden="true">$</span><input class="a-input num" type="number" step="0.01" id="wom-om-c-${i}" data-om-c="${i}" value="${po.cost.toFixed(2)}"${ro}></div><span class="wom-lt">Line total: <b class="num" data-om-lt="${i}">${fmtMoney(po.qty * po.cost)}</b></span></div>
           <div><label class="a-label" for="wom-om-po-${i}">PO #</label><input class="a-input wom-po-in" id="wom-om-po-${i}" data-om-po="${i}" value="${esc(po.poNumber)}" placeholder="Auto-generated"${ro}></div>
-          <div><label class="a-label" for="wom-om-od-${i}">Order Date</label><input class="a-input" type="date" id="wom-om-od-${i}" data-om-od="${i}" value="${po.orderDate}"></div>
-          <div><label class="a-label" for="wom-om-ed-${i}">Est. Delivery</label><input class="a-input" type="date" id="wom-om-ed-${i}" data-om-ed="${i}" value="${po.eta}"></div>
-          <div><label class="a-label" for="wom-om-fr-${i}">Est. Freight</label><div class="wom-inrow"><span class="wom-lt" aria-hidden="true">$</span><input class="a-input num" type="number" step="0.01" min="0" id="wom-om-fr-${i}" data-om-fr="${i}" value="${fr}" placeholder="0.00"></div></div>
-        </div>
-      </div>`;
+          <div><label class="a-label" for="wom-om-od-${i}">Order Date</label><input class="a-input" type="date" id="wom-om-od-${i}" data-om-od="${i}" value="${po.orderDate}"${dateRo}></div>
+          <div><label class="a-label" for="wom-om-ed-${i}">Est. Delivery</label><input class="a-input" type="date" id="wom-om-ed-${i}" data-om-ed="${i}" value="${po.eta}"${dateRo}></div>
+          <div><label class="a-label" for="wom-om-fr-${i}">Est. Freight</label><div class="wom-inrow"><span class="wom-lt" aria-hidden="true">$</span><input class="a-input num" type="number" step="0.01" min="0" id="wom-om-fr-${i}" data-om-fr="${i}" value="${fr}" placeholder="0.00"${dateRo}></div></div>
+        </div></div>`;
+    };
+    // The PO record itself (Purchase Orders → Job POs): where FloorLogic marks it received.
+    const jpoHTML = () => s.pos.filter((p) => p.ordered).map((p) => {
+      const i = s.pos.indexOf(p);
+      const m = d.materials[i]!;
+      return `<tr><td class="wom-mono">${esc(p.jpo)}</td><td><b>${esc(m.item)}</b> <span class="wom-mono wom-muted">#${esc(m.matNum)}</span><br><span class="wom-muted">${esc(m.style)} · ${esc(m.vendor)}</span></td>
+        <td class="num">${p.qty.toFixed(2)} ${esc(m.coverageUOM)}</td><td class="num r">${fmtMoney(p.qty * p.cost)}</td><td>${fmtDate(p.eta)}</td>
+        <td>${p.received ? '<span class="a-pill a-green">Received</span>' : '<span class="a-pill a-blue">Ordered</span>'}</td>
+        <td class="r">${p.received ? `<span class="wom-muted">${fmtDate(p.received)}</span>` : `<button type="button" class="a-btn a-btn-sm a-success" data-om-recv="${i}" title="Mark as received">✓ Receive</button>`}</td></tr>`;
     }).join('');
     const box = openModal(
       dlgHead('wom-om-h', title)
       + `<div class="a-dlg-b wom-om-b"><div class="a-info">💡 <strong>How this works:</strong> ${info}</div>`
       + (done ? '' : '<div class="wom-selall"><input type="checkbox" id="wom-om-all" data-om-all><label for="wom-om-all">Select all orderable</label><span class="wom-selcount" data-om-count aria-live="polite"></span></div>')
-      + `<div class="wom-tiles" data-om-tiles></div><div class="wom-lines">${lines}</div></div>`
-      + `<div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>${done ? 'Close' : 'Cancel'}</button>${done ? '' : '<button type="button" class="a-btn a-primary" data-om-finish>Finish</button>'}</div>`,
-      { labelledBy: 'wom-om-h', width: 820, focus: done ? '[data-close]' : '#wom-om-all' },
+      + `<div class="wom-tiles" data-om-tiles></div><div class="wom-lines" data-om-lines>${win.map((_p, i) => lineHTML(i)).join('')}</div>`
+      + (done ? `<section class="wom-jpo" aria-labelledby="wom-jpo-h"><h5 id="wom-jpo-h">🛒 Purchase order <span class="wom-muted">— in FloorLogic this row is on Purchase Orders → Job POs</span></h5><div class="wom-jpo-s" tabindex="0" role="region" aria-labelledby="wom-jpo-h"><table class="wom-jpo-t"><thead><tr><th scope="col">PO #</th><th scope="col">Product</th><th scope="col">Qty</th><th scope="col" class="r">Total</th><th scope="col">Est. delivery</th><th scope="col">Status</th><th scope="col" class="r"><span class="sr-only">Receive</span></th></tr></thead><tbody data-om-jpo>${jpoHTML()}</tbody></table></div></section>` : '')
+      + `</div><div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>${done ? 'Close' : 'Cancel'}</button>${done ? '' : '<button type="button" class="a-btn a-primary" data-om-finish>Finish</button>'}</div>`,
+      { labelledBy: 'wom-om-h', width: 1100, focus: done ? (s.pos.some((p) => p.ordered && !p.received) ? '[data-om-recv]' : '[data-close]') : '#wom-om-all' },
     );
-
     function sync(): void {
       const ord = orderable();
-      const selectedCount = ord.filter((i) => sel[i]).length;
-      const locked = win.length - ord.length;
-      const skipped = ord.length - selectedCount;
-      // The Selected Total counts goods + est. freight (main L21107).
+      const n = ord.filter((i) => sel[i]).length;
+      const lockedN = win.length - ord.length;
+      const skipped = ord.length - n;
       const total = win.reduce((a, p, i) => a + (sel[i] ? p.qty * p.cost + (Number(p.freight) || 0) : 0), 0);
       const count = box.querySelector('[data-om-count]');
-      if (count) count.innerHTML = `<strong>${selectedCount}</strong> of ${ord.length} orderable selected${skipped ? ` · ${skipped} skipped` : ''}${locked ? ` · ${locked} already done` : ''}`;
+      if (count) count.innerHTML = `<strong>${n}</strong> of ${ord.length} orderable selected${skipped ? ` · ${skipped} skipped` : ''}${lockedN ? ` · ${lockedN} already done` : ''}`;
       const all = box.querySelector<HTMLInputElement>('[data-om-all]');
-      if (all) all.checked = ord.length > 0 && selectedCount === ord.length;
-      box.querySelector('[data-om-tiles]')!.innerHTML =
-        `<div class="wom-tile is-sel"><span>Selected to order</span><b class="num">${selectedCount}</b></div>`
-        + `<div class="wom-tile is-done"><span>Already allocated / ordered</span><b class="num">${locked}</b></div>`
-        + `<div class="wom-tile is-skip"><span>Pending / skipped</span><b class="num">${skipped}</b></div>`
-        + `<div class="wom-tile is-total"><span>Selected Total</span><b class="num">${fmtMoney(total)}</b></div>`;
+      if (all) all.checked = ord.length > 0 && n === ord.length;
+      box.querySelector('[data-om-tiles]')!.innerHTML = `<div class="wom-tile is-sel"><span>Selected to order</span><b class="num">${n}</b></div><div class="wom-tile is-done"><span>Already allocated / ordered</span><b class="num">${lockedN}</b></div><div class="wom-tile is-skip"><span>Pending / skipped</span><b class="num">${skipped}</b></div><div class="wom-tile is-total"><span>Selected Total</span><b class="num">${fmtMoney(total)}</b></div>`;
       box.querySelectorAll<HTMLElement>('[data-om-row]').forEach((row) => {
         const i = Number(row.dataset.omRow);
-        if (win[i]!.ordered) return;
+        if (womLineFate(s, i) !== 'open') return;
         row.dataset.fate = sel[i] ? 'selected' : 'none';
-        const fate = row.querySelector('[data-om-fate]')!;
-        fate.className = `a-pill ${sel[i] ? 'a-green' : 'a-gray'}`;
-        fate.innerHTML = withAppIcons(sel[i] ? '✓ Will be marked Ordered' : '○ Not selected');
+        const f = row.querySelector('[data-om-fate]')!;
+        f.className = `a-pill ${sel[i] ? 'a-green' : 'a-gray'}`;
+        f.innerHTML = withAppIcons(sel[i] ? '✓ Will be marked Ordered' : '○ Not selected');
         const lt = row.querySelector('[data-om-lt]');
         if (lt) lt.textContent = fmtMoney(win[i]!.qty * win[i]!.cost);
       });
     }
     sync();
-
     box.addEventListener('change', (e) => {
       const t = e.target as HTMLInputElement;
       const n = (k: string) => Number(t.dataset[k]);
@@ -451,7 +563,6 @@ function initOne(root: HTMLElement): void {
       if (t.matches('[data-om-q]')) { win[n('omQ')]!.qty = Math.max(0, Number(t.value) || 0); sync(); return; }
       if (t.matches('[data-om-c]')) { win[n('omC')]!.cost = Math.max(0, Number(t.value) || 0); sync(); return; }
       if (t.matches('[data-om-po]')) { win[n('omPo')]!.poNumber = t.value.trim(); return; }
-      // Dates and freight stay editable on a PO'd line: they save straight to that PO (_omUpdatePO, main L21149).
       const field = t.matches('[data-om-od]') ? 'orderDate' : t.matches('[data-om-ed]') ? 'estimatedDelivery' : t.matches('[data-om-fr]') ? 'freight' : null;
       if (!field) return;
       const i = n(field === 'orderDate' ? 'omOd' : field === 'estimatedDelivery' ? 'omEd' : 'omFr');
@@ -459,9 +570,8 @@ function initOne(root: HTMLElement): void {
       if (field === 'freight') {
         const raw = t.value.trim();
         const v: number | '' = raw === '' ? '' : Math.round((Number(raw) || 0) * 100) / 100;
-        if (v !== '' && v < 0) { toast("Freight can't be negative", 'warning'); announce("Freight can't be negative"); t.value = ''; return; }
-        const before: number | '' = po.freight === '' ? '' : Number(po.freight);
-        if (before === v) return;
+        if (v !== '' && v < 0) { say("Freight can't be negative", 'warning'); t.value = ''; return; }
+        if ((po.freight === '' ? '' : Number(po.freight)) === v) return;
         po.freight = v;
       } else if (field === 'orderDate') {
         if ((t.value || '') === po.orderDate) return;
@@ -471,58 +581,61 @@ function initOne(root: HTMLElement): void {
         po.eta = (t.value || addDays(s.today, 14)) as ISODate;
       }
       sync();
-      if (po.ordered) {
-        const msg = poFieldSavedToast(po.poNumber, field);
-        toast(msg);
-        announce(`${msg}.`);
-        mats.innerHTML = withAppIcons(renderWomMats(d, s));
-      }
+      // A PO'd line's dates and freight save straight to its PO (_omUpdatePO).
+      if (po.ordered) { s.pos[i] = po; render(); say(poFieldSavedToast(po.poNumber, field), 'success'); }
     });
     box.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest('button');
       if (!t) return;
-      if (t.matches('[data-close]')) { closeModal(); return; }
+      if (t.matches('[data-om-recv]')) {
+        const i = Number(t.dataset.omRecv);
+        if (s.today < womStepDay(d, s, 'receive')) stepTo('receive', { quietDelivery: true });
+        const r = womReceive(d, s, i);
+        if (!finish(r)) return;
+        // Refresh the window in place: the line is now held from stock; the PO row is received.
+        const row = box.querySelector<HTMLElement>(`[data-om-row="${i}"]`);
+        if (row) row.outerHTML = withAppIcons(lineHTML(i));
+        box.querySelector('[data-om-jpo]')!.innerHTML = withAppIcons(jpoHTML());
+        sync();
+        box.querySelector<HTMLElement>('[data-close]')?.focus({ preventScroll: true });
+        return;
+      }
       if (!t.matches('[data-om-finish]')) return;
-      // submitOrderMaterials (main L21164)
       const picked = orderable().filter((i) => sel[i] && win[i]!.qty > 0);
-      if (!picked.length) { toast(ORDER_NOTHING_TICKED_TOAST, 'warning'); announce(ORDER_NOTHING_TICKED_TOAST); return; }
-      if (picked.some((i) => !win[i]!.poNumber)) { toast(ORDER_NEEDS_PO_TOAST, 'warning'); announce(ORDER_NEEDS_PO_TOAST); return; }
-      picked.forEach((i) => {
-        const n = nextJobPONumber(s.poCounter);
-        s.poCounter = n.counter;
-        s.pos[i] = { ...win[i]!, ordered: true, jpo: n.number };
-      });
-      const linesAfter: WoMaterialLine[] = d.lines.map((l, i) => ({ quantity: l.qty, productName: l.name, poCreated: s.pos[i]!.ordered }));
-      const r = orderMaterials(s.status, d.wo, linesAfter, s.start || null, picked.length);
+      const r = womOrder(d, s, win, picked);
+      if (!r.ok) { say(r.toast, r.toastKind); return; }
       closeModal(false);
-      if (!r.ok) { toast(r.toast, r.toastKind); return; }
-      const jpos = picked.map((i) => s.pos[i]!.jpo);
-      moveTo(r.status, r.toast);
-      announce(`${r.toast}. Purchase orders ${jpos[0]}${jpos.length > 1 ? ` to ${jpos[jpos.length - 1]}` : ''} filed (PO # ${picked.map((i) => s.pos[i]!.poNumber).join(', ')}). Work order status: ${WO_LABELS[s.status]}.${nextStep()}`);
+      const jpos = picked.map((i) => s.pos[i]!.jpo).join(', ');
+      finish(r, ` Purchase order ${jpos} filed, PO # ${picked.map((i) => s.pos[i]!.poNumber).join(', ')}, est. delivery ${fmtDate(s.pos[picked[0]!]!.eta)}.`);
       focusNext();
     });
   }
 
-  // ---------------------------------------------------- Schedule Install --
+  // ------------------------------------------------------- Schedule Install --
   function openSchedule(): void {
-    // Installers = People whose Role is Installer (_activeInstallers, main L19907), name order.
-    const installers = d.people.filter((p) => /installer/i.test(p.trade)).slice().sort((a, b) => a.name.localeCompare(b.name));
-    const opts = installers.map((p) => `<option value="${esc(p.id)}"${s.crew === p.id ? ' selected' : ''}>${esc(p.name)}${p.trade ? ` · ${esc(p.trade)}` : ''} 🔧</option>`).join('');
-    let days = Math.max(1, s.start && s.end ? installSpan(s.start, s.end).days ?? 1 : 1);
+    const opts = d.installers.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} · ${esc(p.trade ?? 'Installer')} 🔧</option>`).join('');
+    // The app opens the window empty; the sample offers the story's dates and installer.
+    const story = d.dates.installStart >= s.today;
+    const start = s.start || (story ? d.dates.installStart : '');
+    const end = s.end || (story ? d.dates.installEnd : '');
+    const crew = s.crew || (story ? d.storyInstaller : '');
+    let days = Math.max(1, start && end ? installSpan(start, end).days ?? 1 : 1);
     const box = openModal(
       dlgHead('wom-sc-h', `📅 Schedule Install · ${esc(d.wo)}`)
-      + `<div class="a-dlg-b"><div class="a-custbox"><span class="a-label">Customer</span><div><strong>${esc(d.customer)}</strong> · ${esc(d.phone)}</div><span class="a-label wom-mt">Site Address</span><div>${esc(d.site)}</div></div>
+      + `<div class="a-dlg-b"><div class="a-custbox"><span class="a-label">Customer</span><div><strong>${esc(d.customer.name)}</strong> · ${esc(d.customer.phone)}</div><span class="a-label wom-mt">Site Address</span><div>${esc(d.site.address)}</div></div>
         <div class="a-row2">
-          <div class="a-field"><label for="wom-sc-start">Start date <span class="a-req" aria-hidden="true">*</span></label><input class="a-input" type="date" id="wom-sc-start" value="${s.start}" aria-required="true"></div>
-          <div class="a-field"><label for="wom-sc-end">End date <span class="a-req" aria-hidden="true">*</span></label><input class="a-input" type="date" id="wom-sc-end" value="${s.end}" min="${s.start}" aria-required="true" aria-describedby="wom-sc-span"><div class="wom-span" id="wom-sc-span" aria-live="polite"></div></div>
+          <div class="a-field"><label for="wom-sc-start">Start date <span class="a-req" aria-hidden="true">*</span></label><input class="a-input" type="date" id="wom-sc-start" value="${start}" aria-required="true"></div>
+          <div class="a-field"><label for="wom-sc-end">End date <span class="a-req" aria-hidden="true">*</span></label><input class="a-input" type="date" id="wom-sc-end" value="${end}" min="${start}" aria-required="true" aria-describedby="wom-sc-span"><div class="wom-span" id="wom-sc-span" aria-live="polite"></div></div>
         </div>
         <div class="a-field"><label for="wom-sc-inst">Assigned Installer</label><select class="a-select" id="wom-sc-inst"><option value="">— Unassigned —</option>${opts}</select></div>
         <p class="a-help">Pick the first and last day on site — the same day for a one-day job. Setting the dates flips the WO to <strong>Scheduled</strong>. You can save just an installer without dates — the WO stays in <strong>Ready to Schedule</strong> until you pick them.</p></div>`
       + '<div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Cancel</button><button type="button" class="a-btn a-primary" data-sc-save>📅 Schedule</button></div>',
-      { labelledBy: 'wom-sc-h', width: 560, focus: '#wom-sc-start' },
+      { labelledBy: 'wom-sc-h', width: 560, focus: '[data-sc-save]' },
     );
     const startEl = box.querySelector<HTMLInputElement>('#wom-sc-start')!;
     const endEl = box.querySelector<HTMLInputElement>('#wom-sc-end')!;
+    const instEl = box.querySelector<HTMLSelectElement>('#wom-sc-inst')!;
+    instEl.value = crew;
     const span = box.querySelector<HTMLElement>('#wom-sc-span')!;
     const hint = () => {
       const h = installRangeHint(startEl.value, endEl.value);
@@ -530,81 +643,115 @@ function initOne(root: HTMLElement): void {
       span.innerHTML = h.kind === 'span' ? withAppIcons(`${h.icon} <strong>${esc(h.label)}</strong>${esc(h.rest)}`) : esc(h.text);
     };
     hint();
-    // _rangeStartChanged / _rangeEndChanged (main L19418-19428): the end follows the start, same days.
     startEl.addEventListener('change', () => { endEl.value = endFollowingStart(startEl.value, days); endEl.min = startEl.value || ''; hint(); });
     endEl.addEventListener('change', () => { const sp = installSpan(startEl.value, endEl.value); if (sp.days !== undefined) days = sp.days; hint(); });
-    for (const el of [startEl, endEl]) el.addEventListener('click', () => { try { el.showPicker?.(); } catch { /* not allowed here */ } });
     box.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest('button');
-      if (!t) return;
-      if (t.matches('[data-close]')) { closeModal(); return; }
-      if (!t.matches('[data-sc-save]')) return;
-      const crew = box.querySelector<HTMLSelectElement>('#wom-sc-inst')!.value;
-      const crewName = d.people.find((p) => p.id === crew)?.name ?? '';
-      // saveScheduleJob (main L19484): dates come as a pair; a bad range is refused before anything changes.
-      const r = saveSchedule(s.status, d.wo, { start: startEl.value || null, end: endEl.value || null, installerId: crew || null, installerName: crewName || null });
-      if (!r.ok) { toast(r.toast, r.toastKind); announce(r.toast); return; }
-      s.start = (startEl.value || '') as ISODate | '';
-      s.end = (endEl.value || '') as ISODate | '';
-      s.crew = crew;
+      if (!t?.matches('[data-sc-save]')) return;
+      const r = womSchedule(d, s, { start: startEl.value as ISODate | '', end: endEl.value as ISODate | '', crew: instEl.value });
+      if (!r.ok) { say(r.toast, r.toastKind); return; }
       closeModal(false);
-      moveTo(r.status, r.toast);
-      // An install that already ended (a past date was picked) is swept at once, as the app's next pass would.
-      const moved = sweep();
-      if (moved) { s.overnight = `FloorLogic moved it on by itself: ${moved}.`; render(null); announce(s.overnight); }
+      finish(r);
       focusNext();
     });
   }
 
-  // ----------------------------------------- Invoice + Take Payment --
-  function invoiceHTML(): string {
-    const paid = paidTotal(s);
-    const bal = womBalance(d, s);
-    const rows = s.payments.length
-      ? `<table class="wom-ptable"><thead><tr><th scope="col">Date</th><th scope="col">Method</th><th scope="col" class="r">Amount</th></tr></thead><tbody>${s.payments.map((p) => `<tr><td>${fmtDate(p.date)}</td><td>${esc(p.method)}${p.checkNumber ? ` <span class="wom-chk">#${esc(p.checkNumber)}</span>` : ''}</td><td class="r num wom-green">${fmtMoney(p.amount)}</td></tr>`).join('')}<tr class="wom-ptd"><td colspan="2">Paid to date</td><td class="r num wom-green">${fmtMoney(paid)}</td></tr></tbody></table>`
-      : '<p class="wom-nopay">No payments recorded yet.</p>';
-    return `<table class="wom-itot"><tbody><tr class="wom-grand"><td>Total</td><td class="num">${fmtMoney(d.invoice.total)}</td></tr><tr class="wom-paidrow"><td>Paid</td><td class="num">-${fmtMoney(paid)}</td></tr><tr class="wom-bal${bal > 0.005 ? ' is-due' : ''}"><td>Balance Due</td><td class="num">${fmtMoney(Math.max(0, bal))}</td></tr></tbody></table>`
-      + `<div class="wom-pays"><h5>💳 Payments</h5>${rows}</div>`;
+  // ------------------------------------------------- Material / Labor Info --
+  function openInfo(kind: 'mat' | 'lab', i: number): void {
+    const kv = (k: string, v: string) => `<div class="wom-kv"><span>${k}</span><span>${v}</span></div>`;
+    const sec = (t: string, rows: string) => `<div class="wom-isec"><h5>${t}</h5>${rows}</div>`;
+    const money = (n: number) => fmtMoney(n);
+    let html = '';
+    if (kind === 'mat') {
+      const m = d.materials[i]!;
+      const st = womStock(s);
+      const pr = womRowPricing(m, false);
+      const cartons = cartonHint({ quantity: m.quantity, coveragePerUOM: m.coveragePerUOM, purchaseUOM: m.purchaseUOM, costUOM: m.coverageUOM, coverageUOM: m.coverageUOM });
+      const po = s.pos[i];
+      html = sec('Identification', kv('Item Name', esc(m.item)) + kv('Material #', `<span class="wom-mono">${esc(m.matNum)}</span>`) + kv('SKU', '<span class="wom-mono">—</span>') + kv('Vendor', esc(m.vendor)) + kv('Style', esc(m.style)) + kv('Color', '—') + kv('PO Number', `<span class="wom-mono">${po?.ordered ? esc(po.poNumber) : '—'}</span>`) + kv('Source', '<span class="a-pill a-green">Inventory</span>'))
+        + sec('Units &amp; Coverage', kv('Quantity', `<span class="num">${m.quantity.toFixed(2)}</span> ${esc(m.coverageUOM)}`) + kv('Purchase UOM', esc(m.purchaseUOM)) + kv('Coverage / Unit', `<span class="num">${m.coveragePerUOM}</span> ${esc(m.coverageUOM)} per ${esc(m.purchaseUOM)}`)
+          + (cartons ? kv('Purchase Qty', `<span class="num">${cartons.cartons}</span> ${esc(womUnits(cartons.cartons, m.purchaseUOM).replace(/^\d+ /, ''))} needed`) : '')
+          + kv('Available Stock', `<span class="num wom-avail${st.available >= m.quantity ? ' is-ok' : ''}">${st.available}</span> ${esc(st.uom)}`))
+        + `<div class="wom-ipriv"><h5>Internal Pricing <small>— never shown to customer</small></h5>${kv('Company Cost', money(m.companyCost)) + kv('Retail Price', money(m.retailPrice)) + kv('Line Total', money(pr.lineTotal)) + kv('Line Cost', money(pr.lineCost)) + (pr.margin ? kv('Margin', `<b class="wom-blue">${pr.margin}%</b> <span class="wom-muted">(${money(pr.profit)} profit)</span>`) : '')}</div>`
+        + '<div class="a-info"><strong>💡 Tip:</strong> This item is linked to the Inventory. Click "Edit in Inventory" to update the default pricing or stock info.</div>';
+    } else {
+      const l = d.labors[i]!;
+      const pr = womRowPricing(l, true);
+      html = sec('Identification', kv('Labor Name', esc(l.name)) + kv('Description', l.description ? esc(l.description) : '—') + kv('Labor ID', '<span class="wom-mono">(manual)</span>'))
+        + sec('Units', kv('Quantity', `<span class="num">${laborBillQty(l.quantity).toFixed(2)}</span>`) + kv('UOM', esc(l.uom || '—')))
+        + `<div class="wom-ipriv"><h5>Internal Pricing <small>— never shown to customer</small></h5>${kv('Company Cost', money(l.companyCost)) + kv('Retail Price', money(l.retailPrice)) + kv('Line Total', money(pr.lineTotal)) + kv('Line Cost', money(pr.lineCost)) + (pr.margin ? kv('Margin', `<b class="wom-blue">${pr.margin}%</b> <span class="wom-muted">(${money(pr.profit)} profit)</span>`) : '')}</div>`;
+    }
+    openModal(
+      dlgHead('wom-in-h', kind === 'mat' ? '🧱 Material Info' : '🔨 Labor Info') + `<div class="a-dlg-b wom-info-b">${html}</div>`
+      + `<div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Close</button>${kind === 'mat' ? '<button type="button" class="a-btn a-outline" data-wom-honest="editProduct">✏️ Edit Product</button>' : ''}<button type="button" class="a-btn a-primary" data-wom-honest="replace">🔍 Search / Replace</button></div>`,
+      { labelledBy: 'wom-in-h', width: 560, focus: '[data-close]' },
+    );
   }
-  const invPillHTML = (st: InvoiceStatus) => `<span class="a-pill ${st === 'paid' ? 'a-green' : st === 'deposit' ? 'a-amber' : 'a-gray'}">${st.charAt(0).toUpperCase() + st.slice(1)}</span>`;
 
-  function openInvoice(): void {
+  // ------------------------------------------------- Invoice + Take Payment --
+  function invPill(): string {
     const st = womInvoiceStatus(d, s);
-    const bal = womBalance(d, s);
+    return `<span class="a-pill ${st === 'paid' ? 'a-green' : st === 'deposit' ? 'a-amber' : 'a-gray'}">${st === 'paid' ? 'Paid' : st === 'deposit' ? 'Deposit' : 'Unpaid'}</span>`;
+  }
+  function openInvoice(): void {
+    const draw = () => {
+      const bal = womBalance(d, s);
+      const due = womTakePayDue(d, s);
+      const pays = s.payments.length
+        ? `<table class="wom-ptable"><thead><tr><th scope="col">Date</th><th scope="col">Method</th><th scope="col" class="r">Amount</th></tr></thead><tbody>${s.payments.map((p) => `<tr><td>${fmtDate(p.date)}</td><td>${esc(paymentTypeLabel(p))}</td><td class="r num wom-green">${fmtMoney(p.amount)}</td></tr>`).join('')}</tbody></table>`
+        : '<p class="wom-muted">No payments recorded yet.</p>';
+      return `<div class="wom-iv-top"><button type="button" class="wom-final${s.finalInvoice ? ' is-final' : ''}" data-iv-final aria-pressed="${s.finalInvoice}" title="When active, the live invoice asks the customer for 100% of the remaining balance instead of just the deposit">${s.finalInvoice ? '☑' : '☐'} Final Invoice</button>
+          <div class="wom-iv-due"><span>${due.split ? 'Due Now' : 'Balance Due'}</span><b class="num">${fmtMoney(due.split ? due.dueNow : bal)}</b><small>${esc(womDueNote(d, due))}</small></div></div>
+        <table class="wom-itot"><tbody><tr><th scope="row">Subtotal</th><td class="num">${fmtMoney(d.invoice.subtotal)}</td></tr><tr><th scope="row">Tax (${+(d.invoice.taxRate * 100).toFixed(3)}%)</th><td class="num">${fmtMoney(d.invoice.screenTotal - d.invoice.subtotal)}</td></tr><tr class="is-grand"><th scope="row">Total</th><td class="num">${fmtMoney(d.invoice.screenTotal)}</td></tr><tr class="is-paid"><th scope="row">Paid</th><td class="num">${fmtMoney(womPaid(s))}</td></tr><tr class="is-bal${bal > 0.005 ? ' is-due' : ''}"><th scope="row">Balance</th><td class="num">${fmtMoney(bal)}</td></tr></tbody></table>
+        <div class="wom-pays"><h5>💳 Payments</h5>${pays}</div>`;
+    };
     const box = openModal(
-      dlgHead('wom-iv-h', `🧾 Invoice ${esc(d.invoice.number)}${invPillHTML(st)}`)
-      + `<div class="a-dlg-b"><p class="wom-sub">${esc(d.customer)} · the final invoice for ${esc(d.wo)}</p>${invoiceHTML()}</div>`
-      + `<div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Close</button>${canTakePayment(bal) ? '<button type="button" class="a-btn a-success" data-iv-take>💰 Take Payment</button>' : '<span class="wom-paidtext">✅ Paid in Full</span>'}</div>`,
-      { labelledBy: 'wom-iv-h', width: 500, focus: '[data-iv-take]' },
+      dlgHead('wom-iv-h', `🧾 Invoice ${esc(d.invoice.number)} <span data-iv-pill>${invPill()}</span>`)
+      + `<div class="a-dlg-b"><p class="wom-sub">${esc(d.customer.name)} · ${esc(d.invoice.paymentTerms)} · the invoice for ${esc(d.wo)}</p><div data-iv-body>${draw()}</div></div>`
+      + `<div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Close</button>${canTakePayment(womBalance(d, s)) ? '<button type="button" class="a-btn a-success" data-iv-take>💰 Take Payment</button>' : '<span class="wom-paidtext">✅ Paid in Full</span>'}</div>`,
+      { labelledBy: 'wom-iv-h', width: 560, focus: '[data-iv-take]' },
     );
     box.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest('button');
       if (!t) return;
-      if (t.matches('[data-close]')) closeModal();
-      else if (t.matches('[data-iv-take]')) { const back = opener; closeModal(false); openTakePayment(back); }
+      if (t.matches('[data-iv-final]')) {
+        const r = womToggleFinal(d, s);
+        box.querySelector('[data-iv-body]')!.innerHTML = withAppIcons(draw());
+        say(r.toast, 'success');
+        box.querySelector<HTMLElement>('[data-iv-final]')?.focus({ preventScroll: true });
+      } else if (t.matches('[data-iv-take]')) {
+        const back = opener;
+        closeModal(false);
+        openTakePayment(back);
+      }
     });
   }
 
   function openTakePayment(returnTo: HTMLElement | null): void {
-    const bal = Math.max(0, womBalance(d, s));
+    // The balance is taken on its story day (Mon after the install: Chuck's check).
+    if (s.today < womStepDay(d, s, 'payment')) stepTo('payment');
+    const bal = womBalance(d, s);
+    const due = womTakePayDue(d, s);
+    const amt = womTakePayAmount(d, s);
+    // recordPayment's window opens as the app's does: on Cash, the Check # box hidden and empty.
     const methods = RECORD_PAYMENT_METHODS.map((m) => `<option>${m}</option>`).join('');
     const box = openModal(
       dlgHead('wom-tp-h', `💰 Take Payment — ${esc(d.invoice.number)}`)
-      + `<div class="a-dlg-b"><div class="a-tabs" role="tablist" aria-label="How the payment is taken"><button type="button" class="a-tab" role="tab" id="wom-tab-rec" aria-selected="true" aria-controls="wom-pane-rec" data-tp-tab="rec">📝 Record Payment</button><button type="button" class="a-tab" role="tab" id="wom-tab-card" aria-selected="false" aria-controls="wom-pane-card" data-tp-tab="card" tabindex="-1">💳 Charge Card</button></div>
+      + `<div class="a-dlg-b"><div class="wom-tpdue"><div><strong>Due now: ${fmtMoney(due.dueNow)}</strong> · Balance ${fmtMoney(bal)}</div><small>${esc(womDueNote(d, due))}</small>${due.split ? `<div class="wom-tpq"><button type="button" class="a-btn a-btn-sm a-outline" data-tp-set="${due.dueNow.toFixed(2)}">Due now</button><button type="button" class="a-btn a-btn-sm a-outline" data-tp-set="${bal.toFixed(2)}">Full balance</button></div>` : ''}</div>
+        <div class="a-tabs" role="tablist" aria-label="How the payment is taken"><button type="button" class="a-tab" role="tab" id="wom-tab-rec" aria-selected="true" aria-controls="wom-pane-rec" data-tp-tab="rec">📝 Record Payment</button><button type="button" class="a-tab" role="tab" id="wom-tab-card" aria-selected="false" aria-controls="wom-pane-card" data-tp-tab="card" tabindex="-1">💳 Charge Card</button></div>
         <div id="wom-pane-rec" role="tabpanel" aria-labelledby="wom-tab-rec" class="wom-pane">
-          <div class="a-field"><label for="wom-tp-amt">Amount</label><input class="a-input num" id="wom-tp-amt" type="number" step="0.01" min="0" inputmode="decimal" value="${bal.toFixed(2)}"></div>
+          <div class="a-field"><label for="wom-tp-amt">Amount</label><input class="a-input num" id="wom-tp-amt" type="number" step="0.01" min="0" inputmode="decimal" value="${amt.toFixed(2)}"></div>
           <div class="a-field"><label for="wom-tp-method">Method</label><select class="a-select" id="wom-tp-method">${methods}</select></div>
           <div class="a-field" data-tp-chk hidden><label for="wom-tp-chk">Check #</label><input class="a-input" id="wom-tp-chk" type="text" placeholder="e.g. 1042" autocomplete="off"></div>
           <div class="a-field"><label for="wom-tp-date">Date</label><input class="a-input" id="wom-tp-date" type="date" value="${s.today}"></div>
         </div>
-        <div id="wom-pane-card" role="tabpanel" aria-labelledby="wom-tab-card" class="wom-pane" hidden>
-          <div class="wom-cardbox"><span class="a-label">Card</span><p>Cards are charged through the shop’s own Stripe account in FloorLogic. This sample has no Stripe account, so nothing can be charged here.</p></div>
-        </div></div>`
+        <div id="wom-pane-card" role="tabpanel" aria-labelledby="wom-tab-card" class="wom-pane" hidden><div class="wom-cardbox"><span class="a-label">Card</span><p>${esc(HONEST.card)}</p></div></div></div>`
       + '<div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Cancel</button><button type="button" class="a-btn a-primary" data-tp-save>Record Payment</button></div>',
       { labelledBy: 'wom-tp-h', width: 480, focus: '#wom-tp-amt' },
     );
-    if (returnTo) opener = returnTo;
+    if (returnTo) { opener = returnTo; openerKey = keyOf(returnTo); }
     const method = box.querySelector<HTMLSelectElement>('#wom-tp-method')!;
+    const amtEl = box.querySelector<HTMLInputElement>('#wom-tp-amt')!;
     const saveBtn = box.querySelector<HTMLButtonElement>('[data-tp-save]')!;
     method.addEventListener('change', () => { box.querySelector<HTMLElement>('[data-tp-chk]')!.hidden = method.value !== 'Check'; });
     const tabs = Array.from(box.querySelectorAll<HTMLButtonElement>('[data-tp-tab]'));
@@ -612,7 +759,6 @@ function initOne(root: HTMLElement): void {
       tabs.forEach((t) => { const on = t.dataset.tpTab === k; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
       box.querySelector<HTMLElement>('#wom-pane-rec')!.hidden = k !== 'rec';
       box.querySelector<HTMLElement>('#wom-pane-card')!.hidden = k !== 'card';
-      // _switchTakePayTab (main L20866): the button becomes "💳 Charge Card", disabled until Stripe's form is ready.
       saveBtn.innerHTML = withAppIcons(k === 'rec' ? 'Record Payment' : '💳 Charge Card');
       saveBtn.disabled = k !== 'rec';
     };
@@ -623,33 +769,27 @@ function initOne(root: HTMLElement): void {
     box.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest('button');
       if (!t) return;
+      if (t.matches('[data-tp-set]')) { amtEl.value = t.dataset.tpSet!; amtEl.focus(); return; }
       if (t.matches('[data-tp-tab]')) { setTab(t.dataset.tpTab!); return; }
-      if (t.matches('[data-close]')) { closeModal(); return; }
       if (!t.matches('[data-tp-save]')) return;
-      // recordPayment (main L21005)
-      const amt = Number(box.querySelector<HTMLInputElement>('#wom-tp-amt')!.value);
-      if (!amt || amt <= 0) { toast(ENTER_VALID_AMOUNT, 'warning'); announce(ENTER_VALID_AMOUNT); return; }
+      const a = Number(amtEl.value);
+      if (!a || a <= 0) { say(ENTER_VALID_AMOUNT, 'warning'); return; }
       const chk = box.querySelector<HTMLInputElement>('#wom-tp-chk')!.value.trim();
-      const pay: WomPayment = { amount: round2(amt), method: method.value, date: (box.querySelector<HTMLInputElement>('#wom-tp-date')!.value || s.today) as ISODate };
+      const pay: WomPayment = { amount: round2(a), method: method.value, date: (box.querySelector<HTMLInputElement>('#wom-tp-date')!.value || s.today) as ISODate };
       if (pay.method === 'Check' && chk) pay.checkNumber = chk;
-      pay.label = paymentTypeLabel(pay);
-      s.payments.push(pay);
-      const st = womInvoiceStatus(d, s);
-      const msg = paymentRecordedToast(pay.amount, d.invoice.number);
+      const r = womRecordPayment(d, s, pay);
+      if (!r.ok) { say(r.toast, r.toastKind); return; }
       closeModal(false);
-      // Paid in full: a job waiting at Final Invoice moves to Ready to be Paid by itself (_advanceJobToReady).
-      const next = st === 'paid' ? woTransition(s.status, { type: 'invoicePaid' }) : s.status;
-      if (next !== s.status) moveTo(next, msg);
-      else { render(null); toast(msg); announce(`${msg}. Invoice ${d.invoice.number}: ${st}. Work order status: ${WO_LABELS[s.status]}.${nextStep()}`); }
+      finish(r, ` Invoice ${d.invoice.number}: ${womInvoiceStatus(d, s)}, balance ${fmtMoney(womBalance(d, s))}.`);
       focusNext();
     });
   }
 
-  // ------------------------------------------------ installer payout --
+  // ---------------------------------------------------- installer payout --
   function openPayout(): void {
-    const crew = d.people.find((p) => p.id === s.crew);
+    if (s.today < womStepDay(d, s, 'payout')) stepTo('payout');
+    const crew = d.installers.find((p) => p.id === s.crew);
     if (!crew) {
-      // openWOPaymentModal without an installer (main L19553): the app's confirm().
       const box = openModal(
         dlgHead('wom-cf-h', `Mark ${esc(d.wo)} as Paid?`)
         + `<div class="a-dlg-b"><p>No installer assigned to ${esc(d.wo)}.</p><p>Assign one first to record a payment to a technician, or mark this WO Paid without recording a payment?</p><p class="wom-muted">OK → mark Paid without payment<br>Cancel → go back and assign an installer first</p></div>`
@@ -657,90 +797,154 @@ function initOne(root: HTMLElement): void {
         { labelledBy: 'wom-cf-h', alert: true, focus: '[data-cf-ok]' },
       );
       box.addEventListener('click', (e) => {
-        const t = (e.target as HTMLElement).closest('button');
-        if (!t) return;
-        if (t.matches('[data-close]')) closeModal();
-        else if (t.matches('[data-cf-ok]')) { closeModal(false); moveTo(woTransition(s.status, { type: 'markPaid' }), `Job ${d.wo} marked as Paid`); focusNext(); }
+        if (!(e.target as HTMLElement).closest('[data-cf-ok]')) return;
+        closeModal(false);
+        finish(womMarkPaid(d, s));
+        focusNext();
       });
       return;
     }
-    const owed = d.laborOwed;
-    const pl = womPill(s.status);
-    const methods = ['Cash', 'Check', 'Venmo', 'Zelle', 'ACH / Bank Transfer', 'Credit Card', 'Other'].map((m) => `<option>${m}</option>`).join('');
+    const owed = d.payout.amount;
+    const methods = ['Check', 'Cash', 'Venmo', 'Zelle', 'ACH / Bank Transfer', 'Credit Card', 'Other'].map((m) => `<option${m === d.payout.method ? ' selected' : ''}>${m}</option>`).join('');
     const box = openModal(
       dlgHead('wom-py-h', `💵 Add Payment — ${esc(crew.name)}`)
-      + `<div class="a-dlg-b"><div class="wom-owed"><div><span class="wom-owed-k" title="From the work orders’ quoted labor — the actual payout is whatever you type on each row">Est. Labor Owed</span><b class="num">${fmtMoney(owed)}</b></div><div class="r"><span class="wom-owed-k">Selected</span><b class="num wom-green" data-py-sel>${fmtMoney(owed)}</b></div></div>
+      + `<div class="a-dlg-b wom-py-b"><div class="wom-owed"><div><span class="wom-owed-k" title="What is recorded against each job in Job Costing, and the work order's quoted labor where nothing is recorded yet — the actual payout is whatever you type on each row">Est. Labor Owed</span><b class="num">${fmtMoney(owed)}</b></div><div class="r"><span class="wom-owed-k">Selected</span><b class="num wom-green" data-py-sel>${fmtMoney(owed)}</b></div></div>
         <div class="a-row2">
-          <div class="a-field"><label for="wom-py-amt">Amount <span class="a-req" aria-hidden="true">*</span></label><input class="a-input num" id="wom-py-amt" type="number" step="0.01" min="0.01" inputmode="decimal" value="${owed.toFixed(2)}" aria-required="true"></div>
+          <div class="a-field"><label for="wom-py-amt">Amount <span class="a-req" aria-hidden="true">*</span></label><div class="wom-inrow"><span class="wom-lt" aria-hidden="true">$</span><input class="a-input num" id="wom-py-amt" type="number" step="0.01" value="${owed.toFixed(2)}" readonly aria-describedby="wom-py-amt-h"></div><span class="a-help" id="wom-py-amt-h">The total of the rows ticked below — change a row to change it.</span></div>
           <div class="a-field"><label for="wom-py-method">Method</label><select class="a-select" id="wom-py-method">${methods}</select></div>
           <div class="a-field"><label for="wom-py-date">Date</label><input class="a-input" id="wom-py-date" type="date" value="${s.today}"></div>
-          <div class="a-field"><label for="wom-py-ref">Check # / Reference</label><input class="a-input" id="wom-py-ref" placeholder="Optional" autocomplete="off"></div>
+          <div class="a-field"><label for="wom-py-ref">Check # / Reference</label><input class="a-input" id="wom-py-ref" autocomplete="off" value="${esc(d.payout.checkNumber)}" aria-describedby="wom-py-ref-h"><span class="a-help" id="wom-py-ref-h">Next after the last one on file — make sure it matches the check in the printer.</span></div>
         </div>
-        <div class="a-field"><span class="a-flabel">What is this paying for? <span class="wom-muted">(labor marks the work order Paid; commission clears the sign-off and leaves the work order alone)</span></span>
-        <div class="wom-pyrow"><span class="wom-pyrow-t"><strong>📍 ${esc(d.site)}</strong> <span class="wom-mono">${esc(d.wo)}</span> <span class="${pl.cls}">${esc(pl.label)}</span> <span class="wom-this">▸ THIS WO</span><span class="wom-pyrow-s">${esc(d.customer)}${s.start ? ` · Scheduled ${fmtDate(s.start)}` : ''}</span></span><b class="num">${fmtMoney(owed)}</b></div></div></div>`
-      + '<div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Cancel</button><button type="button" class="a-btn a-primary" data-py-save>💾 Record Payment</button></div>',
-      { labelledBy: 'wom-py-h', width: 560, focus: '#wom-py-amt' },
+        <fieldset class="wom-pyfor"><legend>What is this paying for? <span class="wom-muted">(labor closes a work order that is at Ready to be Paid; commission clears the sign-off and leaves the work order alone)</span></legend>
+          <div class="wom-pyh">🔨 Labor — assigned work orders</div>
+          <div class="wom-pyrow"><input type="checkbox" id="wom-py-row" data-py-row checked><label class="wom-pyrow-t" for="wom-py-row"><span><strong>📍 ${esc(d.site.address)}</strong></span><span><span class="wom-mono">${esc(d.wo)}</span> ${pillHTML(s.status)} <span class="wom-this">${d.icons.caret} THIS WO</span></span><span class="wom-pyrow-s">${esc(d.customer.name)}${s.start ? ` · Scheduled ${fmtDate(s.start)}` : ''}</span></label>
+            <div class="wom-pyamt"><span class="wom-lt" aria-hidden="true">$</span><input class="a-input num" type="number" step="0.01" min="0" data-py-rowamt value="${owed.toFixed(2)}" aria-label="Amount for ${esc(d.wo)}"><small class="wom-muted">est. ${fmtMoney(owed)}</small></div></div>
+          <div class="a-field"><label for="wom-py-search">Another job: street, WO # or customer</label><input class="a-input" id="wom-py-search" autocomplete="off" aria-describedby="wom-py-search-h"><span class="a-help" id="wom-py-search-h" data-py-searchh>${esc(d.wo)} is the only job in this sample.</span></div>
+          <div class="wom-pyother"><div class="a-field"><label for="wom-py-otherd">What for (optional)</label><input class="a-input" id="wom-py-otherd" autocomplete="off"></div><div class="a-field"><label for="wom-py-othera">Amount</label><input class="a-input num" id="wom-py-othera" type="number" step="0.01" min="0" placeholder="0.00"></div><button type="button" class="a-btn a-btn-sm a-outline" data-wom-honest="addPay">+ Add line</button></div>
+        </fieldset>
+        <div class="a-field"><label for="wom-py-payee">Pay to the order of</label><input class="a-input" id="wom-py-payee" value="${esc(crew.name)}" aria-describedby="wom-py-payee-h"><span class="a-help" id="wom-py-payee-h">Printed on the check — change it if they are paid under a business name.</span></div>
+        <div class="a-field"><label for="wom-py-memo">Memo</label><input class="a-input" id="wom-py-memo" placeholder="Prints on the check (optional)" aria-describedby="wom-py-memo-h"><span class="a-help" id="wom-py-memo-h">Can show through a window envelope — nothing private.</span></div>
+        <div class="a-field"><label for="wom-py-notes">Notes</label><textarea class="a-input" id="wom-py-notes" rows="2" placeholder="Payment period, job reference, etc."></textarea></div></div>`
+      + `<div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Cancel</button><button type="button" class="a-btn a-outline" data-wom-honest="draft" title="Keep it to finish later — nothing is paid, no check number is used">📝 Save draft</button><button type="button" class="a-btn a-outline" data-wom-honest="print" title="Record it, then open the check to print">${d.icons.printer} Record &amp; Print Check</button><button type="button" class="a-btn a-primary" data-py-save>💾 Record Payment</button></div>`,
+      { labelledBy: 'wom-py-h', width: 640, focus: '[data-py-save]' },
     );
+    const rowEl = box.querySelector<HTMLInputElement>('[data-py-row]')!;
+    const rowAmt = box.querySelector<HTMLInputElement>('[data-py-rowamt]')!;
+    const otherAmt = box.querySelector<HTMLInputElement>('#wom-py-othera')!;
     const amtEl = box.querySelector<HTMLInputElement>('#wom-py-amt')!;
-    amtEl.addEventListener('input', () => { box.querySelector('[data-py-sel]')!.textContent = fmtMoney(Number(amtEl.value) || 0); });
+    const sync = () => {
+      const tot = round2((rowEl.checked ? Number(rowAmt.value) || 0 : 0) + (Number(otherAmt.value) || 0));
+      amtEl.value = tot.toFixed(2);
+      box.querySelector('[data-py-sel]')!.textContent = fmtMoney(tot);
+    };
+    box.addEventListener('input', sync);
+    box.addEventListener('change', sync);
     box.addEventListener('click', (e) => {
-      const t = (e.target as HTMLElement).closest('button');
-      if (!t) return;
-      if (t.matches('[data-close]')) { closeModal(); return; }
-      if (!t.matches('[data-py-save]')) return;
-      // saveTechPayment (main L20828): labor on this WO marks it Paid → off the board, onto the Archive.
-      const amt = Number(amtEl.value);
-      if (!(amt > 0)) { toast('Enter a valid amount', 'warning'); announce('Enter a valid amount'); return; }
+      if (!(e.target as HTMLElement).closest('[data-py-save]')) return;
+      const r = womPayout(d, s, { rowTicked: rowEl.checked, rowAmount: Number(rowAmt.value) || 0, otherAmount: Number(otherAmt.value) || 0 });
+      if (!r.ok) { say(r.toast, r.toastKind); return; }
       closeModal(false);
-      moveTo(woTransition(s.status, { type: 'markPaid' }), `✓ Payment ${fmtMoney(amt)} recorded · 1 WO marked Paid (moved to the Archive)`);
+      finish(r);
       focusNext();
     });
   }
 
-  // ------------------------------------------------------------ wiring --
-  actions.addEventListener('click', (e) => {
-    const t = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
-    if (!t) return;
-    if (t.matches('[data-wom-pos]')) { openOrderMaterials(); return; }
-    if (!t.matches('[data-wom-primary]') || t.disabled) return;
-    switch (t.dataset.action) {
-      case 'orderMaterials': openOrderMaterials(); break;
-      case 'schedule': openSchedule(); break;
-      case 'complete': {
-        // completeJob (main L19526)
-        const next = woTransition(s.status, { type: 'complete', anyInvoicePaid: womInvoiceStatus(d, s) === 'paid' });
-        moveTo(next, completeToast(d.wo, next));
-        focusNext();
-        break;
-      }
+  // ------------------------------------------------- the bell: Job today --
+  function openJobToday(): void {
+    const n = womNotice(s);
+    if (!n) { say(HONEST.bell!); return; }
+    const crew = d.installers.find((p) => p.id === s.crew);
+    const row = (k: string, v: string) => `<div class="wom-nd-row"><span class="wom-nd-k">${k}</span><span class="wom-nd-v">${v}</span></div>`;
+    const box = openModal(
+      `<div class="wom-nd-h"><span class="wom-nd-ic" aria-hidden="true">🔨</span><div><h4 id="wom-nd-t">Job today: ${esc(d.site.address)}</h4><span class="wom-urg">Due today</span></div><button type="button" class="a-x" data-close aria-label="Close">✕</button></div>`
+      + `<div class="a-dlg-b"><div class="wom-nd-sum">${row('Job', `<strong>${esc(d.wo)}</strong> ${pillHTML(s.status)}`) + row('Customer', `<strong>${esc(d.customer.name)}</strong> · <button type="button" class="a-link" data-wom-honest="call">${esc(d.customer.phone)}</button>`) + row('Site', esc(d.site.address)) + row('Scheduled', `<span class="wom-today">${fmtDate(s.start)} (today)</span>`) + row('Crew', crew ? esc(crew.name) : '—') + row('Scope', esc(d.jobNotes))}</div>
+        <div class="wom-nd-g"><div class="wom-nd-l">Today's job</div><div class="wom-nd-btns">${s.status === 'scheduled' ? `<button type="button" class="a-btn a-btn-sm a-primary" data-nd-start>${d.icons.play} Mark In Progress</button>` : ''}<button type="button" class="a-btn a-btn-sm a-success" data-nd-done>✅ Mark Complete</button></div></div>
+        <div class="wom-nd-g"><div class="wom-nd-l">Contact ${esc(d.customer.name)}</div><div class="wom-nd-btns"><button type="button" class="a-btn a-btn-sm a-outline" data-wom-honest="call">📞 Call</button><button type="button" class="a-btn a-btn-sm a-outline" data-wom-honest="email">✉️ Email</button></div></div></div>`
+      + '<div class="a-dlg-f wom-nd-f"><span class="wom-nd-fl"><button type="button" class="a-btn a-btn-sm a-outline" data-wom-honest="snooze">🕒 Snooze</button><button type="button" class="a-btn a-btn-sm a-outline" data-nd-dismiss>✕ Dismiss</button></span><button type="button" class="a-btn a-btn-sm a-outline" data-close>Close</button><button type="button" class="a-btn a-btn-sm a-primary" data-nd-open>Open Job →</button></div>',
+      { labelledBy: 'wom-nd-t', width: 560, focus: s.status === 'scheduled' ? '[data-nd-start]' : '[data-nd-done]' },
+    );
+    box.addEventListener('click', (e) => {
+      const t = (e.target as HTMLElement).closest('button');
+      if (!t) return;
+      if (t.matches('[data-nd-start]')) { closeModal(false); finish(womStart(d, s)); focusNext(); }
+      else if (t.matches('[data-nd-done]')) { closeModal(false); finish(womComplete(d, s)); focusNext(); }
+      else if (t.matches('[data-nd-dismiss]')) { s.noticeDismissed = n.id; closeModal(false); render(); say('Notice dismissed'); focusNext(); }
+      else if (t.matches('[data-nd-open]')) { closeModal(false); say(HONEST.openJob!); focusNext(); }
+    });
+  }
+
+  // -------------------------------------------------------------- wiring --
+  root.addEventListener('click', (e) => {
+    const el = e.target as HTMLElement;
+    if (dlg.contains(el)) return;
+    const b = el.closest<HTMLElement>('button, [data-wom-ro]');
+    if (!b || !root.contains(b)) return;
+    if (b.matches('[data-wom-honest]')) { say(HONEST[b.dataset.womHonest!] ?? HONEST.ro!); return; }
+    if (b.matches('[data-wom-ro]')) { say(HONEST[b.dataset.womRo || 'ro'] ?? HONEST.ro!); return; }
+    if (b.matches('[data-wom-info]')) { const [k, i] = b.dataset.womInfo!.split(':'); openInfo(k as 'mat' | 'lab', Number(i)); return; }
+    if (b.matches('[data-wom-pos]')) { openOrderMaterials(); return; }
+    if (b.matches('[data-wom-bell]')) { openJobToday(); return; }
+    if (b.matches('[data-wom-total]')) { toggleTotals(); return; }
+    if (b.matches('[data-wom-tclose]')) { toggleTotals(false); return; }
+    if (b.matches('[data-wom-task]')) {
+      const i = Number(b.dataset.womTask);
+      s.tasksDone[i] = true;
+      render();
+      say(`✅ Task completed: ${d.tasks[i]!.title}`, 'success');
+      (tasksEl.querySelector<HTMLElement>('[data-wom-task]') ?? tasksEl.querySelector<HTMLElement>('summary'))?.focus({ preventScroll: true });
+      return;
+    }
+    if (b.matches('[data-wom-skip]')) {
+      const date = b.dataset.womSkip as ISODate;
+      closeModal(false);
+      const happened = goTo(date);
+      render();
+      announce(`Demo clock: ${fmtWeekdayShort(s.today)}. ${happened.join('. ') || 'Nothing changed overnight.'} Work order status: ${WO_LABELS[s.status]}.${nextStep()}`);
+      clock.querySelector<HTMLElement>('[data-wom-skip]')?.focus({ preventScroll: true });
+      return;
+    }
+    if (b.matches('[data-wom-reset]')) {
+      closeModal(false);
+      s = womInitialState(d);
+      notes = [];
+      task.classList.remove('is-done');
+      task.textContent = taskText;
+      render();
+      announce(`Started over. ${d.wo} is back at ${WO_LABELS[s.status]}, ${fmtWeekdayShort(s.today)}.`);
+      focusNext();
+      return;
+    }
+    if (!b.matches('[data-wom-primary]') || (b as HTMLButtonElement).disabled) return;
+    switch (b.dataset.action) {
+      case 'orderMaterials': stepTo('order'); openOrderMaterials(); break;
+      case 'schedule': stepTo('schedule'); openSchedule(); break;
+      case 'complete': stepTo('complete'); finish(womComplete(d, s)); focusNext(); break;
       case 'viewFinalInvoice': openInvoice(); break;
       case 'markPaid': openPayout(); break;
     }
   });
-  clock.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-wom-skip]');
-    if (!b) return;
-    closeModal(false);
-    s.today = b.dataset.womSkip as ISODate;
-    s.overnight = '';
-    render(null);
-    const moved = sweep();
-    if (moved) s.overnight = `Overnight, FloorLogic moved it on by itself — ${moved}. Nobody clicked anything.`;
-    render(null);
-    announce(`Demo clock: ${fmtWeekdayShort(s.today)}. ${s.overnight || `Work order status: ${WO_LABELS[s.status]}.`}${nextStep()}`);
-    root.querySelector<HTMLElement>('[data-wom-skip]')?.focus({ preventScroll: true });
+  // The note editors' Size picker only formats in the app.
+  root.addEventListener('change', (e) => {
+    const t = e.target as HTMLSelectElement;
+    if (t.matches('[data-wom-fmtsel]')) { t.value = ''; say(HONEST.fmt!); }
   });
-  reset.addEventListener('click', () => {
-    closeModal(false);
-    s = womInitialState(d);
-    task.classList.remove('is-done');
-    task.textContent = taskText;
-    render(null);
-    announce(`Started over. ${d.wo} is back at ${WO_LABELS[s.status]}, ${fmtWeekdayShort(s.today)}.`);
-    focusNext();
+  // The totals card: the header GRAND TOTAL's dropdown; Esc or a click outside closes it.
+  function toggleTotals(force?: boolean): void {
+    const btn = $('[data-wom-total]');
+    const card = $('[data-wom-tcard]');
+    const open = force ?? card.hidden;
+    card.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) card.querySelector<HTMLElement>('[data-wom-tclose]')?.focus({ preventScroll: true });
+    else if (card.contains(document.activeElement)) btn.focus({ preventScroll: true });
+  }
+  document.addEventListener('mousedown', (e) => {
+    const card = root.querySelector<HTMLElement>('[data-wom-tcard]');
+    if (card && !card.hidden && !(e.target as HTMLElement).closest('.wom-h-tot')) toggleTotals(false);
   });
+  hdr.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-wom-tcard]').hidden) { e.preventDefault(); toggleTotals(false); } });
 
-  // Hydrate: the same markup the server rendered, now live.
-  render(null);
+  render();
   root.classList.add('is-live');
+  root.dataset.hydrated = ''; // the integrated QA (qa-chain.mjs) looks for [data-hydrated]
 }

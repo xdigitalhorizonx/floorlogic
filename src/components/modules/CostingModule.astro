@@ -1,28 +1,37 @@
 ---
 /**
- * "Know the profit" — WO-330's own Job Costing page in today's app (renderJobCostingDetail,
- * main L32113-32260), set the morning the installer is paid out: the seven-figure bar, 📐
- * Estimate vs Actual, the profit box, 🧾 Billing, 📦 Purchase orders and 🧾 Recorded Costs.
- * Server-renders that picture; the island (src/islands/job-costing.ts) re-runs jobFinance as
- * costs are added, edited, paid or deleted, signs the commission off and marks the job Paid.
- * Sample data only (src/data/modules/costing.ts ← src/data/sample-data.ts); no network.
+ * "Know the profit" — WO-5981's own Job Costing page in the 355eda6 app (renderJobCostingDetail
+ * L43552) on payout day: the header and its button row, the seven-figure bar, 📐 Estimate vs Actual
+ * with card processing, the profit box with the commission sign-off, 🧾 Billing, 📦 Purchase orders
+ * and 🧾 Recorded Costs (the PO is a cost row too). The control above the frame is the work order's
+ * own "💰 Mark as Paid…", which opens the app's installer-payout window. Server-renders the start
+ * state; the island (src/islands/job-costing.ts) re-runs jobFinance and the payout book on every
+ * change. Sample data only (src/data/modules/costing.ts ← src/data/sample-data.ts `chain`); no network.
  */
 import { costingData as d } from '../../data/modules/costing';
 import { PRIVACY_MODE, fmtWeekdayShort } from '../../lib/logic';
 import {
-  jcmInitialState, jcmStatusPill, renderJcmActions, renderJcmMetrics, renderJcmBuckets, renderJcmProfit, renderJcmBilling, renderJcmPOs,
-  renderJcmCostsHead, renderJcmRows,
+  jcmInitialState, jcmIcons, jcmTask, renderJcmCtl, renderJcmHead, renderJcmMetrics, renderJcmBuckets, renderJcmProfit, renderJcmBilling,
+  renderJcmPOs, renderJcmCostsHead, renderJcmRows,
 } from '../../islands/job-costing';
-import { appRailHtml, iconSvg, withAppIcons } from '../../data/modules/app-icons';
+import { appRailHtml, iconSvg } from '../../data/modules/app-icons';
 
 const s = jcmInitialState(d);
+const ic = (h: string) => jcmIcons(h, d.icons);
+const task = jcmTask(d, s);
 const json = JSON.stringify(d).replace(/</g, '\\u003c');
+const tools = '<button type="button" class="a-btn a-primary a-btn-sm" data-jcm-addcost title="One cost — receipt, contractor payment, freight, supply or other. Pick which at the top of the form.">➕ Add Cost</button>'
+  + '<button type="button" class="a-btn a-outline a-btn-sm" data-soon="quoted" title="Tick the material lines already on the work order or invoice — or search the catalog — and record them at what you actually paid">📦 Quoted materials</button>'
+  + '<button type="button" class="a-btn a-outline a-btn-sm" data-jcm-supplies title="Tick several supply items and add them in one go">☑️ Supplies</button>'
+  + '<button type="button" class="a-btn a-outline a-btn-sm" data-soon="bill" title="Enter a vendor bill in Accounts Payable already tied to this job — it lands in this table">📄 Add Bill</button>';
 ---
 <article class="mod jcm" aria-labelledby="jcm-title" data-jcm>
   <header class="mod-head">
-    <div><span class="mod-kicker">Know the profit</span><h3 id="jcm-title">Estimate vs actual, on every job.</h3></div>
-    <p class="mod-task" data-task>Try it: record the installer’s payout and watch the margin move.</p>
+    <div><span class="mod-kicker">Know the profit</span><h3 id="jcm-title">Estimate vs actual, down to the card fee.</h3></div>
+    <p class="mod-task" data-task>{task.text}</p>
   </header>
+
+  <div class="mod-ctl jcm-ctl" data-jcm-ctl set:html={ic(renderJcmCtl(d, s))} />
 
   <div class="app jcm-app" data-jcm-app data-privacy="off" role="region" aria-label={`FloorLogic job costing for ${d.wo} (sample data)`}>
     <div class="app-frame jcm-frame">
@@ -30,53 +39,36 @@ const json = JSON.stringify(d).replace(/</g, '\\u003c');
       <div class="app-main">
         <div class="app-top jcm-top">
           <span class="app-clock" aria-hidden="true"><b>{fmtWeekdayShort(d.today)}</b></span>
-          <span class="jcm-topsep" aria-hidden="true"></span>
           <h4>Job Costing</h4><span class="app-crumb">› {d.wo}</span>
           <button type="button" class="a-privbtn jcm-priv" data-jcm-priv aria-pressed="false" aria-label="Privacy mode" title={PRIVACY_MODE.tooltip} set:html={iconSvg('eye')} />
         </div>
         <div class="a-tdock"><div class="a-toast" data-jcm-toast aria-hidden="true"></div></div>
 
         <div class="app-body jcm-body">
-          <div class="jcm-ph">
-            <div class="jcm-ph-l">
-              <h4 class="jcm-h" set:html={withAppIcons(`🧮 ${d.site}`)} />
-              <p class="jcm-sub" data-jcm-subline tabindex="-1">{d.customer} · <span class="jcm-mono">{d.wo}</span> · <span data-jcm-subpill set:html={jcmStatusPill(s.status)} /></p>
-              <div class="jcm-chips">
-                <span class="jcm-chip" title={`Sales rep: ${d.rep.name}`} set:html={withAppIcons(`💼 ${d.rep.name}`)} />
-                <span class="jcm-chip" title="Installer" set:html={withAppIcons(`👷 ${d.installer.name}`)} />
-              </div>
-            </div>
-            <div class="jcm-ph-r" data-jcm-actions set:html={withAppIcons(renderJcmActions(s))} />
-          </div>
+          <div data-jcm-head set:html={ic(renderJcmHead(d, s))} />
 
-          <div class="app-card jcm-metrics" data-jcm-metrics set:html={renderJcmMetrics(d, s)} />
+          <div class="app-card jcm-mbar" data-jcm-metrics set:html={renderJcmMetrics(d, s)} />
 
           <div class="jcm-grid">
             <section class="app-card jcm-card" aria-labelledby="jcm-eva-h">
-              <h5 id="jcm-eva-h" set:html={withAppIcons('📐 Estimate vs Actual')} />
+              <h5 class="jcm-h3" id="jcm-eva-h" set:html={ic('📐 Estimate vs Actual')} />
               <p class="jcm-desc">The work order is the reference. Each bucket switches to actuals once something real is recorded against it.</p>
-              <table class="jcm-btable">
-                <thead><tr><th scope="col">Bucket</th><th scope="col" class="num">Estimate</th><th scope="col" class="num">Actual</th><th scope="col" class="num"><abbr title="Variance">Δ</abbr></th></tr></thead>
-                <tbody data-jcm-buckets set:html={withAppIcons(renderJcmBuckets(d, s))} />
+              <table class="jcm-bkt">
+                <thead><tr><th scope="col">Bucket</th><th scope="col">Estimate</th><th scope="col">Actual</th><th scope="col"><abbr title="Variance">Δ</abbr></th></tr></thead>
+                <tbody data-jcm-buckets set:html={ic(renderJcmBuckets(d, s))} />
               </table>
-              <div class="jcm-profitbox is-private" data-jcm-profitbox set:html={renderJcmProfit(d, s)} />
-              <div class="jcm-box">
-                <h6 set:html={withAppIcons(`🧾 Billing · ${d.invoice.number}`)} />
-                <div data-jcm-billing set:html={renderJcmBilling(d, s)} />
-              </div>
-              <div class="jcm-pos">
-                <h6 set:html={withAppIcons('📦 Purchase orders')} />
-                <div set:html={renderJcmPOs(d)} />
-              </div>
+              <div class="jcm-profit is-private" data-jcm-profitbox set:html={ic(renderJcmProfit(d, s))} />
+              <div class="jcm-billing" data-jcm-billing set:html={ic(renderJcmBilling(d, s))} />
+              <div class="jcm-pos" data-jcm-pos set:html={ic(renderJcmPOs(d))} />
             </section>
 
             <section class="app-card jcm-card" aria-labelledby="jcm-rc-h">
-              <div class="jcm-rc-head"><h5 id="jcm-rc-h" set:html={withAppIcons('🧾 Recorded Costs')} /><span class="jcm-rc-sum" data-jcm-costshead set:html={renderJcmCostsHead(d, s)} /></div>
-              <div class="jcm-rc-tools"><button type="button" class="a-btn a-primary a-btn-sm" data-jcm-addcost title="One cost — receipt, contractor payment, freight, supply or other. Pick which at the top of the form." set:html={withAppIcons('➕ Add Cost')} /></div>
-              <div class="jcm-twrap">
-                <table class="app-table jcm-ctable">
-                  <thead><tr><th scope="col">Date</th><th scope="col">Cost</th><th scope="col">Who / Where</th><th scope="col" class="r">Amount</th><th scope="col" class="c">Paid</th><th scope="col"><span class="sr-only">Edit</span></th></tr></thead>
-                  <tbody data-jcm-rows set:html={withAppIcons(renderJcmRows(s))} />
+              <div class="jcm-rc-h"><h5 class="jcm-h3" id="jcm-rc-h" set:html={ic('🧾 Recorded Costs')} /><span class="jcm-rc-sum" data-jcm-costshead set:html={renderJcmCostsHead(d, s)} /></div>
+              <div class="jcm-tools" set:html={ic(tools)} />
+              <div class="jcm-twrap" data-jcm-twrap role="region" aria-label="Recorded costs — scrolls sideways" tabindex="0">
+                <table class="jcm-rct">
+                  <thead><tr><th scope="col">Date</th><th scope="col">Cost</th><th scope="col">Who / Where</th><th scope="col" class="jcm-r">Amount</th><th scope="col" class="jcm-c">Paid</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+                  <tbody data-jcm-rows set:html={ic(renderJcmRows(d, s))} />
                 </table>
               </div>
             </section>
@@ -84,11 +76,12 @@ const json = JSON.stringify(d).replace(/</g, '\\u003c');
         </div>
       </div>
     </div>
-    <dialog class="a-modal" data-jcm-dlg></dialog>
+    <dialog class="a-modal" data-jcm-dlg aria-labelledby="jcm-dlg-t"></dialog>
+    <dialog class="a-modal" data-jcm-cf role="alertdialog" aria-labelledby="jcm-cf-t"></dialog>
   </div>
 
   <p class="sr-only" data-jcm-live aria-live="polite"></p>
-  <p class="mod-foot">Same math as the app: a PO costs its goods plus estimated freight, card fees count as cost, and sales tax is never revenue. Sample job for fictional customers — nothing is saved or sent. <button type="button" class="jcm-reset" data-jcm-reset hidden>Start over</button></p>
+  <p class="mod-foot">Same math as the app: ordered material is an actual cost, card fees count as cost, and sales tax is never revenue. The payout window is the app’s own — the one Mark as Paid opens on the work order. Sample job for fictional customers — nothing is saved, sent or printed. <button type="button" class="jcm-reset" data-jcm-reset hidden>Start over</button></p>
   <script type="application/json" data-jcm-data set:html={json}></script>
 </article>
 
@@ -100,180 +93,332 @@ const json = JSON.stringify(d).replace(/</g, '\\u003c');
 </script>
 
 <style is:global>
-  /* ================= CostingModule (.jcm-) — DOM is patched by script, so global + prefixed ================= */
-  .jcm { container: jcm / inline-size; }
-  .jcm [hidden] { display: none !important; }
+  .jcm .mod-head h3 { text-wrap: balance; }
   .jcm .mod-foot { line-height: 1.55; max-width: 92ch; }
-  .jcm-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  .jcm-body { display: grid; gap: 16px; }
-  .jcm .app-crumb { white-space: nowrap; }
-  .jcm-topsep { width: 1px; height: 24px; background: var(--app-border); }
-  .jcm-priv { margin-left: auto; }
+  .jcm [hidden] { display: none !important; }
+  .jcm-reset { margin-left: 8px; padding: 3px 12px; border: 1px solid var(--ice-300); border-radius: 999px; background: #fff; color: var(--navy-900); font: 600 var(--fs-small)/1.3 var(--font-body); cursor: pointer; }
+  .jcm-reset:hover { border-color: var(--navy-700); }
 
-  /* Page header (main L32133-32151) */
-  .jcm-ph { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 16px; }
-  .jcm-ph-l { min-width: 0; }
-  .jcm-app .jcm-h { display: flex; align-items: center; gap: 8px; font: 800 22px/1.2 var(--font-app); }
-  .jcm-sub { margin: 3px 0 0; font-size: 13px; color: var(--app-muted); }
-  .jcm-sub .a-pill { font-size: 10px; vertical-align: 1px; }
-  .jcm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .jcm-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border: 1px solid var(--app-border); border-radius: 999px; background: #f3f4f6; font-size: 12px; line-height: 1.6; }
-  .jcm-ph-r { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .jcm-hstatus { display: inline-flex; }
-  .jcm-hstatus:focus { outline: none; }
-  .jcm-markpaid { min-height: 38px; }
+  /* The work order's control (site control, outside the frame) */
+  .jcm-ctl { justify-content: space-between; align-items: center; }
+  .jcm-ctl-l { flex: 1 1 260px; min-width: 0; text-wrap: pretty; }
+  .jcm-ctl .mod-note { flex-basis: 100%; margin: 0; }
+  /* Outside .app the base reset makes an svg a block; keep the control's icons inline like the app's. */
+  .jcm-ctl .lf-icon { display: inline-block; width: 1em; height: 1em; vertical-align: -0.125em; }
+  .jcm-ctl .mod-note > .lf-icon { flex: none; margin-top: .2em; }
+  .jcm-nobr { white-space: nowrap; }
 
-  /* The seven-figure bar (_jcMetric, main L32100): label · value · note, thin rules between */
-  .jcm-metrics { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; overflow: hidden; background: var(--app-border); }
-  .jcm-m { min-width: 0; padding: 10px 14px; background: #fff; }
-  .jcm-m-l { font-size: 9.5px; font-weight: 700; color: var(--app-muted); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
-  .jcm-m-v { font-size: 16px; font-weight: 700; line-height: 1.3; white-space: nowrap; color: var(--app-text); }
-  .jcm-m-v > span { display: inline-block; border-radius: 4px; }
-  .jcm-m-n { font-size: 9.5px; color: var(--app-muted); white-space: nowrap; }
+  /* Frame */
+  .jcm-app { container: jcmapp / inline-size; --jcm-muted: #6b7280; --jcm-red: #dc2626; --jcm-green: #047857; --jcm-amber: #b45309; }
+  .jcm-app .jcm-top .jcm-priv { margin-left: auto; }
+  @container jcmapp (max-width: 620px) {
+    .jcm-app .jcm-frame { grid-template-columns: minmax(0, 1fr); }
+    .jcm-app .jcm-frame > .app-rail { display: none; }
+  }
+  .jcm-app .jcm-body { container: jcm / inline-size; padding: 24px; }
+  @container jcmapp (max-width: 700px) { .jcm-app .jcm-body { padding: 14px; } }
+  @container jcmapp (max-width: 420px) { .jcm-app .jcm-body { padding: 10px; } }
+
   .jcm-blue { color: var(--app-primary); }
-  .jcm-red { color: #dc2626; }
-  .jcm-green { color: #047857; }
-  .jcm-amber { color: #b45309; }
-  .jcm-gray { color: var(--app-muted); }
-  .jcm-warn { color: #b45309; }
+  .jcm-red { color: var(--jcm-red); }
+  .jcm-green { color: var(--jcm-green); }
+  .jcm-amber { color: var(--jcm-amber); }
+  .jcm-gray { color: var(--jcm-muted); }
+  .jcm-warn { color: var(--jcm-amber); font-weight: 600; }
+  .jcm-small { font-size: 10px; }
+  .jcm-nowrap { white-space: nowrap; }
+  .jcm-r { text-align: right; }
+  .jcm-c { text-align: center; }
+  .jcm-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: var(--jcm-muted); }
+  .jcm-app .a-pill.jcm-pill9 { font-size: 9px; padding: 1px 7px; }
 
-  .jcm-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
-  .jcm-card { min-width: 0; padding: 16px; }
-  .jcm-app .jcm-card h5 { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; }
-  .jcm-desc { margin: 4px 0 12px; font-size: 12px; line-height: 1.5; color: var(--app-muted); }
+  /* Page header */
+  .jcm-ph { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 28px; }
+  /* Content-sized like the app's header: the button row wraps under the title instead of squeezing it. */
+  .jcm-ph-l { flex: 0 1 auto; min-width: 0; }
+  .jcm-back { font-size: 12px; margin-bottom: 2px; }
+  .jcm-backlink { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; color: var(--app-primary); cursor: pointer; }
+  .jcm-backlink:hover { text-decoration: underline; }
+  .jcm-app .jcm-h1 { display: flex; align-items: center; gap: 8px; font: 800 28px/1.25 var(--font-app); letter-spacing: -.3px; color: var(--app-text); overflow-wrap: anywhere; }
+  .jcm-app .jcm-h1 .lf-icon { flex: none; }
+  .jcm-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 2px; font-size: 13px; color: var(--jcm-muted); }
+  .jcm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .jcm-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; font-size: 12px; color: var(--app-text); background: #f3f4f6; border: 1px solid var(--app-border); border-radius: 999px; }
+  .jcm-ph-r { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .jcm-hstatus { display: inline-flex; align-self: center; }
+  .jcm-split { display: inline-flex; }
+  .jcm-app .jcm-split > .a-btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .jcm-app .jcm-split > .jcm-eye { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; padding-inline: 8px; }
+  @container jcm (max-width: 720px) { .jcm-app .jcm-h1 { font-size: 20px; } .jcm-ph { margin-bottom: 18px; } }
+  @container jcm (max-width: 480px) { .jcm-app .jcm-h1 { font-size: 18px; } }
+
+  /* The seven-figure bar */
+  .jcm-app .jcm-mbar { display: flex; flex-wrap: wrap; align-items: flex-start; row-gap: 10px; padding: 10px 2px; margin-bottom: 16px; }
+  .jcm-m { min-width: 92px; padding: 0 16px; }
+  .jcm-m + .jcm-m { border-left: 1px solid var(--app-border); }
+  .jcm-m-l { font: 700 9.5px/1.3 var(--font-app); letter-spacing: .05em; text-transform: uppercase; color: var(--jcm-muted); white-space: nowrap; }
+  .jcm-m-v { font: 700 15px/1.25 var(--font-app); color: var(--app-text); white-space: nowrap; border-radius: 4px; }
+  .jcm-m-v.jcm-blue { color: var(--app-primary); }
+  .jcm-m-v.jcm-red { color: var(--jcm-red); }
+  .jcm-m-v.jcm-green { color: var(--jcm-green); }
+  .jcm-m-v.jcm-amber { color: var(--jcm-amber); }
+  .jcm-m-n { font-size: 9.5px; line-height: 1.3; color: var(--jcm-muted); }
+  @container jcm (max-width: 700px) {
+    .jcm-app .jcm-mbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 0; padding: 10px 0; }
+    .jcm-m { min-width: 0; padding: 0 12px; }
+    .jcm-m + .jcm-m { border-left: 0; }
+    .jcm-m:nth-child(even) { border-left: 1px solid var(--app-border); }
+    .jcm-m:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
+
+  /* Two cards */
+  .jcm-grid { display: grid; gap: 16px; align-items: start; }
+  @container jcm (min-width: 1000px) { .jcm-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } }
+  .jcm-app .jcm-card { min-width: 0; padding: 20px; }
+  @container jcm (max-width: 420px) { .jcm-app .jcm-card { padding: 14px 12px; } }
+  .jcm-app .jcm-h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font: 700 15px/1.3 var(--font-app); color: var(--app-text); }
+  .jcm-desc { margin: 0 0 12px; font-size: 12px; line-height: 1.45; color: var(--jcm-muted); }
 
   /* 📐 Estimate vs Actual */
-  .jcm-btable { width: 100%; border-collapse: collapse; }
-  .jcm-btable thead th { padding: 6px 4px; border-bottom: 2px solid var(--app-border); text-align: left; font-size: 10px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; }
-  .jcm-btable thead th.num { text-align: right; }
-  .jcm-btable abbr { text-decoration: none; }
-  .jcm-btable tbody th { padding: 9px 4px; border-bottom: 1px solid var(--app-border); text-align: left; font-size: 13px; font-weight: 500; }
-  .jcm-btable tbody td { padding: 9px 4px; border-bottom: 1px solid var(--app-border); text-align: right; font-size: 13px; white-space: nowrap; vertical-align: top; }
-  .jcm-bl { display: inline-flex; align-items: center; gap: 6px; }
-  .jcm-note { display: block; margin-top: 1px; font-size: 10.5px; font-weight: 400; color: var(--app-muted); }
-  .jcm-btable tr.jcm-noterow { display: none; }
-  .jcm-btable tr.jcm-noterow td { padding: 0 4px 8px; border-bottom: 1px solid var(--app-border); text-align: left; white-space: normal; font-size: 11px; color: var(--app-muted); }
-  .jcm-sub:focus { outline: none; }
-  .jcm-sub:focus-visible { outline: 3px solid var(--dot); outline-offset: 2px; border-radius: 4px; }
-  .jcm-est { color: var(--app-muted); }
+  .jcm-bkt { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .jcm-bkt thead th { padding: 6px 4px; font: 600 10px/1.3 var(--font-app); letter-spacing: .04em; text-transform: uppercase; color: var(--jcm-muted); text-align: right; border-bottom: 1px solid var(--app-border); }
+  .jcm-bkt thead th:first-child { text-align: left; }
+  .jcm-bkt abbr { text-decoration: none; }
+  .jcm-bkt tbody tr { border-bottom: 1px solid var(--app-border); }
+  .jcm-bkt tbody th, .jcm-bkt tbody td { padding: 9px 4px; text-align: right; vertical-align: top; font-weight: 400; }
+  .jcm-bkt tbody th { text-align: left; }
+  .jcm-bk { cursor: pointer; }
+  .jcm-bk:hover { background: #f3f4f6; }
+  .jcm-bk-btn, .jcm-bk-lbl { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; font: inherit; color: var(--app-text); text-align: left; cursor: pointer; }
+  .jcm-bk-lbl { cursor: default; }
+  .jcm-chev { font-size: 11px; color: var(--jcm-muted); }
+  .jcm-bk-note { display: block; margin-top: 1px; font-size: 10px; line-height: 1.35; color: var(--jcm-muted); }
+  .jcm-est { color: var(--jcm-muted); }
   .jcm-act { font-weight: 600; }
-  .jcm-btable tr.jcm-total th, .jcm-btable tr.jcm-total td { padding: 10px 4px; border-top: 2px solid var(--app-border); border-bottom: 0; font-weight: 700; }
-  .jcm-btable tr.jcm-total .jcm-act { font-weight: 800; }
+  .jcm-bk-fee td:last-child { font-size: 12px; }
+  .jcm-bkt tbody tr.jcm-bk-total { border-top: 2px solid var(--app-border); border-bottom: 0; }
+  .jcm-bkt tbody .jcm-bk-total th { font-weight: 700; }
+  .jcm-bk-total .jcm-est, .jcm-bk-total td:last-child { font-weight: 700; }
+  .jcm-bk-total .jcm-act { font-weight: 800; }
+  @container jcm (max-width: 460px) {
+    .jcm-bkt, .jcm-bkt thead, .jcm-bkt tbody { display: block; }
+    .jcm-bkt tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .jcm-bkt thead th:first-child { display: none; }
+    .jcm-bkt tbody th { grid-column: 1 / -1; padding-bottom: 2px; }
+    .jcm-bkt tbody td { padding-top: 2px; }
+  }
 
-  /* Profit box (main L32191-32202) */
-  .jcm-profitbox { margin-top: 14px; padding: 12px; border: 1px solid rgba(16,185,129,.3); border-radius: 8px; background: rgba(16,185,129,.08); }
-  .jcm-profitbox.is-loss { border-color: rgba(239,68,68,.3); background: rgba(239,68,68,.08); }
+  /* Profit box — tinted, so its quiet text is a shade darker to keep 4.5:1 */
+  .jcm-profit { margin-top: 14px; padding: 12px; background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.3); border-radius: 8px; --jcm-muted: #4b5563; }
+  .jcm-profit.is-loss { background: rgba(239,68,68,.06); border-color: rgba(239,68,68,.3); }
   .jcm-pl { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 3px; font-size: 12px; }
-  .jcm-pl > span:first-child { min-width: 0; color: var(--app-muted); }
-  .jcm-pl > span:last-child { white-space: nowrap; }
-  .jcm-pl small { font-size: 10.5px; opacity: .85; }
-  .jcm-pl.jcm-pl-comm { margin-bottom: 6px; }
-  .jcm-signoff { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 0 8px; font-size: 11px; color: var(--app-muted); }
-  .jcm-ready { min-height: 30px; }
-  .jcm-ready.is-on { border-color: #047857; background: #047857; color: #fff; }
-  .jcm-ready.is-on:hover { background: #065f46; }
-  .jcm-jp { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 6px; border-top: 1px solid var(--app-border); }
-  .jcm-jp > span:first-child { font-size: 13px; font-weight: 700; }
-  .jcm-jp > span:last-child { font-size: 18px; font-weight: 800; border-radius: 4px; }
-  .jcm-mb { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 3px; font-size: 11px; color: var(--app-muted); }
-  .jcm-mb > span:last-child { font-weight: 600; white-space: nowrap; }
-  .jcm-after { opacity: .7; }
+  .jcm-pl > span:first-child { color: var(--jcm-muted); }
+  .jcm-pl small { font-size: 10px; }
+  .jcm-pl-comm { margin-bottom: 6px; }
+  .jcm-pl-comm small { font-size: 11px; }
+  .jcm-signoff { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 0 8px; font-size: 11px; color: var(--jcm-muted); }
+  .jcm-app .jcm-ready.is-on { background: var(--jcm-green); border-color: var(--jcm-green); color: #fff; }
+  .jcm-jp { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 6px; border-top: 1px solid rgba(16,185,129,.3); font: 700 13px/1.3 var(--font-app); }
+  .jcm-jp .num { font-size: 18px; font-weight: 800; border-radius: 4px; }
+  .jcm-mb { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 3px; font-size: 11px; color: var(--jcm-muted); }
+  .jcm-mb-v { font-weight: 600; }
 
-  .jcm-box { margin-top: 14px; padding: 12px; border: 1px solid var(--app-border); border-radius: 8px; }
-  .jcm-app .jcm-box h6, .jcm-app .jcm-pos h6 { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; font-size: 11px; font-weight: 700; color: var(--app-muted); text-transform: uppercase; letter-spacing: .06em; }
-  .jcm-pl.jcm-out { margin: 5px 0 0; padding-top: 5px; border-top: 1px solid var(--app-border); font-size: 13px; font-weight: 700; }
-  .jcm-pl.jcm-out > span:first-child { color: var(--app-text); }
+  /* 🧾 Billing, 📦 Purchase orders */
+  .jcm-billing { margin-top: 14px; padding: 12px; border: 1px solid var(--app-border); border-radius: 8px; }
+  .jcm-sec { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; font: 700 11px/1.3 var(--font-app); letter-spacing: .06em; text-transform: uppercase; color: var(--jcm-muted); }
+  .jcm-sec-sub { font-weight: 500; text-transform: none; letter-spacing: 0; }
+  .jcm-billing .jcm-out { margin: 4px 0 0; padding-top: 5px; border-top: 1px solid var(--app-border); font: 700 13px/1.3 var(--font-app); }
+  .jcm-billing .jcm-out > span:first-child { color: var(--app-text); }
   .jcm-pos { margin-top: 14px; }
-  .jcm-po { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--app-border); font-size: 12px; }
-  .jcm-po-t { min-width: 0; color: var(--app-muted); }
+  .jcm-po-row { display: flex; width: 100%; justify-content: space-between; align-items: baseline; gap: 8px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--app-border); background: none; font: 400 12px/1.45 var(--font-app); color: var(--app-text); text-align: left; cursor: pointer; }
+  .jcm-po-row:hover { background: #f3f4f6; }
+  .jcm-po-t { min-width: 0; color: var(--jcm-muted); }
   .jcm-po-tag { font-size: 10px; font-weight: 600; }
-  .jcm-po-v { white-space: nowrap; }
-  .jcm-frt { color: var(--app-muted); font-size: 11px; }
+  .jcm-po-v { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .jcm-po-foot { margin: 6px 0 0; font-size: 11px; color: var(--jcm-muted); }
 
-  /* 🧾 Recorded Costs (main L32230-32256) */
-  .jcm-rc-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; margin-bottom: 4px; }
-  .jcm-rc-sum { font-size: 12px; color: var(--app-muted); }
-  .jcm-rc-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  /* 🧾 Recorded Costs */
+  .jcm-rc-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin-bottom: 4px; }
+  .jcm-app .jcm-rc-h .jcm-h3 { margin: 0; }
+  .jcm-rc-sum { font-size: 12px; color: var(--jcm-muted); }
+  .jcm-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
   .jcm-twrap { overflow-x: auto; }
-  .jcm-ctable { min-width: 540px; }
-  .jcm-ctable thead th { background: #f3f4f6; white-space: nowrap; }
-  .jcm-ctable th.c, .jcm-ctable td.jcm-paidc { text-align: center; }
-  .jcm-ctable td { vertical-align: top; }
-  .jcm-date { white-space: nowrap; font-size: 12px; }
-  .jcm-date .jcm-mono, .jcm-chk { display: block; font-size: 10px; color: var(--app-muted); }
-  .jcm-cost { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
-  .jcm-ksub { display: block; margin-top: 1px; font-size: 11px; color: var(--app-muted); }
-  .jcm-who { font-size: 12px; }
-  .jcm-amt { font-weight: 700; text-align: right; white-space: nowrap; }
-  .jcm-actc { text-align: right; white-space: nowrap; }
-  .jcm-edit { min-height: 30px; padding: 4px 8px; }
-  .jcm-paid { padding: 4px 6px; border: 0; border-radius: 6px; background: none; font-size: 15px; line-height: 1; cursor: pointer; filter: grayscale(1); opacity: .45; transition: opacity .15s, filter .15s; }
-  .jcm-paid .lf-icon { width: 17px; height: 17px; vertical-align: -3px; }
-  .jcm-paid.is-paid { filter: none; opacity: 1; }
-  .jcm-paid:hover { background: #f3f4f6; }
-  .jcm-empty { padding: 26px 12px; text-align: center; color: var(--app-muted); }
-  .jcm-empty-i { font-size: 34px; line-height: 1; }
-  .jcm-app .jcm-empty h6 { margin: 8px 0 4px; font-size: 15px; }
-  .jcm-empty p { margin: 0; font-size: 13px; }
-
-  /* ➕ Add Job Cost window */
-  .jcm-form { gap: 14px; }
-  .jcm-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
-  .jcm-kbtn[aria-pressed='true'] { background: linear-gradient(135deg, #2563eb, #1d4ed8); border-color: transparent; color: #fff; }
-  .jcm-opt { margin-left: 4px; font-weight: 400; color: var(--app-muted); }
-  .jcm-check { display: inline-flex; align-items: center; gap: 8px; font: 600 13px/1.3 var(--font-app); cursor: pointer; justify-self: start; }
-  .jcm-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--app-primary); }
-  .jcm-paidrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
-  .jcm-form .a-field { align-content: start; }
-  /* A pair whose partner is hidden for this kind (Vendor on a contractor payment) takes the full row. */
-  .jcm-form .a-row2:has(> [hidden]) { grid-template-columns: minmax(0, 1fr); }
-  .jcm-paidrow > [hidden] { display: none !important; }
-  .jcm-notes { width: 100%; min-height: 60px; resize: vertical; font-size: 14px; }
-  .jcm-amtin { font-weight: 700; }
-  @container (max-width: 520px) { .jcm-paidrow { grid-template-columns: minmax(0, 1fr); } }
-
-  .jcm-reset { margin-left: 4px; padding: 4px 2px; border: 0; background: none; color: var(--blue-ink); font: 700 var(--fs-small)/1.2 var(--font-body); text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
-  .jcm-reset:hover { color: var(--navy-900); }
-
-  @container jcm (max-width: 1000px) {
-    .jcm-grid { grid-template-columns: minmax(0, 1fr); }
-    .jcm-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .jcm-m:last-child { grid-column: span 2; }
-  }
-  @container jcm (max-width: 620px) {
-    .jcm .jcm-frame { grid-template-columns: minmax(0, 1fr); }
-    .jcm .jcm-frame > .app-rail { display: none; }
-    .jcm-body { padding: 12px; gap: 12px; }
-    .jcm-card { padding: 14px 12px; }
-    .jcm-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .jcm-m { padding: 9px 12px; }
-    .jcm-m:last-child { grid-column: 1 / -1; }
-    .jcm-btable tbody th, .jcm-btable tbody td { font-size: 12.5px; }
-    /* Bucket notes get their own line under the bucket */
-    .jcm-btable .jcm-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .jcm-btable tr.jcm-noterow { display: table-row; }
-    .jcm-btable tr.has-note th, .jcm-btable tr.has-note td { border-bottom: 0; padding-bottom: 2px; }
-    /* The badge already sits on the line under the title; the button takes the row */
-    .jcm-ph-r { width: 100%; }
-    .jcm-hstatus { display: none; }
-    .jcm-markpaid { flex: 1 1 auto; }
-    /* Recorded Costs: each cost becomes a two-line card — what and how much, then when, who, paid, edit */
+  .jcm-rct { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 13px; }
+  .jcm-rct thead tr { background: #f3f4f6; border-bottom: 2px solid var(--app-border); }
+  .jcm-rct th { padding: 10px 12px; font: 700 11px/1.3 var(--font-app); letter-spacing: .04em; text-transform: uppercase; color: #4b5563; text-align: left; }
+  .jcm-rct th.jcm-r { text-align: right; }
+  .jcm-rct th.jcm-c { text-align: center; }
+  .jcm-rct td { padding: 9px 8px; border-bottom: 1px solid var(--app-border); vertical-align: top; }
+  .jcm-porow { background: rgba(124,58,237,.045); --jcm-muted: #4b5563; }
+  .jcm-c-date { font-size: 12px; white-space: nowrap; }
+  .jcm-c-date > span { display: block; }
+  .jcm-c-date .jcm-mono { font-size: 10px; }
+  .jcm-cost-t { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .jcm-cost-t b { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+  .jcm-sub2 { display: block; margin-top: 1px; font-size: 11px; color: var(--jcm-muted); }
+  .jcm-sub2 b { font-weight: 600; }
+  .jcm-c-who { font-size: 12px; }
+  .jcm-c-amt { text-align: right; font-weight: 700; white-space: nowrap; }
+  .jcm-c-paid { text-align: center; white-space: nowrap; }
+  .jcm-c-act { text-align: right; white-space: nowrap; }
+  .jcm-c-act .a-btn + .a-btn { margin-left: 4px; }
+  .jcm-attach > span { opacity: .4; }
+  .jcm-nobill { font-size: 11px; color: var(--jcm-muted); }
+  .jcm-app .jcm-paypill { display: inline-flex; align-items: center; gap: 3px; border: 0; font-size: 10px; cursor: pointer; }
+  .jcm-paydate { display: block; margin-top: 2px; font-size: 10px; color: var(--jcm-muted); }
+  .jcm-app .jcm-paybtn { min-height: 26px; padding: 2px 10px; font-size: 11px; font-weight: 700; color: var(--jcm-amber); border-color: var(--jcm-amber); }
+  .jcm-tick { padding: 2px 4px; border: 0; border-radius: 6px; background: none; font-size: 16px; line-height: 1; color: var(--jcm-green); cursor: pointer; }
+  .jcm-tick:not(.is-paid) { color: #4b5563; filter: grayscale(1); opacity: .6; }
+  .jcm-chk { display: block; font-size: 10px; }
+  .jcm-empty { padding: 28px 12px; text-align: center; color: var(--jcm-muted); }
+  .jcm-empty-i { font-size: 28px; }
+  .jcm-empty h6 { margin: 6px 0 4px; font: 700 14px/1.3 var(--font-app); color: var(--app-text); }
+  .jcm-empty p { margin: 0; font-size: 12.5px; }
+  @container jcm (max-width: 700px) {
     .jcm-twrap { overflow: visible; }
-    .jcm-ctable { min-width: 0; }
-    .jcm-ctable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .jcm-ctable, .jcm-ctable tbody { display: block; }
-    .jcm-ctable tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: 'cost cost cost amt' 'date who paid act'; align-items: center; gap: 6px 12px; padding: 10px 2px; border-bottom: 1px solid #f1f2f4; }
-    .jcm-ctable td { display: block; padding: 0; border: 0; min-width: 0; }
-    .jcm-ctable td.jcm-costc { grid-area: cost; }
-    .jcm-ctable td.jcm-amt { grid-area: amt; align-self: start; }
-    .jcm-ctable td.jcm-date { grid-area: date; }
-    .jcm-ctable td.jcm-who { grid-area: who; overflow-wrap: anywhere; }
-    .jcm-ctable td.jcm-paidc { grid-area: paid; }
-    .jcm-ctable td.jcm-actc { grid-area: act; }
-    .jcm-ctable tr:has(> td[colspan]) { display: block; }
+    .jcm-rct { min-width: 0; }
+    .jcm-rct, .jcm-rct tbody, .jcm-rct td { display: block; }
+    .jcm-rct thead { display: none; }
+    .jcm-rct tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'cost amt' 'date paid' 'who act'; gap: 4px 12px; padding: 10px 8px; border-bottom: 1px solid var(--app-border); }
+    .jcm-rct td { padding: 0; border: 0; }
+    .jcm-rct td[colspan] { grid-column: 1 / -1; }
+    .jcm-c-cost { grid-area: cost; }
+    .jcm-c-amt { grid-area: amt; }
+    .jcm-c-date { grid-area: date; }
+    .jcm-c-date > span { display: inline; }
+    .jcm-c-date .jcm-mono { margin-left: 6px; }
+    .jcm-c-paid { grid-area: paid; text-align: right; }
+    .jcm-c-who { grid-area: who; }
+    .jcm-c-act { grid-area: act; }
   }
-  @container jcm (max-width: 420px) {
-    .jcm-app .jcm-h { font-size: 19px; }
-    .jcm .app-top .app-clock, .jcm-topsep { display: none; }
-  }
+
+  /* Windows */
+  .jcm-app .a-field { align-content: start; }
+  .jcm-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+  .jcm-datef { display: flex; gap: 6px; }
+  .jcm-datef .a-input { flex: 1 1 auto; min-width: 0; }
+  /* As the app's .jc-datefield: the 📅 button beside the field opens the picker, so the browser's own icon is hidden. */
+  .jcm-datef input[type='date']::-webkit-calendar-picker-indicator { display: none; }
+  .jcm-app .jcm-cal { min-width: 38px; padding: 0 10px; }
+  .jcm-opt { font-weight: 400; color: var(--jcm-muted); }
+  .jcm-app .jcm-amt-in { font-weight: 700; }
+  .jcm-settled { padding: 10px 12px; font-size: 12.5px; line-height: 1.5; background: #f3f4f6; border-left: 3px solid var(--jcm-green); border-radius: 6px; --jcm-muted: #4b5563; }
+  .jcm-settled .a-btn { margin-left: 4px; }
+  .jcm-check { display: inline-flex; align-items: center; gap: 8px; font: 600 13px/1.3 var(--font-app); cursor: pointer; }
+  .jcm-check input { width: 16px; height: 16px; margin: 0; }
+  .jcm-paidrow { display: flex; flex-wrap: wrap; gap: 14px; }
+  .jcm-paidrow > .a-field { flex: 1 1 150px; min-width: 0; }
+  .jcm-file { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 13px; background: #f3f4f6; border: 1px solid var(--app-border); border-radius: 8px; }
+  .jcm-file-btn { padding: 2px 8px; border: 1px solid #767676; border-radius: 3px; background: #efefef; color: #111827; font: 13px/1.4 system-ui, sans-serif; cursor: pointer; }
+  .jcm-file-t { color: #374151; }
+  .jcm-mr-auto { margin-right: auto; }
+  .jcm-intro { margin: 0; font-size: 12.5px; color: var(--jcm-muted); }
+  .jcm-cf-p { margin: 0; font-size: 13.5px; line-height: 1.55; white-space: pre-line; }
+
+  /* 💵 Add Payment (the installer payout) */
+  .jcm-tp-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: #f3f4f6; border-radius: 8px; --jcm-muted: #4b5563; }
+  .jcm-tp-k { font: 700 11px/1.3 var(--font-app); letter-spacing: .04em; text-transform: uppercase; color: var(--jcm-muted); }
+  .jcm-tp-big { font: 800 20px/1.25 var(--font-app); color: var(--app-text); }
+  .jcm-tp-big.jcm-green { color: var(--jcm-green); }
+  .jcm-tp-selw { text-align: right; }
+  .jcm-money { display: flex; align-items: center; gap: 6px; }
+  .jcm-money .a-input { flex: 1 1 auto; min-width: 0; }
+  .jcm-app .a-input.is-ro { opacity: .75; }
+  .jcm-tp-for { display: grid; gap: 8px; }
+  .jcm-tp-forh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+  .jcm-tp-forsub { font-size: 11px; font-weight: 400; color: var(--jcm-muted); }
+  .jcm-tp-all { display: inline-flex; gap: 6px; }
+  .jcm-tp-jobs { max-height: 280px; overflow-y: auto; border: 1px solid var(--app-border); border-radius: 8px; }
+  .jcm-tp-lh { display: flex; align-items: center; gap: 5px; padding: 8px 12px 4px; font: 700 11px/1.3 var(--font-app); letter-spacing: .05em; text-transform: uppercase; color: var(--jcm-muted); }
+  .jcm-tp-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--app-border); }
+  .jcm-tp-row.is-pre { background: rgba(30,99,232,.06); --jcm-muted: #4b5563; }
+  .jcm-tp-lab { display: flex; flex: 1 1 auto; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
+  .jcm-tp-lab input { flex: none; width: 16px; height: 16px; margin: 0; }
+  .jcm-tp-txt { min-width: 0; }
+  .jcm-tp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; }
+  .jcm-tp-head strong { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+  .jcm-tp-sub { display: block; margin-top: 2px; font-size: 11px; color: var(--jcm-muted); }
+  .jcm-thiswo { display: inline-flex; align-items: center; gap: 1px; font-size: 10px; font-weight: 700; color: var(--app-primary); }
+  .jcm-tp-amt { flex: none; text-align: right; }
+  .jcm-tp-cur { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--jcm-muted); }
+  .jcm-app .jcm-tp-cur .a-input { width: 92px; min-height: 30px; padding: 4px 6px; font: 600 13px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: right; color: var(--app-text); }
+  .jcm-app .jcm-tp-x { min-height: 26px; padding: 2px 7px; }
+  .jcm-tp-est { display: block; margin-top: 2px; font-size: 10px; color: var(--jcm-muted); }
+  .jcm-tp-est.is-off { color: var(--jcm-amber); }
+  .jcm-tp-none { padding: 12px; font-size: 12px; text-align: center; color: var(--jcm-muted); border: 1px dashed #d1d5db; border-radius: 8px; }
+  .jcm-tp-add { display: flex; flex-wrap: wrap; gap: 6px; }
+  .jcm-tp-q { position: relative; display: block; flex: 1 1 100%; }
+  .jcm-tp-qi { position: absolute; top: 0; bottom: 0; left: 11px; display: flex; align-items: center; color: var(--jcm-muted); pointer-events: none; }
+  .jcm-app .jcm-tp-q .a-input { width: 100%; padding-left: 32px; }
+  .jcm-app .jcm-tp-desc { flex: 2 1 120px; min-width: 0; }
+  .jcm-app .jcm-tp-addamt { width: 100px; text-align: right; }
+  .jcm-tp-list { max-height: 248px; overflow: auto; background: #fff; border: 1px solid var(--app-border); border-radius: 8px; box-shadow: 0 6px 16px rgba(17,24,39,.08); }
+  .jcm-tp-opt { display: block; padding: 7px 12px; cursor: pointer; }
+  .jcm-tp-opt.is-active { background: #f3f4f6; --jcm-muted: #4b5563; }
+  .jcm-tp-nomatch { padding: 8px 12px; font-size: 12px; color: var(--jcm-muted); }
+
+  /* 💵 Payment PAY-… */
+  .jcm-pp-void { padding: 10px 12px; font-size: 12.5px; background: #f3f4f6; border-left: 3px solid #6b7280; border-radius: 6px; }
+  .jcm-pp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; padding: 13px 15px; background: #f3f4f6; border-radius: 8px; --jcm-muted: #4b5563; }
+  .jcm-pp-k { font: 700 10px/1.3 var(--font-app); letter-spacing: .04em; text-transform: uppercase; color: var(--jcm-muted); }
+  .jcm-pp-v { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; font: 600 14px/1.35 var(--font-app); }
+  .jcm-pp-big { font-size: 18px; font-weight: 800; }
+  .jcm-pp-big.is-void { text-decoration: line-through; color: var(--jcm-muted); }
+  .jcm-pp-ref { font-size: 14px; color: var(--app-text); }
+  .jcm-pp-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .jcm-pp-t thead tr { background: #f3f4f6; border-bottom: 1px solid var(--app-border); }
+  .jcm-pp-t th { padding: 10px 12px; font: 700 11px/1.3 var(--font-app); letter-spacing: .04em; text-transform: uppercase; color: #4b5563; text-align: left; }
+  .jcm-pp-t th.r { text-align: right; }
+  .jcm-pp-t td { padding: 8px 10px; border-bottom: 1px solid var(--app-border); vertical-align: top; }
+  .jcm-pp-job { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: 600 13px/1.4 var(--font-app); color: var(--app-primary); text-align: left; cursor: pointer; }
+  .jcm-pp-for { font-size: 12px; }
+  .jcm-pp-a { text-align: right; font-weight: 600; white-space: nowrap; }
+  .jcm-pp-memo, .jcm-pp-notes { margin: 0; font-size: 12.5px; }
+  .jcm-pp-notes, .jcm-pp-rec { color: var(--jcm-muted); }
+  .jcm-pp-rec { margin: 0; font-size: 11px; }
+
+  /* A bucket's breakdown */
+  .jcm-bm-stats { display: flex; flex-wrap: wrap; gap: 10px; }
+  .jcm-bm-stat { flex: 1 1 130px; padding: 10px 12px; border: 1px solid var(--app-border); border-radius: 8px; }
+  .jcm-bm-k { font: 700 10px/1.3 var(--font-app); letter-spacing: .05em; text-transform: uppercase; color: var(--jcm-muted); }
+  .jcm-bm-v { margin-top: 2px; font: 700 19px/1.3 var(--font-app); }
+  .jcm-bm-v.jcm-bm-rec { font-weight: 800; color: var(--app-text); }
+  .jcm-bm-note { padding: 10px 12px; font-size: 12px; line-height: 1.5; background: rgba(37,99,235,.07); border: 1px solid rgba(37,99,235,.25); border-radius: 8px; }
+  .jcm-bm-sec { display: flex; align-items: center; gap: 5px; font: 700 11px/1.3 var(--font-app); letter-spacing: .06em; text-transform: uppercase; color: var(--jcm-muted); }
+  .jcm-bm-sec2 { flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+  .jcm-bm-sec2 > span:first-child { display: inline-flex; align-items: center; gap: 5px; }
+  .jcm-bm-adds { display: inline-flex; flex-wrap: wrap; gap: 6px; text-transform: none; letter-spacing: 0; }
+  .jcm-bm-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .jcm-bm-t td { padding: 7px 4px; border-bottom: 1px solid var(--app-border); vertical-align: top; }
+  .jcm-bm-t td.num { text-align: right; white-space: nowrap; }
+  .jcm-bm-t td.jcm-gray { font-size: 12px; }
+  .jcm-bm-tot td { border-bottom: 0; font-weight: 700; }
+  .jcm-bm-act { cursor: pointer; }
+  .jcm-bm-act:hover { background: #f3f4f6; }
+  .jcm-bm-amt { font-weight: 600; }
+  .jcm-rowbtn { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; color: var(--app-text); text-align: left; cursor: pointer; }
+  .jcm-bm-empty { margin: 0; font-size: 12.5px; color: var(--jcm-muted); }
+
+  /* 🔩 Add Supplies */
+  .jcm-sc-paid { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 38px; }
+  .jcm-app .jcm-sc-paid .a-select { flex: 1 1 110px; width: auto; }
+  .jcm-app .jcm-sc-chk { width: 110px; }
+  .jcm-sc-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .jcm-sc-filter .jcm-tp-q { flex: 1 1 220px; }
+  .jcm-sc-wrap { max-height: 340px; overflow: auto; border: 1px solid var(--app-border); border-radius: 8px; }
+  .jcm-sc { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .jcm-sc thead th { position: sticky; top: 0; z-index: 1; padding: 8px; background: #f3f4f6; font: 700 10px/1.3 var(--font-app); letter-spacing: .04em; text-transform: uppercase; color: #4b5563; text-align: left; }
+  .jcm-sc thead th.jcm-r { text-align: right; }
+  .jcm-sc td { padding: 8px; border-bottom: 1px solid var(--app-border); vertical-align: middle; }
+  .jcm-sc-c input { width: 16px; height: 16px; margin: 0; }
+  .jcm-sc-item label { display: inline-block; vertical-align: middle; cursor: pointer; }
+  .jcm-sc-n { display: block; font-weight: 600; }
+  .jcm-sc-s { display: block; font-size: 11px; color: var(--jcm-muted); }
+  .jcm-app .jcm-sc-edit { min-height: 24px; margin-left: 6px; padding: 2px 7px; font-size: 11px; vertical-align: middle; }
+  .jcm-app .jcm-sc-u { width: 104px; text-align: right; }
+  .jcm-app .jcm-sc-q { width: 88px; text-align: right; }
+  .jcm-sc-t { width: 92px; text-align: right; font-weight: 600; white-space: nowrap; }
+  .jcm-sc-none { margin: 0; padding: 12px; font-size: 12.5px; text-align: center; color: var(--jcm-muted); }
+  .jcm-sc-foot { margin: 0; font-size: 11px; color: var(--jcm-muted); }
+  .jcm-sc-sum { align-self: center; font-size: 13px; color: var(--jcm-muted); }
 </style>
