@@ -33,6 +33,7 @@ import {
 import type { WomData, WomState, WomPO, WomPayment, WomStep, WomStepKey } from '../lib/logic/wo-module';
 import { withAppIcons } from '../data/modules/app-icons';
 import { openPayoutWindow } from './payout-window';
+import { hoverOpen } from './hover-open';
 import { appToaster } from '../data/modules/app-toast';
 
 // --------------------------------------------------------------- helpers --
@@ -885,7 +886,7 @@ function initOne(root: HTMLElement): void {
     if (b.matches('[data-wom-info]')) { const [k, i] = b.dataset.womInfo!.split(':'); openInfo(k as 'mat' | 'lab', Number(i)); return; }
     if (b.matches('[data-wom-pos]')) { openOrderMaterials(); return; }
     if (b.matches('[data-wom-bell]')) { openJobToday(); return; }
-    if (b.matches('[data-wom-total]')) { toggleTotals(); return; }
+    if (b.matches('[data-wom-total]')) { if (totHover.onClick() === 'toggle') toggleTotals(); return; }
     if (b.matches('[data-wom-tclose]')) { toggleTotals(false); return; }
     if (b.matches('[data-wom-task]')) {
       const i = Number(b.dataset.womTask);
@@ -930,15 +931,24 @@ function initOne(root: HTMLElement): void {
     if (t.matches('[data-wom-fmtsel]')) { t.value = ''; say(HONEST.fmt!); }
   });
   // The totals card: the header GRAND TOTAL's dropdown; Esc or a click outside closes it.
-  function toggleTotals(force?: boolean): void {
+  function toggleTotals(force?: boolean, focus = true): void {
     const btn = $('[data-wom-total]');
     const card = $('[data-wom-tcard]');
     const open = force ?? card.hidden;
     card.hidden = !open;
     btn.setAttribute('aria-expanded', String(open));
-    if (open) card.querySelector<HTMLElement>('[data-wom-tclose]')?.focus({ preventScroll: true });
-    else if (card.contains(document.activeElement)) btn.focus({ preventScroll: true });
+    if (!open) totHover.reset();
+    if (open && focus) card.querySelector<HTMLElement>('[data-wom-tclose]')?.focus({ preventScroll: true });
+    else if (!open && card.contains(document.activeElement)) btn.focus({ preventScroll: true });
   }
+  // "Hover or click to see the breakdown": a resting mouse opens it (focus stays put), a click pins it.
+  const totHover = hoverOpen({
+    zone: $('.wom-h-tot'),
+    button: $('[data-wom-total]'),
+    isOpen: () => !$('[data-wom-tcard]').hidden,
+    open: () => toggleTotals(true, false),
+    close: () => toggleTotals(false),
+  });
   document.addEventListener('mousedown', (e) => {
     const card = root.querySelector<HTMLElement>('[data-wom-tcard]');
     if (card && !card.hidden && !(e.target as HTMLElement).closest('.wom-h-tot')) toggleTotals(false);

@@ -21,6 +21,7 @@ import {
 } from '../lib/logic/invoice-module';
 import { withAppIcons } from '../data/modules/app-icons';
 import { appToaster } from '../data/modules/app-toast';
+import { hoverOpen } from './hover-open';
 
 export function esc(v: unknown): string {
   return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -397,12 +398,16 @@ function initOne(root: HTMLElement): void {
     changed(`${msg}. `);
     toast(msg);
   });
+  let dueHover: ReturnType<typeof hoverOpen> | null = null;
   function setBreak(open: boolean): void {
+    if (!open) dueHover?.reset();
     brk.hidden = !open;
     dueBtn.setAttribute('aria-expanded', String(open));
     if (open) brk.innerHTML = renderIvmBreak(d, s);
   }
-  dueBtn.addEventListener('click', () => setBreak(brk.hidden));
+  // Opens on hover too (the WO's GRAND TOTAL works the same way); a click pins or closes it.
+  dueHover = hoverOpen({ zone: dueBtn.parentElement!, button: dueBtn, isOpen: () => !brk.hidden, open: () => setBreak(true), close: () => setBreak(false) });
+  dueBtn.addEventListener('click', () => { if (dueHover?.onClick() !== 'pin') setBreak(brk.hidden); });
   root.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !brk.hidden && !dlg.open) { setBreak(false); dueBtn.focus({ preventScroll: true }); }
   });
