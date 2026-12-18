@@ -41,6 +41,16 @@ export function fmtSignedMoney(v: number): string {
   return (v > 0 ? '+' : '−') + fmtMoney(Math.abs(v));
 }
 
+/**
+ * A variance figure that always prints a number: "+$x" over, "−$x" under (U+2212), and a bare
+ * "$0.00" when the difference is under half a cent — never "−$0.00" or "+$0.00".
+ */
+export function fmtVarianceMoney(v: number): string {
+  const n = Number(v) || 0;
+  if (Math.abs(n) < 0.005) return fmtMoney(0);
+  return (n > 0 ? '+' : '−') + fmtMoney(Math.abs(n));
+}
+
 /** Quote-builder quantity cell (`_qbFmtQty`, main L13383): two decimals, blank stays blank. */
 export function fmtQty(v: unknown): string {
   if (v == null || v === '') return '';

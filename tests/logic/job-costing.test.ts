@@ -169,6 +169,7 @@ describe('variance', () => {
     expect(m.filter((x) => x.private).map((x) => x.label)).toEqual(['Margin', 'Profit']);
     expect(jobCostingMetrics({ ...fin, estimate: 1726, actual: 1690 }, { count: 1 })[3]).toMatchObject({ value: '−$36.00', tone: 'green', note: 'under' });
     expect(jobCostingMetrics({ ...fin, estimate: 100, actual: 100.004 }, { count: 1 })[3]).toMatchObject({ value: '$0.00', tone: 'green', note: 'under' });
+    expect(jobCostingMetrics({ ...fin, estimate: 100, actual: 99.996 }, { count: 1 })[3]).toMatchObject({ value: '$0.00', tone: 'green', note: 'under' });
   });
   it('bucket Δ cells', () => {
     expect(bucketDelta(3157.7875, 3214.06)).toEqual({ text: '+$56.27', tone: 'danger' });

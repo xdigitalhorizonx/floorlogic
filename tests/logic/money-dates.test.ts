@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addCalendarDays, addDays, addMonths, dateOnly, daysBetween, documentValidUntil, invoiceDueDate, localDateOnly, QUOTE_VALID_DAYS, docNumberSuffix, fmtDate, fmtMoney, fmtNum, fmtQty, fmtSignedMoney, formatDocNumber, isoDay, num, round2,
+  addCalendarDays, addDays, addMonths, dateOnly, daysBetween, documentValidUntil, invoiceDueDate, localDateOnly, QUOTE_VALID_DAYS, docNumberSuffix, fmtDate, fmtMoney, fmtNum, fmtQty, fmtSignedMoney, fmtVarianceMoney, formatDocNumber, isoDay, num, round2,
 } from '../../src/lib/logic';
 
 describe('money', () => {
@@ -29,6 +29,16 @@ describe('money', () => {
     expect(fmtSignedMoney(0.004)).toBe('—');
     expect(fmtSignedMoney(56.27)).toBe('+$56.27');
     expect(fmtSignedMoney(-36)).toBe('−$36.00');
+  });
+
+  it('fmtVarianceMoney: "+$x" / "−$x", and zero is a plain $0.00, never −$0.00', () => {
+    expect(fmtVarianceMoney(0)).toBe('$0.00');
+    expect(fmtVarianceMoney(-0)).toBe('$0.00');
+    expect(fmtVarianceMoney(-0.004)).toBe('$0.00');
+    expect(fmtVarianceMoney(0.004)).toBe('$0.00');
+    expect(fmtVarianceMoney(404.14 - 404.14000000000004)).toBe('$0.00');
+    expect(fmtVarianceMoney(56.27)).toBe('+$56.27');
+    expect(fmtVarianceMoney(-36)).toBe('−$36.00');
   });
 
   it('fmtQty / fmtNum', () => {

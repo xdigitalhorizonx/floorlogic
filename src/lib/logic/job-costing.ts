@@ -28,7 +28,7 @@
  * costing — and the whole site — keeps tax out of revenue, as here.
  */
 import { fmtDate } from './dates';
-import { fmtMoney, num, round2 } from './money';
+import { fmtMoney, fmtVarianceMoney, num, round2 } from './money';
 import { laborBillQty, type MoneyRules } from './money-rules';
 
 // ------------------------------------------------------------- card fees --
@@ -424,7 +424,7 @@ export function jobCostingMetrics(
       title: n + ' recorded cost' + (n === 1 ? '' : 's') + (recorded.bills ? ` · ${recorded.bills} entered in Accounting` : ''),
     },
     {
-      label: 'Variance', value: (v > 0.005 ? '+' : v < -0.005 ? '−' : '') + fmtMoney(Math.abs(v)), tone: v > 0.005 ? 'red' : 'green',
+      label: 'Variance', value: fmtVarianceMoney(v), tone: v > 0.005 ? 'red' : 'green',
       note: v > 0.005 ? 'over' : 'under', private: false, title: 'Actual cost against the quote',
     },
     {

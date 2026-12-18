@@ -20,7 +20,7 @@ import {
   jobFinance, jobCostingMetrics, bucketDelta, commissionOwed, markGroupPaid, poTotal, jobCostAmount, jobCostBucket, jobCostDescription,
   jobCostRefusal, jobCostAddedToast, jobCostDeleteConfirm, jobCostPaidTitle, jobCostSubline, materialsBucketNote, laborBucketNote, marginLine,
   commissionSignOffText, commissionSignOffAllowed, commissionSignOffToast, JOB_COST_KINDS, JOB_COST_CATEGORIES, JOB_COST_METHODS,
-  JOB_COST_UPDATED, JOB_COST_DELETED, JOB_COST_NEED_DESC, CARD_FEE, PRIVACY_MODE, JOB_STATUS_COLOR_NAMES, WO_LABELS, fmtMoney, fmtDate, round2,
+  JOB_COST_UPDATED, JOB_COST_DELETED, JOB_COST_NEED_DESC, CARD_FEE, PRIVACY_MODE, JOB_STATUS_COLOR_NAMES, WO_LABELS, fmtMoney, fmtVarianceMoney, fmtDate, round2,
 } from '../lib/logic';
 import type { JobFinance, JobCostKind, Payment, ISODate, WoStatus } from '../lib/logic';
 import {
@@ -980,7 +980,7 @@ function initOne(root: HTMLElement): void {
     const html = `<div class="a-dlg-h"><h4 id="jcm-dlg-t">${b.icon} ${esc(b.label)} · ${esc(d.wo)}</h4><button type="button" class="a-x" data-close aria-label="Close">✕</button></div>`
       + '<div class="a-dlg-b">'
       + `<div class="jcm-bm-stats">${stat('Estimate', est == null ? '—' : fmtMoney(est), 'jcm-gray')}${stat('Recorded', fmtMoney(act), 'jcm-bm-rec')}`
-      + stat('Variance', v == null ? '—' : (v > 0 ? '+' : '−') + fmtMoney(Math.abs(v)), v == null ? '' : v > 0.005 ? 'jcm-red' : 'jcm-green') + '</div>'
+      + stat('Variance', v == null ? '—' : fmtVarianceMoney(v), v == null ? '' : v > 0.005 ? 'jcm-red' : 'jcm-green') + '</div>'
       + fallback
       + '<div class="jcm-bm-sec">📐 Estimated — from the work order</div>'
       + (quoted.length
