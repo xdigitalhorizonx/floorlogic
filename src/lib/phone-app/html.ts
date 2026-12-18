@@ -194,16 +194,14 @@ function clientFields(c: Row): unknown[] {
   return out;
 }
 const noteTexts = (notes: unknown): unknown[] => (Array.isArray(notes) ? notes : []).map((n) => (n && typeof n === 'object' ? (n as Row).text : n));
-/** data.systemSalesReps as the app fills it when it loads: the reps list kept in Settings
- *  (app_settings.system_sales_reps) or, when the shop keeps none, as the sample shop does,
- *  index.html _deriveSalesReps: the active crew whose role is a sales rep. One list for the
- *  calendar's "Mine", the bell and search. */
+/** data.systemSalesReps as the app fills it when it loads (index.html, the end of its data load):
+ *  always _deriveSalesReps(d.contractors), the active people whose role is a sales rep, sorted by
+ *  name. The Settings list (app_settings.system_sales_reps) is read first but replaced by this.
+ *  One list for the calendar's "Mine", the bell, the rep pickers and search. */
 export function systemSalesReps(): Row[] {
-  const kept = data().settings.systemSalesReps;
-  if (Array.isArray(kept) && kept.length) return kept;
   return data().contractors
     .filter((t) => t && t.active !== false && /sales\s*rep|sales\s*person|^sales$|salesperson/.test(String(t.role || '').toLowerCase().trim()))
-    .map((t) => ({ id: t.id, name: t.name || t.email || 'Sales Rep', email: t.email || '', userId: t.userId || '' }))
+    .map((t) => ({ id: t.id, name: t.name || t.email || 'Sales Rep', email: t.email || '', phone: t.phone || '', commissionRate: t.commissionRate != null ? t.commissionRate : null, userId: t.userId || '' }))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
 }
 /** _salesRepName: the rep on the shop's reps list, by id. */
