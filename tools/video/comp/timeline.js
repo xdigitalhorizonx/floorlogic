@@ -1,349 +1,440 @@
-/* The cut (October app). Every still and every click/tap position comes from
- * capture/manifest.json (written by capture/run.mjs while it drove the real app). Counters are
- * derived from the manifest's recorded actions — nothing here invents an action that did not
- * happen. Times are seconds. Each scene's cross-fade starts 0.38 s before its chapter's whole
- * second and has settled by it (src/data/video.ts seeks to those seconds). */
+/* The cut: the Chuck Miller / QT-5981 story on today's app (capture/run.mjs films it).
+ * Every still and every click / tap position comes from capture/manifest.json; captions quote the
+ * dataset values run.mjs checked on camera (manifest.expected / .story); the action chips count the
+ * recorded actions shown so far. Nothing here invents an action that did not happen: every
+ * recorded click and tap is drawn exactly once (engine.js cue(), FL.checkAllDrawn), and each one
+ * puts a click or tap sound on its press frame (window.__SFX -> out/timeline.json -> audio/mix.py).
+ *
+ * Times are seconds. Each scene's cross-fade starts 0.38 s before its chapter's whole second and
+ * has settled by it (src/data/video.ts seeks to those seconds). The end card starts at TE; the
+ * film's length comes from the song fitted to the cut (audio/fit_music.py -> window.__FIT), so the
+ * song's own ending lands on the end card.
+ *
+ * Keep-out boxes (money-fix rows, "$-0.00", ...) are recorded with each still; guard() below checks
+ * every framing against them while the cut is built (the frame QA in render.mjs checks every
+ * rendered frame). A camera move keeps a box out of frame when both of its framings keep it out on
+ * the same side: each window edge moves one way only during a move. */
 (function () {
   'use strict';
   const { tl, Desktop, Phone, Caption, E, W, H, cues } = FL;
   const M = window.__MANIFEST;
   const SC = M.scenes;
-  for (const id of ['leads', 'mobile', 'quote', 'approve', 'convert', 'wo', 'pay', 'cost']) if (!SC[id]) throw new Error('manifest has no scene ' + id + ' (run capture/run.mjs for every scene)');
+  for (const id of ['leads', 'quote', 'approve', 'convert', 'wo', 'pay', 'cost']) if (!SC[id]) throw new Error('manifest has no scene ' + id + ' (run capture/run.mjs for every scene)');
+  FL.tagActions(M);
   const st = (sc, name) => { const s = SC[sc].steps.find((x) => x.kind === 'still' && x.name === name); if (!s) throw new Error('no still ' + sc + '/' + name); return s; };
   const acts = (sc) => SC[sc].steps.filter((x) => x.kind === 'action');
-  const act = (sc, label, n) => { const a = acts(sc).filter((x) => x.label === label)[n || 0]; if (!a) throw new Error('no action ' + sc + '/' + label); return a; };
-  const seqOf = (sc, name) => { const n = SC[sc].steps.find((x) => x.kind === 'note' && x.scrollSeq === name); if (!n) throw new Error('no scroll ' + sc + '/' + name); return n.frames.map((f) => SC[sc].steps.find((x) => x.file === f)); };
+  const act = (sc, label, type) => { const a = acts(sc).find((x) => (label instanceof RegExp ? label.test(x.label) : x.label === label) && (!type || x.type === type)); if (!a) throw new Error('no action ' + sc + '/' + label + (type ? ' (' + type + ')' : '')); return a; };
+  const need = (o, keys, what) => { for (const k of keys) if (!o || o[k] == null) throw new Error(what + ': no "' + k + '" recorded (re-run capture/run.mjs)'); return o; };
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   // The caption's action chip: built from the recorded actions shown so far, never typed in.
-  const ctr = (o) => [o.click ? plural(o.click, o.tap ? 'tap' : 'click', o.tap ? 'taps' : 'clicks') : '', o.typed ? 'typed ' + o.typed : '', o.dates ? plural(o.dates, 'date', 'dates') : ''].filter(Boolean).join(' · ');
+  const ctr = (o) => [o.click ? plural(o.click, o.tap ? 'tap' : 'click', o.tap ? 'taps' : 'clicks') : '', o.dates ? plural(o.dates, 'date', 'dates') : '', o.typed && o.typed.length ? 'typed ' + o.typed.join(', ') : ''].filter(Boolean).join(' · ');
   const day = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const ctrBox = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+  const longDay = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const money = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const css = { w: 1920, h: 1080 };
-  // Dataset values the descriptions quote (run.mjs checked each one on camera)
   const X = M.expected, Y = M.story;
   if (!X || !Y) throw new Error('manifest has no expected/story values (re-run capture/run.mjs)');
-  const money = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const longDay = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
-  // "19.33 sq yd — a 14' 6" cut off a 12' roll", from the hint the builder showed under the qty
-  const carpetLine = () => {
-    const s = st('quote', 'stairs'), r = s.rollTxt || '', m = r.match(/(\d+' \d+")\s*× (\d+') roll/);
-    if (!m) throw new Error('stairs still: no roll hint (' + r + ')');
-    if (!s.carpetQty) throw new Error('stairs still: no carpet quantity recorded');
-    return `${s.carpetQty} sq yd — a ${m[1]} cut off a ${m[2]} roll`;
-  };
-  // "revenue $8,184.07, estimated cost …", from the metric strip text recorded with the costing still
+  const lead = need(X.lead, ['name', 'number'], 'expected.lead');
+
+  // ---------------------------------------------------------------- framing
+  // A framing is the css rectangle the camera shows: top-left (x0, y0) and zoom z (window 1920/z wide).
+  const at = (x0, y0, z) => ({ cx: x0 + W / 2 / z, cy: y0 + H / 2 / z, z });
+  const around = (b, z) => ({ cx: b.x + b.w / 2, cy: b.y + b.h / 2, z });
+  const union = (...bs) => { const x0 = Math.min(...bs.map((b) => b.x)), y0 = Math.min(...bs.map((b) => b.y)); return { x: x0, y: y0, w: Math.max(...bs.map((b) => b.x + b.w)) - x0, h: Math.max(...bs.map((b) => b.y + b.h)) - y0 }; };
+  const view = (D, f) => { const s = D.camState(f.cx, f.cy, f.z); return { x0: -s.x / f.z, y0: -s.y / f.z, x1: (W - s.x) / f.z, y1: (H - s.y) / f.z }; };
+  const KOM = 6.5;                       // frame QA keeps 6 css px of still around each box (+ slack)
+  const sides = (v, k) => [k.x + k.w + KOM <= v.x0 && 'L', k.x - KOM >= v.x1 && 'R', k.y + k.h + KOM <= v.y0 && 'T', k.y - KOM >= v.y1 && 'B'].filter(Boolean);
+  // Every keep-out box of `stills` stays out of every framing in `fs`, on one common side.
+  function guard(what, D, stills, fs) {
+    const vs = fs.map((f) => view(D, f));
+    for (const s of stills) for (const k of s.keepOut || []) {
+      const common = vs.map((v) => sides(v, k)).reduce((a, b) => a.filter((x) => b.includes(x)));
+      if (!common.length) throw new Error(`${what}: keep-out "${k.why}" of ${s.file} would be in frame (${vs.map((v) => `[${Math.round(v.x0)}..${Math.round(v.x1)} × ${Math.round(v.y0)}..${Math.round(v.y1)}]`).join(' → ')})`);
+    }
+  }
+  const SHOTS = [];                      // key moments, for QA probes (comp/render.mjs --keyframes)
+  const shot = (t, what) => SHOTS.push({ t: Math.round(t * 30) / 30, what });
+
+  // ================================================== 1 · LEADS (0 – 7.62), Thu Dec 17, 7:35
+  // The Pipeline board: Chuck Miller's New card → Schedule survey → day, From, To → Save; the
+  // app moves the card to Site Survey Scheduled. The board's stats line (won · win rate) stays
+  // out of frame (keep-out boxes): every shot's top edge is below it.
+  const T1 = 0;
+  const L = new Desktop({ css });
+  const lb = st('leads', 'board'), lmod = st('leads', 'modal'), lcal = st('leads', 'sday-cal'), lday = st('leads', 'sday'), lfrom = st('leads', 'sfrom'), lto = st('leads', 'sto'), lmv = st('leads', 'moved');
+  need(lb.focus, ['board', 'card'], 'leads/board'); need(lmod.focus, ['modal'], 'leads/modal'); need(lcal.focus, ['cal'], 'leads/sday-cal'); need(lmv.focus, ['card', 'svRow'], 'leads/moved');
+  const aSched = act('leads', 'Schedule survey'), aDay = act('leads', 'Survey day'), aD17 = act('leads', /^Survey day: /), aFrom = act('leads', 'From', 'click'), aTo = act('leads', 'To', 'click'), aSave = act('leads', 'Save survey');
+  const tyFrom = act('leads', 'From', 'type'), tyTo = act('leads', 'To', 'type');
+  const c0 = need(lb.onScreen, ['counts'], 'leads/board').counts, c1 = need(lmv.onScreen, ['counts', 'survey'], 'leads/moved').counts;
+  const koTop = Math.max(...lb.keepOut.map((k) => k.y + k.h));
+  // wide: the whole board, its top edge just under the stats line
+  const WB = (() => { const y0 = koTop + 10, z = H / (css.h - y0), b = lb.focus.board; return at(b.x + b.w / 2 - W / 2 / z, y0, z); })();
+  // close: the survey dialog with its day picker, at 2×
+  const MZ = around(union(lmod.focus.modal, lcal.focus.cal), 2);
+  guard('leads wide', L, [lb, lmv], [WB]); guard('leads close', L, [lmod, lcal, lday, lfrom, lto, lmv], [MZ]);
+  guard('leads in', L, [lb, lmod], [WB, MZ]); guard('leads out', L, [lmv], [MZ, WB]);
+  const cap1 = new Caption({ num: '01', label: 'Leads', date: day(SC.leads.day), text: 'Pick a survey date —<br>the lead moves itself',
+    describe: `On the Leads pipeline board, new lead ${lead.name} is in the New column. Schedule survey: ${longDay(Y.survey.date)}, from ${tyFrom.text} to ${tyTo.text}. Saved, the app moves the card to Site Survey Scheduled (${c1.survey}) — New ${c0.new} → ${c1.new}, Site Survey Scheduled ${c0['site survey scheduled']} → ${c1['site survey scheduled']}.` });
+  let n1 = 0; const typed1 = [];
+  const c1click = (t, a, still, fade) => { t = L.click(t, a); n1 += 1; cap1.count(t, ctr({ click: n1, typed: typed1 })); if (still) L.still(t + 0.03, still, fade == null ? 0.12 : fade); return t; };
+  L.still(T1, lb, 0);
+  gsap.set(L.layer, { opacity: 1 });                                        // the first frame is the real board
+  L.camera(T1, 0, WB);
+  shot(0.2, 'leads: the board');
+  cap1.inAt(T1 + 0.3);
+  L.cursorIn(T1 + 0.45, aSched.x + 170, aSched.y + 210);
+  L.move(T1 + 0.5, 0.52, aSched.x, aSched.y);
+  c1click(T1 + 1.08, aSched, lmod, 0.14);
+  L.camera(T1 + 1.2, 0.7, MZ);                                              // in to the survey dialog
+  L.move(T1 + 1.3, 0.52, aDay.x, aDay.y); c1click(T1 + 1.9, aDay, lcal, 0.1);
+  L.move(T1 + 2.0, 0.36, aD17.x, aD17.y); c1click(T1 + 2.45, aD17, lday, 0.1);
+  L.move(T1 + 2.55, 0.42, aFrom.x, aFrom.y); c1click(T1 + 3.05, aFrom, null);
+  L.still(T1 + 3.22, lfrom, 0.2); typed1.push(tyFrom.text); cap1.count(T1 + 3.34, ctr({ click: n1, typed: typed1 }));
+  shot(T1 + 3.4, 'leads: From typed');
+  L.move(T1 + 3.48, 0.38, aTo.x, aTo.y); c1click(T1 + 3.95, aTo, null);
+  L.still(T1 + 4.12, lto, 0.2); typed1.push(tyTo.text); cap1.count(T1 + 4.24, ctr({ click: n1, typed: typed1 }));
+  L.move(T1 + 4.36, 0.42, aSave.x, aSave.y); c1click(T1 + 4.88, aSave, lmv, 0.18);
+  L.move(T1 + 5.0, 0.5, aSave.x + 150, aSave.y + 190);
+  L.cursorOut(T1 + 5.3);
+  L.camera(T1 + 5.02, 0.8, WB);                                             // back out: the card moved columns
+  L.ring(T1 + 5.75, lmv.focus.card, 1.2, 6);
+  shot(T1 + 6.3, 'leads: the card moved');
+  cap1.outAt(T1 + 7.0);
+
+  // ================================================== 2 · QUOTE (7.62 – 14.62), Thu Dec 17, 8:55
+  // QT-5981: Section menu → Show Job Area → 320 → Apply → the app rounds the floor up to whole
+  // cartons and asks about labor → Keep labor at 320. The totals card (margin row) and the section
+  // totals change with the money fix: every shot ends left of the card and above the totals.
+  const T2 = 7.62;
+  const Q = new Desktop({ css });
+  const qb = st('quote', 'builder'), qm = st('quote', 'menu'), qj = st('quote', 'jobarea'), qr = st('quote', 'roundup'), qap = st('quote', 'applied');
+  const qArea = ['area-1', 'area-2', 'area-3'].map((n) => st('quote', n));
+  need(qb.focus, ['hdr', 'band'], 'quote/builder'); need(qr.focus, ['modal'], 'quote/roundup'); need(qap.focus, ['qtyMat', 'hint', 'qtyLab0', 'qtyLab2', 'areaInput'], 'quote/applied');
+  const aMenu = act('quote', 'Section menu'), aSja = act('quote', 'Show Job Area'), aArea = act('quote', 'Job area', 'click'), tyArea = act('quote', 'Job area', 'type'), aApply = act('quote', 'Apply'), aKeep = act('quote', /^Keep labor/);
+  const qRight = Math.min(...qb.keepOut.filter((k) => k.x > css.w / 2).map((k) => k.x)) - 10;   // left of the totals card
+  const QA = at(qb.focus.hdr.x, 0, W / (qRight - qb.focus.hdr.x));                         // the page: header + section + its menu
+  const bandR = qb.focus.band.x + qb.focus.band.w + 15;                                    // the Job Area bar, its section tabs whole
+  const QB = at(Math.min(qRight, bandR) - W / 2, qb.focus.band.y - 11, 2);
+  const QC = around(qr.focus.modal, 2);                                                    // "Round labor up?"
+  const QD = (() => { const f = qap.focus, y0 = f.areaInput.y - 8, y1 = f.qtyLab2.y + f.qtyLab2.h + 10, z = Math.min(2, H / (y1 - y0)); return at(qRight - W / z, y0, z); })();
+  guard('quote A', Q, [qb, qm, qj], [QA]); guard('quote A→B', Q, [qj], [QA, QB]); guard('quote B', Q, [qj, ...qArea, qr], [QB]);
+  guard('quote B→C', Q, [qr], [QB, QC]); guard('quote C→D', Q, [qap], [QC, QD]); guard('quote D', Q, [qap], [QD]);
+  const cap2 = new Caption({ num: '02', label: 'Quote', date: day(SC.quote.day), text: 'Type the area — whole<br>cartons figured for you',
+    describe: `In quote ${X.quote.number} the Job Area bar is opened and ${tyArea.text} sq ft is applied ("${X.applyToast}"). ${X.cartons.name} comes in cartons of ${X.cartons.coverage} sq ft, so the floor rounds up to ${X.cartons.cartons} cartons = ${X.cartons.qty} sq ft; the app asks before rounding labor, and labor stays at ${tyArea.text} sq ft.` });
+  let n2 = 0; const typed2 = [];
+  const c2 = (t, a, still, fade) => { t = Q.click(t, a); n2 += 1; cap2.count(t, ctr({ click: n2, typed: typed2 })); if (still) Q.still(t + 0.03, still, fade == null ? 0.12 : fade); return t; };
+  Q.still(T2, qb, 0);
+  Q.camera(T2, 0, QA);
+  Q.show(T2, 0.35); L.hide(T2 + 0.35, 0.01);
+  cap2.inAt(T2 + 0.38);
+  Q.cursorIn(T2 + 0.5, aMenu.x - 160, aMenu.y + 220);
+  Q.move(T2 + 0.55, 0.45, aMenu.x, aMenu.y); c2(T2 + 1.08, aMenu, qm);
+  shot(T2 + 1.3, 'quote: section menu');
+  Q.move(T2 + 1.2, 0.32, aSja.x, aSja.y); c2(T2 + 1.58, aSja, qj);
+  Q.camera(T2 + 1.66, 0.6, QB);                                             // the Job Area bar
+  Q.move(T2 + 1.72, 0.45, aArea.x, aArea.y); c2(T2 + 2.25, aArea, null);
+  qArea.forEach((s, i) => Q.still(T2 + 2.36 + i * 0.12, s, 0));
+  typed2.push(tyArea.text); cap2.count(T2 + 2.62, ctr({ click: n2, typed: typed2 }));
+  shot(T2 + 2.7, 'quote: 320 typed');
+  Q.move(T2 + 2.66, 0.3, aApply.x, aApply.y); c2(T2 + 3.02, aApply, qr, 0.14);
+  Q.camera(T2 + 3.1, 0.6, QC);                                              // the app asks: round labor up?
+  shot(T2 + 3.6, 'quote: round labor up?');
+  Q.move(T2 + 3.2, 0.48, aKeep.x, aKeep.y); c2(T2 + 3.78, aKeep, qap, 0.14);
+  Q.camera(T2 + 3.92, 0.7, QD);                                             // 320 → 10 cartons; labor stays 320
+  Q.move(T2 + 3.96, 0.5, aKeep.x + 140, aKeep.y + 160);
+  Q.cursorOut(T2 + 4.3);
+  const fq = qap.focus;
+  Q.ring(T2 + 4.6, union(fq.qtyMat, fq.hint), 1.1, 5);
+  shot(T2 + 5.0, 'quote: 10 cartons');
+  Q.ring(T2 + 5.6, fq.qtyLab0, 0.95, 5);
+  Q.ring(T2 + 5.6, fq.qtyLab2, 0.95, 5);
+  cap2.outAt(T2 + 6.6);
+
+  // ================================================== 3 · CUSTOMER APPROVES (14.62 – 20.62), 11:40
+  // Chuck's phone: the quote link (QT-5981, the total) → Approve Quote → the app's toast → the page
+  // reloads approved and locked → the APPROVED stamp at the top.
+  const T3 = 14.62;
+  const ap = SC.approve;
+  const t0s = st('approve', 'tall-0'), tst = st('approve', 'toast'), t1s = st('approve', 'tall-1-approved');
+  need(t0s.focus, ['total'], 'approve/tall-0'); need(t1s.focus, ['stamp', 'done'], 'approve/tall-1-approved');
+  const aApprove = act('approve', 'Approve Quote');
+  const dl = ap.steps.find((x) => x.kind === 'note' && x.overlay === 'dlpdf');
+  const clock12 = (hm) => { const [h, m] = hm.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')}`; };
+  const PH = new Phone({ cssW: ap.css.w, viewH: ap.css.h, barH: 47, x: 1190, y: 70, time: clock12(ap.clock), barBg: '#eef0f4', pageBg: '#eef0f4' });
+  const taxPct = (X.quote.taxLabel.match(/([\d.]+%)/) || [])[1];
+  if (!taxPct) throw new Error('expected.quote.taxLabel has no rate: ' + X.quote.taxLabel);
+  const cap3 = new Caption({ num: '03', label: 'Customer approves', date: day(ap.day), text: 'Approved from<br>their phone', big: true,
+    describe: `On a phone, ${lead.name} opens the quote link: ${X.quote.number}, total ${money(X.quote.total)} with ${taxPct} tax. Approve Quote is tapped ("${X.customerToast}"); the page reloads approved and locked, stamped APPROVED, ${new Date(ap.day + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}.` });
+  PH.tall(T3, t0s, 0);
+  if (dl) PH.fixedImg({ file: dl.file, css: { w: dl.box.w, h: dl.box.h }, dpr: ap.dpr, keepOut: [] }, dl.box);   // the page's fixed "Download PDF" button
+  PH.scrollTo(T3, 0, 0);
+  Q.hide(T3 - 0.1, 0.3);
+  PH.show(T3 + 0.05, 0.35);
+  tl.fromTo(PH.body, { y: 90 }, { y: 0, duration: 0.8, ease: 'flOut', immediateRender: false }, T3 + 0.05);
+  cap3.inAt(T3 + 0.35);
+  PH.zoomTo(T3 + 0.5, 0.9, 1.12, PH.centre, PH.centre.x, PH.centre.y + 6);
+  const sTot = Math.max(0, Math.round(t0s.focus.total.y - 470));            // TOTAL in the lower middle
+  PH.scrollTo(T3 + 0.85, 0.8, sTot);
+  const ft = t0s.focus.total;
+  PH.ring(T3 + 1.6, { x: ft.x, y: ft.y - sTot, w: ft.w, h: ft.h }, 0.75, 7);
+  shot(T3 + 1.9, 'phone: the total');
+  PH.scrollTo(T3 + 2.2, 0.7, aApprove.scrollY);
+  const tTap = PH.tapAt(T3 + 3.05, aApprove.x, aApprove.y, aApprove);
+  cap3.count(tTap, ctr({ click: 1, tap: true }));
+  PH.viewport(tTap + 0.05, tst, 0.08, T3 + 3.62);                            // the app's own toast
+  shot(T3 + 3.3, 'phone: the toast');
+  const flash = E('div', '', PH.page, { position: 'absolute', inset: '0', background: '#fff', opacity: 0, zIndex: '60' });   // the page reloads
+  tl.to(flash, { opacity: 1, duration: 0.08, ease: 'none' }, T3 + 3.55);
+  tl.to(flash, { opacity: 0, duration: 0.3, ease: 'none' }, T3 + 3.66);
+  // q.html reloads itself after the approval (location.reload); the browser keeps the scroll
+  // position, so the approved page comes back where the Approve button was.
+  const sRe = Math.min(aApprove.scrollY, t1s.css.h - ap.css.h);
+  PH.tall(T3 + 3.62, t1s, 0.01);
+  PH.scrollTo(T3 + 3.62, 0, sRe);
+  const fdn = t1s.focus.done;
+  if (!(fdn.y - sRe > 0 && fdn.y + fdn.h - sRe < ap.css.h)) throw new Error('phone: "Quote Approved" is not on screen after the reload');
+  PH.ring(T3 + 3.85, { x: fdn.x, y: fdn.y - sRe, w: fdn.w, h: fdn.h }, 0.7, 10);
+  shot(T3 + 4.2, 'phone: Quote Approved');
+  PH.scrollTo(T3 + 4.55, 0.65, 0);
+  const stp = t1s.focus.stamp;                                               // level (run.mjs checks it)
+  PH.zoomTo(T3 + 4.65, 0.85, 1.34, PH.at(stp.x + stp.w / 2, stp.y + stp.h / 2), PH.centre.x, 330);
+  const POSTER = T3 + 5.55;                                                  // the APPROVED stamp + its caption
+  shot(POSTER, 'phone: APPROVED (poster)');
+  cap3.outAt(T3 + 5.72);
+
+  // ================================================== 4 · WORK ORDER & INVOICE (20.62 – 32.62)
+  // 4a, Thu Dec 17 12:05: the office turns the approval into WO-5981 + IN-5981. The quote's totals
+  // card (margin row) stays out: shots end left of it, or above its margin row.
+  const T4 = 20.62;
+  const CV = new Desktop({ css });
+  const cq = st('convert', 'quote'), cmd = st('convert', 'modal'), cdn = st('convert', 'done');
+  need(cq.focus, ['btn', 'title'], 'convert/quote'); need(cmd.focus, ['modal'], 'convert/modal'); need(cdn.focus, ['toast'], 'convert/done');
+  const aConv = act('convert', 'Create WO & Invoice'), aOk = act('convert', 'Create Work Order & Invoice');
+  const cRight = Math.min(...cq.keepOut.filter((k) => k.x > css.w / 2).map((k) => k.x)) - 10;
+  const SIDEBAR = cq.focus.title.x;                                          // the content's left edge
+  const DOC = (right) => { const z = W / (right - SIDEBAR); return at(SIDEBAR, 0, z); };   // header + paper top
+  const CD = DOC(cRight);
+  const CM = around(cmd.focus.modal, 1.8);
+  // The app's toast sits over the totals card, just above its margin row: the toast shot is the
+  // strip from the header's top edge down to just above that row (no top bar, no cut badge).
+  const mRow = cdn.keepOut.filter((k) => k.x > css.w / 2).reduce((a, k) => (k.y < a.y ? k : a));    // the margin row
+  const tY0 = cdn.focus.title.y + 1, tY1 = mRow.y - 7;
+  const zT = Math.min(cdn.dpr, H / (tY1 - tY0));
+  const CT1 = at(mRow.x - 7 - W / zT, tY0, zT);                               // leg 1: zoom in, right edge still left of the card
+  const CT2 = at(css.w - W / zT, tY0, zT);                                    // leg 2: pan right to the toast
+  guard('convert doc', CV, [cq], [CD]); guard('convert doc→modal', CV, [cq, cmd], [CD, CM]);
+  guard('convert modal', CV, [cmd, cdn], [CM]); guard('convert leg 1', CV, [cdn], [CM, CT1]); guard('convert leg 2', CV, [cdn], [CT1, CT2]);
+  { const v = view(CV, CT2), t0 = cdn.focus.toast; if (!(t0.x >= v.x0 && t0.y + t0.h <= v.y1)) throw new Error('convert: the toast does not fit above the margin row'); }
+  const cap4a = new Caption({ num: '04', label: 'Work order', date: day(SC.convert.day), text: 'One click makes the work<br>order and invoice',
+    describe: `In the office, approved quote ${X.quote.number} shows Create WO & Invoice. After a confirm, the app creates work order ${X.workOrderNumber} and invoice ${X.invoiceNumber} and turns the lead into a customer ("${X.approvalToast}").` });
+  CV.still(T4, cq, 0);
+  CV.camera(T4, 0, CD);
+  CV.show(T4, 0.35); PH.hide(T4, 0.3);
+  cap4a.inAt(T4 + 0.38);
+  shot(T4 + 0.7, 'convert: the approved quote');
+  CV.cursorIn(T4 + 0.48, aConv.x + 150, aConv.y + 230);
+  CV.move(T4 + 0.52, 0.42, aConv.x, aConv.y);
+  let t = CV.click(T4 + 1.0, aConv); cap4a.count(t, ctr({ click: 1 }));
+  CV.still(t + 0.03, cmd, 0.14);
+  CV.camera(T4 + 1.1, 0.55, CM);
+  CV.move(T4 + 1.2, 0.42, aOk.x, aOk.y);
+  t = CV.click(T4 + 1.7, aOk); cap4a.count(t, ctr({ click: 2 }));
+  CV.still(t + 0.03, cdn, 0.14);
+  CV.move(T4 + 1.82, 0.4, aOk.x + 60, aOk.y + 170);
+  CV.cursorOut(T4 + 2.05);
+  CV.camera(T4 + 1.9, 0.5, CT1, 'power2.in');                                 // the app's toast, read up close
+  CV.camera(T4 + 2.4, 0.55, CT2, 'power2.out');
+  CV.ring(T4 + 2.85, cdn.focus.toast, 0.5, 4);
+  shot(T4 + 3.05, 'convert: WO-5981 & IN-5981 created');
+  cap4a.outAt(T4 + 3.28, true);
+
+  // 4b, Fri Dec 18 9:20: WO-5981 — Order Materials → select all → Finish (Ready to Schedule) →
+  // Schedule Install: Tue Dec 22 → Wed Dec 23, Ruben Ortiz → Scheduled. The work order totals card
+  // changes with the money fix: every shot ends left of it. The order dialog is wider than that, so
+  // the page behind it (dimmed) is shown on one layer and the page after it on a second (WO2).
+  const T4b = T4 + 3.5;
+  const WO = new Desktop({ css }), WO2 = new Desktop({ css });
+  const w0 = st('wo', 'start'), wom = st('wo', 'om-modal'), wos = st('wo', 'om-selected'), word = st('wo', 'ordered'), wsi = st('wo', 'si-modal');
+  const wS = ['start-1', 'start-2'].map((n) => st('wo', n)), wss = st('wo', 'si-start'), wE = ['end-1', 'end-2'].map((n) => st('wo', n)), wse = st('wo', 'si-end'), wsr = st('wo', 'si-installer'), wsc = st('wo', 'scheduled');
+  need(word.focus, ['badge'], 'wo/ordered'); need(wom.focus, ['modal'], 'wo/om-modal'); need(wsi.focus, ['modal'], 'wo/si-modal'); need(wsc.focus, ['badge', 'wsGrid'], 'wo/scheduled');
+  const aOM = act('wo', 'Order Materials'), aSel = act('wo', 'Select all'), aFin = act('wo', 'Finish'), aSI = act('wo', 'Schedule Install'), aSD = act('wo', 'Start date', 'click'), aIns = act('wo', 'Installer'), aSch = act('wo', 'Schedule');
+  const kRuben = act('wo', /^Pick /, 'keys');
+  const wRight = Math.min(...w0.keepOut.map((k) => k.x)) - 10;
+  const WD = DOC(Math.min(wRight, cRight));
+  const WOM = around(wom.focus.modal, Math.min(2, W / (wom.focus.modal.w + 40), H / (wom.focus.modal.h + 60)));
+  const WSI = around(wsi.focus.modal, 1.8);
+  // after Schedule: back to the document framing (a closer one would cut the notes card in half:
+  // these stills are 2x, so the closest framing left of the totals card is 960 css px wide)
+  const WSC = WD;
+  guard('wo doc', WO, [w0], [WD]); guard('wo order dialog', WO, [wom, wos], [WOM]);
+  guard('wo2 doc', WO2, [word], [WD]); guard('wo2 doc→install', WO2, [word, wsi], [WD, WSI]);
+  guard('wo2 install', WO2, [wsi, ...wS, wss, ...wE, wse, wsr, wsc], [WSI]); guard('wo2 scheduled', WO2, [wsc], [WSI, WSC]);
+  const span = (wse.span || '').replace(/^\S+\s/, '');
+  if (!/install/.test(span)) throw new Error('wo/si-end: no install span recorded (' + wse.span + ')');
+  const cap4b = new Caption({ num: '04', label: 'Work order', date: day(SC.wo.day), text: 'Order the materials,<br>book the install',
+    describe: `The next morning, work order ${X.workOrderNumber}: Order Materials, select all, Finish — the purchase order is marked ordered and the work order moves to Ready to Schedule. Schedule Install: start ${longDay(Y.installStart)}, end ${longDay(Y.installEnd)} (${span}), installer ${Y.installer} — Scheduled.` });
+  let n4 = 0, d4 = 0; const typed4 = [];
+  const chip4 = (t) => cap4b.count(t, ctr({ click: n4, dates: d4, typed: typed4 }));
+  const c4 = (D, t, a, still, fade) => { t = D.click(t, a); n4 += 1; chip4(t); if (still) D.still(t + 0.03, still, fade == null ? 0.12 : fade); return t; };
+  WO.still(T4b, w0, 0);
+  WO.camera(T4b, 0, WD);
+  WO.show(T4b, 0.3); CV.hide(T4b + 0.3, 0.01);
+  cap4b.inAt(T4b + 0.05, true);
+  WO.cursorIn(T4b + 0.3, aOM.x + 160, aOM.y + 220);
+  WO.move(T4b + 0.34, 0.4, aOM.x, aOM.y); c4(WO, T4b + 0.78, aOM, wom, 0.12);
+  WO.camera(T4b + 0.98, 0.5, WOM);                                           // the order dialog (the page behind is gone)
+  WO.move(T4b + 1.0, 0.42, aSel.x, aSel.y); c4(WO, T4b + 1.48, aSel, wos, 0.1);
+  shot(T4b + 1.7, 'wo: order dialog');
+  WO.move(T4b + 1.58, 0.42, aFin.x, aFin.y);
+  const tFin = c4(WO, T4b + 2.06, aFin, null);
+  // the work order after Finish, on its own layer at the document framing
+  WO2.still(tFin + 0.03, word, 0);
+  WO2.camera(tFin + 0.03, 0, WD);
+  WO2.show(tFin + 0.03, 0.25); WO.hide(tFin + 0.3, 0.01);
+  WO2.cursorIn(tFin + 0.05, aFin.x, aFin.y);                                  // (off frame: it comes in from the corner)
+  WO2.ring(tFin + 0.3, word.focus.badge, 0.75, 4);                           // READY TO SCHEDULE
+  shot(tFin + 0.6, 'wo: ready to schedule');
+  WO2.move(tFin + 0.28, 0.5, aSI.x, aSI.y); c4(WO2, tFin + 0.86, aSI, wsi, 0.12);
+  const tSI = tFin + 0.86;
+  WO2.camera(tSI + 0.08, 0.55, WSI);
+  WO2.move(tSI + 0.14, 0.38, aSD.x, aSD.y); c4(WO2, tSI + 0.58, aSD, null);
+  wS.forEach((s, i) => WO2.still(tSI + 0.7 + i * 0.16, s, 0));
+  WO2.still(tSI + 1.06, wss, 0.08); d4 = 1; chip4(tSI + 1.06);               // Tab: the end date (auto = start)
+  wE.forEach((s, i) => WO2.still(tSI + 1.3 + i * 0.14, s, 0)); d4 = 2; chip4(tSI + 1.44);
+  shot(tSI + 1.5, 'wo: end date typed');
+  WO2.move(tSI + 1.5, 0.32, aIns.x, aIns.y); c4(WO2, tSI + 1.88, aIns, wse, 0.1);   // leaving End: "2-day install"
+  WO2.still(tSI + 2.12, wsr, 0.1); typed4.push(kRuben.text); chip4(tSI + 2.12);   // type-ahead: Ruben Ortiz
+  shot(tSI + 2.2, 'wo: installer picked');
+  WO2.move(tSI + 2.2, 0.36, aSch.x, aSch.y); c4(WO2, tSI + 2.62, aSch, wsc, 0.14);
+  WO2.move(tSI + 2.75, 0.5, aSch.x + 120, aSch.y + 170);
+  WO2.cursorOut(tSI + 3.0);
+  WO2.camera(tSI + 2.78, 0.6, WSC);                                           // SCHEDULED, Dec 22 → 23, Ruben Ortiz
+  WO2.ring(tSI + 3.45, wsc.focus.badge, 0.9, 4);
+  WO2.ring(tSI + 3.65, wsc.focus.wsGrid, 1.1, 6);
+  shot(tSI + 4.0, 'wo: scheduled');
+  const T5 = 32.62;
+  if (tSI + 3.65 + 1.1 + 0.3 > T5 + 0.3) throw new Error('chapter 4 runs into chapter 5');
+  cap4b.outAt(T5 - 0.5);
+
+  // ================================================== 5 · GET PAID (32.62 – 37.62), Mon Dec 28
+  // IN-5981: Take Payment (the balance is filled in) → Check → #2318 → Record Payment → Paid in Full,
+  // then the document's own BALANCE DUE $0.00 (a cut down the page, on a second layer at 3×). The
+  // totals card ("$-0.00", margin) and the section totals stay out of frame.
+  const PY = new Desktop({ css }), PY2 = new Desktop({ css });
+  const p0 = st('pay', 'start'), pmd = st('pay', 'modal'), pck = st('pay', 'check'), pN = ['checkno-1', 'checkno-2', 'checkno-3', 'checkno-4'].map((n) => st('pay', n)), ppd = st('pay', 'paid'), ppb = st('pay', 'paid-balance');
+  need(pck.focus, ['modal'], 'pay/check'); need(ppd.focus, ['paid', 'badge'], 'pay/paid'); need(ppb.focus, ['bal', 'table'], 'pay/paid-balance');
+  const aTP = act('pay', 'Take Payment'), aMeth = act('pay', 'Method'), kCheck = act('pay', /^Pick /, 'keys'), aCN = act('pay', 'Check number', 'click'), tyCN = act('pay', 'Check number', 'type'), aRec = act('pay', 'Record Payment');
+  const pRight = Math.min(...ppd.keepOut.filter((k) => k.x > css.w / 2).map((k) => k.x)) - 10;
+  const PD = DOC(pRight);
+  const PM = (() => { const m = union(pmd.focus.modal, pck.focus.modal), z = Math.min(2, H / (m.h + 40)), x0 = Math.min(m.x - 40, pRight - W / z); return at(x0, m.y + m.h / 2 - H / 2 / z, z); })();
+  const PH1 = PD;                                                              // ✓ Paid in Full · PAID (a 2x still: closer would cut the notes card)
+  const PB = (() => { const b = ppb.focus.bal, tb = ppb.focus.table, z = Math.min(ppb.dpr * 0.75, W / (pRight - tb.x + 18)); return at(pRight - W / z, b.y + b.h / 2 - H / 2 / z, z); })();
+  guard('pay doc', PY, [p0], [PD]); guard('pay doc→dialog', PY, [p0, pmd], [PD, PM]);
+  guard('pay dialog', PY, [pmd, pck, ...pN, ppd], [PM]); guard('pay paid', PY, [ppd], [PM, PH1]); guard('pay balance', PY2, [ppb], [PB]);
+  const cap5 = new Caption({ num: '05', label: 'Get paid', date: day(SC.pay.day), text: 'Balance paid by check —<br>recorded in a few clicks',
+    describe: `On invoice ${X.invoiceNumber}: Take Payment fills in the ${money(Y.balanceCheck.amount)} balance; method Check, check number ${tyCN.text}, Record Payment. Paid in Full — the invoice reads Balance Due $0.00.` });
+  let n5 = 0; const typed5 = [];
+  const c5 = (t, a, still, fade) => { t = PY.click(t, a); n5 += 1; cap5.count(t, ctr({ click: n5, typed: typed5 })); if (still) PY.still(t + 0.03, still, fade == null ? 0.12 : fade); return t; };
+  PY.still(T5, p0, 0);
+  PY.camera(T5, 0, PD);
+  PY.show(T5, 0.35); WO2.hide(T5 + 0.35, 0.01);
+  cap5.inAt(T5 + 0.38);
+  PY.cursorIn(T5 + 0.45, aTP.x + 150, aTP.y + 220);
+  PY.move(T5 + 0.5, 0.36, aTP.x, aTP.y); c5(T5 + 0.9, aTP, pmd);
+  PY.camera(T5 + 0.98, 0.5, PM);
+  PY.move(T5 + 1.04, 0.3, aMeth.x, aMeth.y); c5(T5 + 1.38, aMeth, null);
+  PY.still(T5 + 1.6, pck, 0.1); typed5.push(kCheck.text); cap5.count(T5 + 1.6, ctr({ click: n5, typed: typed5 }));   // type-ahead: Check
+  PY.move(T5 + 1.66, 0.28, aCN.x, aCN.y); c5(T5 + 1.98, aCN, null);
+  pN.forEach((s, i) => PY.still(T5 + 2.08 + i * 0.1, s, 0));
+  typed5.push(tyCN.text); cap5.count(T5 + 2.4, ctr({ click: n5, typed: typed5 }));
+  shot(T5 + 2.45, 'pay: check #2318');
+  PY.move(T5 + 2.46, 0.32, aRec.x, aRec.y); c5(T5 + 2.84, aRec, ppd);
+  PY.move(T5 + 2.95, 0.45, aRec.x + 120, aRec.y + 160);
+  PY.cursorOut(T5 + 3.15);
+  PY.camera(T5 + 2.95, 0.5, PH1);                                            // ✓ Paid in Full · PAID
+  PY.ring(T5 + 3.4, ppd.focus.paid, 0.6, 4);
+  PY.ring(T5 + 3.4, ppd.focus.badge, 0.6, 4);
+  shot(T5 + 3.6, 'pay: paid in full');
+  // down the page (a cut): BALANCE DUE $0.00
+  PY2.still(T5 + 3.9, ppb, 0);
+  PY2.camera(T5 + 3.9, 0, PB);
+  PY2.show(T5 + 3.9, 0.3); PY.hide(T5 + 4.2, 0.01);
+  PY2.ring(T5 + 4.22, ppb.focus.bal, 0.55, 4);
+  shot(T5 + 4.5, 'pay: balance due $0.00');
+  cap5.outAt(T5 + 4.6);
+
+  // ================================================== 6 · JOB COSTING (37.62 – 42.4), Tue Dec 29
+  // The job table (framed from just under the shop-wide "who is owed" strip) → WO-5981's costing:
+  // estimate vs actual, margin before commission, profit after.
+  const T6 = 37.62;
+  const C = new Desktop({ css });
+  const cl = st('cost', 'list'), cdt = st('cost', 'detail');
+  need(cl.focus, ['row', 'owed'], 'cost/list'); need(cdt.focus, ['strip', 'marginCell', 'profitCell', 'h1'], 'cost/detail');
+  const aRow = act('cost', /^Open .* costing$/);
+  const CL = (() => { const y0 = cl.focus.owed.y + cl.focus.owed.h + 8, z = H / (css.h - y0); return at(cl.focus.row.x - 12, y0, z); })();
+  if (cl.focus.filters && !(view(C, CL).y0 < cl.focus.filters.y)) throw new Error('cost list: the framing cuts the filter card');
+  const fd = cdt.focus;
+  // the whole costing page, edge to edge (both cards whole: at 2x, any closer framing cuts one)
+  const CDT = (() => { const x0 = fd.strip.x - 12, x1 = fd.strip.x + fd.strip.w + 12, z = W / (x1 - x0); return at(x0, fd.h1.y - 40, z); })();
+  guard('cost list', C, [cl], [CL]); guard('cost detail', C, [cdt], [CL, CDT]);
   const stripText = () => {
-    const n = SC.cost.steps.find((x) => x.kind === 'note' && x.strip); const t = n ? n.strip : '';
-    const g = (k) => { const m = t.match(new RegExp(k + ' ([^ ]+)', 'i')); if (!m) throw new Error('costing strip: no ' + k + ' in "' + t + '"'); return m[1]; };
+    const n = SC.cost.steps.find((x) => x.kind === 'note' && x.strip); const s = n ? n.strip : '';
+    const g = (k) => { const m = s.match(new RegExp(k + ' ([^ ]+)', 'i')); if (!m) throw new Error('costing strip: no ' + k + ' in "' + s + '"'); return m[1]; };
     return `revenue ${g('Revenue')}, estimated cost ${g('Estimated')}, actual ${g('Actual')} (${g('Variance')} over), margin ${g('Margin')} before commission, profit ${g('Profit')} after commission`;
   };
-  // "8.265%", from the QUOTE TOTAL card text recorded with the stairs still
-  const taxPct = () => { const m = (st('quote', 'stairs').railTxt || '').match(/Tax \(([\d.]+%)\)/); if (!m) throw new Error('stairs still: no tax rate in the totals card text'); return m[1]; };
-  // The app's sidebar ends here (css px); desktop shots put their left edge on the content.
-  const SIDEBAR = st('cost', 'detail').focus.sidebar ? Math.round(st('cost', 'detail').focus.sidebar.x + st('cost', 'detail').focus.sidebar.w) : 250;
-  // The document framing (quote / work order / invoice headers + paper top): content's left edge on.
-  const DOC = { cx: SIDEBAR + 600, cy: 340, z: 1.6 };
-  // A wide shot of a document screen: content's left edge to the toast's right edge.
-  const WIDE = (() => { const x0 = SIDEBAR, x1 = 1910, z = 1920 / (x1 - x0); return { cx: (x0 + x1) / 2, cy: 540 / z, z }; })();
-
-  // ========================================================== 1 · LEADS (0 – 5.62)
-  // The Leads List View (what #leads opens): a site-survey date typed in the selected New lead's
-  // side panel; the app moves the lead to Site Survey Scheduled — the panel's stage, the lead's row
-  // and the stage cards below all follow. The stats line (0 won · win rate) stays out of frame:
-  // every shot keeps its top edge below it.
-  const L = new Desktop({ css });
-  const l0 = st('leads', 'list'), lm = st('leads', 'moved');
-  const f0 = l0.focus, fm = lm.focus, s1 = lm.onScreen;
-  if (!f0.quick || !f0.list || !f0.panel || !f0.phoneText || !fm.pill || !fm.onBtn || !fm.sssHead || !s1) throw new Error('leads stills: missing focus boxes (re-run capture/run.mjs)');
-  const clickDate = act('leads', 'Survey date');
-  const dateAct = acts('leads').find((x) => x.type === 'date');
-  const lead = SC.leads.lead;
-  const cap1 = new Caption({ num: '01', label: 'Leads', date: day(SC.leads.day), text: 'Pick a survey date —<br>the lead moves itself',
-    describe: `On the Leads list, new lead ${lead.name} is open in the side panel. A site-survey date (${dateAct.text}) is typed in the panel; the app moves the lead to Site Survey Scheduled — the panel's stage, the lead's status in the list and the stage counts below (New ${s1.counts.new}, Site Survey Scheduled ${s1.counts.site_survey_scheduled}) — and adds a survey task.` });
-  // Wide: the whole List View below its stats line, the cards' outer edges 12 px in on both sides.
-  const koBottom = Math.max(...l0.keepOut.map((k) => k.y + k.h));
-  const WL = (() => {
-    const x0 = f0.quick.x - 12, x1 = f0.quick.x + f0.quick.w + 12;
-    const z = Math.max(W / (x1 - x0), H / (css.h - (koBottom + 8)));
-    return { cx: (x0 + x1) / 2, cy: css.h - H / z / 2, z };
-  })();
-  // Close: the panel (name, stage, its buttons, the survey date) beside the selected row. The left
-  // edge sits as far left of the phone column as the panel card sits in from the window's right
-  // edge; the top edge in the gap between the quick-add bar and the list.
-  const PZ = (() => {
-    const m = css.w - (f0.panel.x + f0.panel.w), x0 = f0.phoneText.x - m, z = Math.min(2.0, W / (css.w - x0));
-    const top = (f0.quick.y + f0.quick.h + f0.list.y) / 2;
-    return { cx: (x0 + css.w) / 2, cy: top + H / z / 2, z };
-  })();
-  L.still(0, l0, 0);
-  gsap.set(L.layer, { opacity: 1 });                                        // first frame is the real List View
-  L.camera(0, 0, WL.cx, WL.cy, WL.z);
-  L.camera(0.28, 0.7, PZ.cx, PZ.cy, PZ.z);                                  // in to the panel
-  cap1.inAt(0.3);
-  L.cursorIn(0.5, clickDate.x + 160, clickDate.y + 200);
-  L.move(0.55, 0.41, clickDate.x, clickDate.y);
-  L.click(0.98); cap1.count(0.98, ctr({ click: 1 }));
-  L.move(1.04, 0.55, clickDate.x + 120, clickDate.y + 170);                 // the hand leaves the mouse: the digits stay readable
-  ['date-1', 'date-2', 'date-3', 'date-4'].forEach((nm, i) => L.still(1.1 + i * 0.11, st('leads', nm), 0));
-  L.still(1.58, lm, 0.16);                                                  // the app re-drew the list: the lead moved
-  cap1.count(1.58, ctr({ click: 1, dates: 1 }));
-  L.cursorOut(1.62);
-  L.ring(1.74, fm.onBtn, 0.7, 4);                                           // the panel's stage: Site Survey Scheduled
-  cap1.outAt(2.55);
-  L.camera(2.5, 0.65, WL.cx, WL.cy, WL.z);                                  // back out: the row and the stage counts agree
-  L.ring(3.0, fm.pill, 0.55, 4);
-  L.ring(3.0, fm.sssHead, 0.55, 5);
-  L.hide(3.55, 0.35);
-
-  // ---- the phone app (still chapter 1): its Today screen lists the new survey
-  const mob = SC.mobile;
-  const PA = new Phone({ cssW: mob.css.w, viewH: mob.css.h, barH: 47, x: 1190, y: 70, time: mob.clock.replace(/^0/, ''), barBg: '#f3f5f9', pageBg: '#f3f5f9' });
-  const today = st('mobile', 'today');
-  const cap1b = new Caption({ num: '01', label: 'Leads', date: day(mob.day), text: 'And it’s on<br>your phone', big: true,
-    describe: `The FloorLogic phone app's Today screen lists ${lead.name} under Surveys coming up.` });
-  const tP = 3.55;
-  PA.tall(tP, today, 0); PA.scrollTo(tP, 0, 0);
-  PA.show(tP + 0.05, 0.35);
-  tl.fromTo(PA.body, { y: 90 }, { y: 0, duration: 0.8, ease: 'flOut', immediateRender: false }, tP + 0.05);
-  cap1b.inAt(tP + 0.25);
-  const lr = today.focus.lead, sv = today.focus.surveys;
-  const rowBox = { x: sv.x, y: lr.y, w: sv.w, h: lr.h };
-  PA.zoomTo(tP + 0.45, 0.9, 1.07, PA.centre, PA.centre.x, PA.centre.y);       // the whole phone stays in frame
-  PA.ring(tP + 0.85, rowBox, 0.95, 5);
-  cap1b.outAt(5.45);
-  PA.hide(5.62, 0.3);
-
-  // ========================================================== 2 · QUOTE (5.62 – 15.62)
-  const t2 = 5.62;
-  const Q = new Desktop({ css });
-  const qa = (l, n) => act('quote', l, n);
-  const typedQ = acts('quote').find((x) => x.type === 'type');
-  const cap2 = new Caption({ num: '02', label: 'Quote', date: day(SC.quote.day), text: 'Type the area — whole cartons, carpet<br>cuts and tax figured for you',
-    describe: `In quote QT-330 the floor section is marked Pick One (good / better / best) and a ${typedQ.text} sq ft job area is applied: ${X.cartonHint.replace(/Cartons/, 'cartons').replace(/SqFt/, 'sq ft')} for the first option. The optional carpet stairs read ${carpetLine()}. Quote total: tax ${taxPct()}, grand total ${money(X.quoteSent.total)}. Privacy Mode then blurs cost and margin.` });
-  Q.still(t2, st('quote', 'builder'), 0);
-  Q.camera(t2, 0, 1150, 470, 1.45);
-  Q.show(t2, 0.35);
-  Q.camera(t2 + 0.2, 1.0, 1170, 455, 1.57);                                 // the floor section + the whole QUOTE TOTAL card
-  cap2.inAt(t2 + 0.38);
-  let n2 = 0, typed2 = '';
-  const c2 = (t, stillName) => { Q.click(t); n2 += 1; cap2.count(t, ctr({ click: n2, typed: typed2 })); if (stillName) Q.still(t + 0.03, st('quote', stillName), 0.12); };
-  const menu1 = qa('Section menu', 0), pick = qa('Mark as Pick One'), menu2 = qa('Section menu', 1), sja = qa('Show Job Area'), area = qa('Job area'), apply = qa('Apply'), priv = qa('Privacy Mode');
-  Q.cursorIn(t2 + 0.55, menu1.x - 170, menu1.y + 190);
-  Q.move(t2 + 0.6, 0.42, menu1.x, menu1.y); c2(t2 + 1.06, 'menu1');
-  Q.move(t2 + 1.2, 0.3, pick.x, pick.y); c2(t2 + 1.54, 'pickone');
-  Q.move(t2 + 1.66, 0.3, menu2.x, menu2.y); c2(t2 + 2.0, 'menu2');
-  Q.move(t2 + 2.12, 0.28, sja.x, sja.y); c2(t2 + 2.44, 'jobarea');
-  Q.camera(t2 + 2.5, 0.6, 985, st('quote', 'jobarea').focus.area.y + 124, 1.8);   // the Job Area bar (the totals card stays out)
-  Q.move(t2 + 2.56, 0.36, area.x, area.y); c2(t2 + 2.96, null);
-  ['area-1', 'area-2', 'area-3'].forEach((nm, i) => Q.still(t2 + 3.08 + i * 0.12, st('quote', nm), 0));
-  typed2 = typedQ.text; cap2.count(t2 + 3.32, ctr({ click: n2, typed: typed2 }));
-  Q.move(t2 + 3.4, 0.3, apply.x, apply.y); c2(t2 + 3.74, 'applied');
-  const fa = st('quote', 'applied').focus;
-  Q.move(t2 + 3.9, 0.5, fa.hint.x - 70, fa.hint.y + 150);
-  Q.camera(t2 + 3.85, 0.75, 1030, fa.hint.y + 61, 2.0);                     // "39 Cartons = 927.03 SqFt"
-  Q.ring(t2 + 4.45, { x: fa.qty0.x - 4, y: fa.qty0.y - 2, w: fa.hint.w + 8, h: fa.hint.y + fa.hint.h - fa.qty0.y + 4 }, 0.95, 4);
-  Q.cursorOut(t2 + 4.4);
-  // a real scroll down to the optional carpet stairs (captured frame by frame)
-  const endFlip = Q.flip(t2 + 4.95, seqOf('quote', 'scroll'), 30);
-  const fs = st('quote', 'stairs').focus;
-  Q.still(endFlip + 0.02, st('quote', 'stairs'), 0);
-  Q.camera(t2 + 4.95, 0.95, 1030, 470, 2.0);                               // square yards ↔ cut length
-  Q.ring(endFlip + 0.25, { x: fs.qty.x - 4, y: fs.qty.y - 2, w: fs.roll.w + 8, h: fs.roll.y + fs.roll.h - fs.qty.y + 4 }, 1.0, 4);
-  // the QUOTE TOTAL card: tax 8.265 % and the grand total
-  Q.camera(t2 + 6.85, 0.7, 1560, 330, 2.0);
-  Q.ring(t2 + 7.4, { x: fs.tax.x - 10, y: fs.tax.y - 4, w: fs.gt.x + fs.gt.w - fs.tax.x + 20, h: fs.gt.y + fs.gt.h - fs.tax.y + 8 }, 0.95, 2);
-  Q.cursorIn(t2 + 7.65, priv.x - 200, priv.y + 260);
-  Q.move(t2 + 7.7, 0.45, priv.x, priv.y); c2(t2 + 8.2, 'privacy');
-  Q.move(t2 + 8.35, 0.5, priv.x - 260, priv.y + 330);
-  Q.camera(t2 + 8.35, 0.85, 1296, 430, 1.538);                              // paper edge to the right edge: blur + the app's toast
-  Q.cursorOut(t2 + 8.9);
-  cap2.outAt(t2 + 9.82);
-
-  // ========================================================== 3 · CUSTOMER APPROVES (15.62 – 23.62)
-  const t3 = 15.62;
-  const app = SC.approve;
-  const dl = app.steps.find((x) => x.kind === 'note' && x.overlay === 'dlpdf');
-  const PH = new Phone({ cssW: app.css.w, viewH: app.css.h, barH: 47, x: 1190, y: 70, time: app.clock.replace(/^0/, ''), barBg: '#eef0f4', pageBg: '#eef0f4' });
-  const cap3 = new Caption({ num: '03', label: 'Customer approves', date: day(app.day), text: 'They pick Better, add<br>the stairs and approve —<br>from their phone', big: true,
-    describe: `On the customer's quote link the Better floor is picked, the carpeted stairs are added (total ${money(X.quoteApprovedTotal)}) and Approve Quote is tapped. The quote shows APPROVED and locks.` });
-  PH.tall(t3, st('approve', 'tall-0'), 0);
-  if (dl) PH.fixedImg({ file: dl.file, css: { w: dl.box.w, h: dl.box.h }, dpr: 3, keepOut: [] }, dl.box);
-  PH.scrollTo(t3, 0, 0);
-  Q.hide(t3 - 0.1, 0.3);
-  PH.show(t3 + 0.05, 0.35);
-  tl.fromTo(PH.body, { y: 90 }, { y: 0, duration: 0.8, ease: 'flOut', immediateRender: false }, t3 + 0.05);
-  cap3.inAt(t3 + 0.35);
-  PH.zoomTo(t3 + 0.55, 1.0, 1.12, PH.centre, PH.centre.x, PH.centre.y + 6);
-  const tB = act('approve', 'Pick Better'), tS = act('approve', 'Add stairs'), tA = act('approve', 'Approve Quote');
-  const fT = st('approve', 'tall-2').focus;
-  PH.scrollTo(t3 + 1.05, 0.8, tB.scrollY);
-  PH.tapAt(t3 + 2.0, tB.x, tB.y); cap3.count(t3 + 2.0, ctr({ click: 1, tap: true }));
-  PH.tall(t3 + 2.05, st('approve', 'tall-1'), 0.12);
-  PH.scrollTo(t3 + 2.25, 0.8, tS.scrollY);
-  PH.tapAt(t3 + 3.2, tS.x, tS.y); cap3.count(t3 + 3.2, ctr({ click: 2, tap: true }));
-  PH.tall(t3 + 3.25, st('approve', 'tall-2'), 0.12);
-  PH.scrollTo(t3 + 3.45, 0.75, Math.round(fT.total.y - 430));                  // TOTAL $8,624.70
-  PH.scrollTo(t3 + 4.75, 0.7, tA.scrollY);
-  PH.tapAt(t3 + 5.6, tA.x, tA.y); cap3.count(t3 + 5.6, ctr({ click: 3, tap: true }));
-  PH.viewport(t3 + 5.66, st('approve', 'toast'), 0.08, t3 + 6.2);
-  PH.tall(t3 + 6.2, st('approve', 'tall-3-approved'), 0.01);
-  PH.scrollTo(t3 + 6.2, 0, 0);
-  const flash = E('div', '', PH.page, { position: 'absolute', inset: '0', background: '#fff', opacity: 0, zIndex: '60' });   // the page reloads
-  tl.to(flash, { opacity: 1, duration: 0.08, ease: 'none' }, t3 + 6.12);
-  tl.to(flash, { opacity: 0, duration: 0.3, ease: 'none' }, t3 + 6.25);
-  const stamp = st('approve', 'tall-3-approved').focus.stamp;                  // level (harness: transformQ)
-  PH.zoomTo(t3 + 6.4, 0.95, 1.34, PH.at(stamp.x + stamp.w / 2, stamp.y + stamp.h / 2), PH.centre.x, 330);
-  cap3.outAt(t3 + 7.8);
-
-  // ========================================================== 4 · WORK ORDER (23.62 – 33.62)
-  // 4a: the office turns the approval into WO-330 + IN-330 ("Create WO & Invoice" + confirm).
-  // The quote's totals card (right) leaves out the stairs the customer added, so it stays out
-  // of frame here (every shot ends left of x 1518).
-  const t4 = 23.62;
-  const CV = new Desktop({ css });
-  const cv = (l) => act('convert', l);
-  const cap4a = new Caption({ num: '04', label: 'Work order', date: day(SC.convert.day), text: 'One click makes the work<br>order and invoice',
-    describe: 'In the office, approved quote QT-330 shows Create WO & Invoice; the app asks to confirm and creates work order ' + X.workOrderNumber + ' and invoice ' + X.invoiceNumber + '.' });
-  CV.still(t4, st('convert', 'quote'), 0);
-  CV.camera(t4, 0, DOC.cx, DOC.cy, DOC.z);
-  CV.show(t4, 0.35); PH.hide(t4, 0.3);
-  cap4a.inAt(t4 + 0.38);
-  const cb = cv('Create WO & Invoice'), ok = cv('Create Work Order & Invoice');
-  CV.cursorIn(t4 + 0.5, cb.x + 150, cb.y + 230);
-  CV.move(t4 + 0.55, 0.45, cb.x, cb.y);
-  CV.click(t4 + 1.05); cap4a.count(t4 + 1.05, ctr({ click: 1 }));
-  CV.still(t4 + 1.08, st('convert', 'modal'), 0.14);
-  CV.camera(t4 + 1.15, 0.6, 960, 540, 1.75);
-  CV.move(t4 + 1.3, 0.42, ok.x, ok.y);
-  CV.click(t4 + 1.78); cap4a.count(t4 + 1.78, ctr({ click: 2 }));
-  CV.still(t4 + 1.81, st('convert', 'done'), 0.14);
-  CV.camera(t4 + 1.95, 0.5, DOC.cx, DOC.cy, DOC.z);                          // the framing WO-330 opens on: the pages swap in place
-  CV.move(t4 + 1.95, 0.4, ok.x - 60, ok.y + 150);
-  CV.cursorOut(t4 + 2.15);
-  cap4a.outAt(t4 + 2.3, true);
-
-  // 4b: WO-330 — Order Materials for every line → Ready to Schedule → Schedule Install.
-  const t4b = t4 + 2.5;
-  const WO = new Desktop({ css });
-  const wa = (l, n) => act('wo', l, n);
-  const cap4b = new Caption({ num: '04', label: 'Work order', date: day(SC.wo.day), text: 'Order the materials,<br>book the install',
-    describe: `Work order ${X.workOrderNumber}: Order Materials, select all, Finish — ${SC.wo.steps.find((x) => x.kind === 'note' && x.pos).pos.length} purchase orders are marked ordered and the work order moves to Ready to Schedule. Schedule Install: start ${longDay(Y.installStart)}, end ${longDay(Y.installEnd)}, installer ${Y.installer} — Scheduled.` });
-  WO.still(t4b, st('wo', 'start'), 0);
-  WO.camera(t4b, 0, DOC.cx, DOC.cy, DOC.z);
-  WO.show(t4b, 0.3); CV.hide(t4b + 0.3, 0.01);
-  cap4b.inAt(t4b + 0.05, true);
-  let n4 = 0, d4 = 0;
-  const c4 = (t, stillName, fade) => { WO.click(t); n4 += 1; cap4b.count(t, ctr({ click: n4, dates: d4 })); if (stillName) WO.still(t + 0.03, st('wo', stillName), fade == null ? 0.12 : fade); };
-  const om = wa('Order Materials'), sel = wa('Select all'), fin = wa('Finish'), si = wa('Schedule Install'), sd = wa('Start date'), ed = wa('End date'), ins = wa('Installer'), sch = wa('Schedule');
-  WO.cursorIn(t4b + 0.3, om.x + 160, om.y + 220);
-  WO.move(t4b + 0.35, 0.4, om.x, om.y); c4(t4b + 0.8, 'om-modal');
-  const omm = st('wo', 'om-modal').focus.modal;
-  WO.camera(t4b + 0.85, 0.5, ctrBox(omm).x, ctrBox(omm).y, 1.12);
-  WO.move(t4b + 0.95, 0.38, sel.x, sel.y); c4(t4b + 1.38, 'om-selected');
-  WO.move(t4b + 1.5, 0.42, fin.x, fin.y); c4(t4b + 1.97, 'ordered');
-  WO.camera(t4b + 2.05, 0.6, WIDE.cx, WIDE.cy, WIDE.z);                         // Ready to Schedule + the app's toast
-  WO.move(t4b + 2.55, 0.42, si.x, si.y); c4(t4b + 3.02, 'si-modal');
-  WO.camera(t4b + 3.08, 0.55, 960, 540, 1.75);
-  WO.move(t4b + 3.15, 0.36, sd.x, sd.y); c4(t4b + 3.56, null);
-  ['start-1', 'start-2', 'start-3', 'start-4'].forEach((nm, i) => WO.still(t4b + 3.66 + i * 0.1, st('wo', nm), 0));
-  WO.still(t4b + 4.1, st('wo', 'si-start'), 0.1); d4 = 1; cap4b.count(t4b + 4.1, ctr({ click: n4, dates: d4 }));
-  WO.move(t4b + 4.2, 0.32, ed.x, ed.y); c4(t4b + 4.57, null);
-  WO.still(t4b + 4.66, st('wo', 'si-end'), 0.1); d4 = 2; cap4b.count(t4b + 4.66, ctr({ click: n4, dates: d4 }));
-  WO.move(t4b + 4.8, 0.32, ins.x, ins.y); c4(t4b + 5.17, null);
-  c4(t4b + 5.38, 'si-installer');                                           // pick Ruben Ortiz from the list
-  WO.move(t4b + 5.5, 0.34, sch.x, sch.y); c4(t4b + 5.9, 'scheduled');
-  WO.camera(t4b + 5.98, 0.65, WIDE.cx, WIDE.cy, WIDE.z);
-  WO.move(t4b + 6.05, 0.5, sch.x + 120, sch.y + 160);
-  WO.cursorOut(t4b + 6.5);
-  WO.camera(t4b + 6.85, 0.5, DOC.cx, DOC.cy, DOC.z);                         // the framing the invoice opens on
-  cap4b.outAt(t4b + 7.3);
-
-  // ========================================================== 5 · GET PAID (33.62 – 38.62)
-  const t5 = 33.62;
-  const PY = new Desktop({ css });
-  const pa = (l) => act('pay', l);
-  const ty5 = acts('pay').find((x) => x.type === 'type');
-  const cap5 = new Caption({ num: '05', label: 'Get paid', date: day(SC.pay.day), text: 'Balance paid by check —<br>recorded in a few clicks',
-    describe: 'On invoice ' + X.invoiceNumber + ': Take Payment (the balance, ' + money(Y.balanceCheck.amount) + ', is filled in), method Check, check number ' + ty5.text + ', Record Payment. Paid in Full — the invoice reads Balance Due $0.00.' });
-  PY.still(t5, st('pay', 'start'), 0);
-  PY.camera(t5, 0, DOC.cx, DOC.cy, DOC.z);
-  PY.show(t5, 0.35); WO.hide(t5 + 0.35, 0.01);
-  cap5.inAt(t5 + 0.38);
-  let n5 = 0, typed5 = '';
-  const c5 = (t, stillName, fade) => { PY.click(t); n5 += 1; cap5.count(t, ctr({ click: n5, typed: typed5 })); if (stillName) PY.still(t + 0.03, st('pay', stillName), fade == null ? 0.12 : fade); };
-  const tp = pa('Take Payment'), md = pa('Method'), cn = pa('Check number'), rp = pa('Record Payment');
-  PY.cursorIn(t5 + 0.5, tp.x + 150, tp.y + 220);
-  PY.move(t5 + 0.55, 0.4, tp.x, tp.y); c5(t5 + 1.0, 'modal');
-  const pm = st('pay', 'modal').focus.modal;
-  PY.camera(t5 + 1.06, 0.5, 960, ctrBox(pm).y + 20, 1.72);
-  PY.move(t5 + 1.12, 0.32, md.x, md.y); c5(t5 + 1.48, null);
-  c5(t5 + 1.68, 'check');                                                  // pick Check from the list
-  PY.move(t5 + 1.8, 0.28, cn.x, cn.y); c5(t5 + 2.12, null);
-  ['checkno-1', 'checkno-2', 'checkno-3', 'checkno-4'].forEach((nm, i) => PY.still(t5 + 2.24 + i * 0.11, st('pay', nm), 0));
-  typed5 = ty5.text; cap5.count(t5 + 2.57, ctr({ click: n5, typed: typed5 }));
-  PY.move(t5 + 2.66, 0.32, rp.x, rp.y); c5(t5 + 3.02, 'paid');
-  const fp = st('pay', 'paid').focus;
-  PY.camera(t5 + 3.1, 0.55, SIDEBAR + 600, 330, 1.6);                         // ✓ Paid in Full · PAID (keeps left of the totals card)
-  PY.ring(t5 + 3.45, fp.paid, 0.7, 4);
-  PY.cursorOut(t5 + 3.25);
-  // down the invoice to its own totals (a real scroll, captured frame by frame)
-  const endPay = PY.flip(t5 + 3.72, seqOf('pay', 'scroll'), 30);
-  const fb = st('pay', 'paid-balance').focus;
-  PY.still(endPay + 0.02, st('pay', 'paid-balance'), 0);
-  const paper = fb.paper || { x: 680, w: 810 };
-  // ≤ 2.0 while the 2× scroll frames play; on to 2.25 once the 3× closing still is up
-  PY.camera(t5 + 3.72, 0.55, paper.x + paper.w / 2, ctrBox(fb.bal).y - 40, Math.min(2.0, PY.maxZ));
-  PY.camera(endPay + 0.06, 0.6, paper.x + paper.w / 2, ctrBox(fb.bal).y - 40, Math.min(2.25, st('pay', 'paid-balance').dpr));   // BALANCE DUE $0.00, paper edge to edge
-  PY.ring(endPay + 0.2, fb.bal, 0.55, 3);
-  cap5.outAt(t5 + 4.82);
-
-  // ========================================================== 6 · JOB COSTING (38.62 – 42.55)
-  const t6 = 38.62;
-  const C = new Desktop({ css });
   const cap6 = new Caption({ num: '06', label: 'Job costing', date: day(SC.cost.day), text: 'Estimate vs actual, margin<br>and profit — ready when the job is',
-    describe: 'Job costing for ' + X.workOrderNumber + ': ' + stripText() + '.' });
-  const fd = st('cost', 'detail').focus, rowA = act('cost', 'Open WO-330 costing');
-  C.still(t6, st('cost', 'list'), 0);
-  C.camera(t6, 0, 1000, 420, 1.3);
-  C.show(t6, 0.35); PY.hide(t6 + 0.35, 0.01);
-  cap6.inAt(t6 + 0.38);
-  C.cursorIn(t6 + 0.5, rowA.x + 140, rowA.y + 180);
-  C.move(t6 + 0.55, 0.4, rowA.x, rowA.y);
-  C.click(t6 + 1.0); cap6.count(t6 + 1.0, ctr({ click: 1 }));
-  C.still(t6 + 1.03, st('cost', 'detail'), 0.16);
-  // the metric strip (Revenue … Sales Tax) with the header: left edge on the content, right edge
-  // in the gap after "Mark Paid" (no half buttons); ring on Margin (before commission) + Profit (after)
-  const fx0 = SIDEBAR, fx1 = fd.markPaid && fd.woBtn ? (fd.markPaid.x + fd.markPaid.w + fd.woBtn.x) / 2 : fd.taxCell.x + fd.taxCell.w + 90;
-  const zC = Math.min(2.0, C.maxZ, W / (fx1 - fx0));
-  C.camera(t6 + 1.1, 0.85, (fx0 + fx1) / 2, fd.strip.y + fd.strip.h / 2 + 100, zC);
-  C.cursorOut(t6 + 1.35);
+    describe: `Job costing for ${X.workOrderNumber}: ${stripText()}.` });
+  C.still(T6, cl, 0);
+  C.camera(T6, 0, CL);
+  C.show(T6, 0.35); PY2.hide(T6 + 0.35, 0.01);
+  cap6.inAt(T6 + 0.38);
+  C.cursorIn(T6 + 0.45, aRow.x + 140, aRow.y + 180);
+  C.move(T6 + 0.5, 0.42, aRow.x, aRow.y);
+  shot(T6 + 0.8, 'costing: the job list');
+  t = C.click(T6 + 0.98, aRow); cap6.count(t, ctr({ click: 1 }));
+  C.still(t + 0.03, cdt, 0.16);
+  C.camera(T6 + 1.08, 0.85, CDT);                                            // the metric strip, header to Mark Paid
+  C.move(T6 + 1.1, 0.5, aRow.x + 120, aRow.y + 150);
+  C.cursorOut(T6 + 1.35);
   const mc = fd.marginCell, pc = fd.profitCell;
-  C.ring(t6 + 1.8, { x: mc.x, y: Math.min(mc.y, pc.y), w: pc.x + pc.w - mc.x, h: Math.max(mc.y + mc.h, pc.y + pc.h) - Math.min(mc.y, pc.y) }, 1.4, 7);
-  cap6.outAt(t6 + 3.62);
+  C.ring(T6 + 1.95, union(mc, pc), 1.6, 7);
+  shot(T6 + 2.6, 'costing: margin + profit');
+  cap6.outAt(T6 + 4.3);
 
-  // ========================================================== END CARD (42.55 – 45.4)
-  const tE = 42.55;
+  // ================================================== END CARD (42.4 – the song's end)
+  const TE = 42.4, CARD = { min: 2.4, max: 3.0 };
+  const fit = window.__FIT;
+  const FIT_OK = !!(fit && fit.fps === FL.FPS && Math.abs(fit.contentEnd - TE) < 1e-6 && fit.duration >= TE + CARD.min - 1e-6 && fit.duration <= TE + CARD.max + 1e-6 && Math.abs(fit.duration * FL.FPS - Math.round(fit.duration * FL.FPS)) < 1e-6);
+  const DUR = FIT_OK ? fit.duration : 45.3;                                    // provisional until audio/fit_music.py has run
   document.getElementById('end-logo').src = '/brand/floorlogic-lockup-horizontal-reversed.svg';
-  tl.to('#end', { opacity: 1, duration: 0.45, ease: 'none' }, tE);
-  tl.fromTo('#end .logo', { opacity: 0, y: 18, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: 'flOut', immediateRender: false }, tE + 0.2);
-  tl.fromTo('#end h1', { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.6, ease: 'flOut', immediateRender: false }, tE + 0.4);
-  tl.fromTo('#end p.sub', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.55, ease: 'flOut', immediateRender: false }, tE + 0.6);
-  tl.fromTo('#end .url', { opacity: 0, y: 14, scale: 0.98 }, { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: 'flOut', immediateRender: false }, tE + 0.8);
+  tl.to('#end', { opacity: 1, duration: 0.45, ease: 'none' }, TE);
+  tl.fromTo('#end .logo', { opacity: 0, y: 18, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: 'flOut', immediateRender: false }, TE + 0.2);
+  tl.fromTo('#end h1', { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.6, ease: 'flOut', immediateRender: false }, TE + 0.4);
+  tl.fromTo('#end p.sub', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.55, ease: 'flOut', immediateRender: false }, TE + 0.6);
+  tl.fromTo('#end .url', { opacity: 0, y: 14, scale: 0.98 }, { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: 'flOut', immediateRender: false }, TE + 0.8);
   gsap.set(['#end .logo', '#end h1', '#end p.sub', '#end .url'], { opacity: 0 });
-  C.hide(tE + 0.45, 0.01);
-  tl.to({}, { duration: 0.01 }, 45.39);   // total length 45.4 s
-  const endCue = { num: '', label: 'End', text: 'FloorLogic. Start your free 14-day trial. No credit card · No setup fee. floorlogic.vercel.app', describe: '', start: tE, end: 45.4, count: '' };
-  cues.push(endCue);
+  C.hide(TE + 0.45, 0.01);
+  if (cap6.cue.end > TE + 0.01) throw new Error('chapter 6 caption runs into the end card');
+  tl.to({}, { duration: 0.01 }, DUR - 0.01);
+  shot(TE + 1.6, 'end card');
+  cues.push({ num: '', label: 'End', text: 'FloorLogic. Start your free 14-day trial. No credit card · No setup fee. floorlogic.vercel.app', describe: '', start: TE, end: DUR, count: '' });
 
+  const sfxCount = FL.checkAllDrawn(M);                                       // every recorded click / tap is on screen once
   window.__CHAPTERS = [
-    { at: 0, label: 'Leads move themselves', detail: 'Pick a survey date' },
-    { at: Math.round(t2 + 0.38), label: 'Quote the job', detail: 'Cartons counted for you' },
-    { at: Math.round(t3 + 0.38), label: 'Customer approves', detail: 'On their phone' },
-    { at: Math.round(t4 + 0.38), label: 'Work order & invoice', detail: 'One click, then schedule' },
-    { at: Math.round(t5 + 0.38), label: 'Get paid', detail: 'Balance hits $0' },
-    { at: Math.round(t6 + 0.38), label: 'Know the profit', detail: 'Before and after commission' },
+    { at: Math.round(T1), label: 'Leads move themselves', detail: 'Pick a survey date' },
+    { at: Math.round(T2 + 0.38), label: 'Quote the job', detail: 'Cartons counted for you' },
+    { at: Math.round(T3 + 0.38), label: 'Customer approves', detail: 'On their phone' },
+    { at: Math.round(T4 + 0.38), label: 'Work order & invoice', detail: 'One click, then schedule' },
+    { at: Math.round(T5 + 0.38), label: 'Get paid', detail: 'Balance hits $0' },
+    { at: Math.round(T6 + 0.38), label: 'Know the profit', detail: 'Before and after commission' },
   ];
   window.__CUES = cues;
-  // the poster frame: the customer's level APPROVED stamp with its caption (comp/encode.mjs)
-  window.__POSTER = t3 + 7.53;
+  window.__POSTER = POSTER;
+  window.__SFX = FL.sfx;                       // [{ t, kind: 'click'|'tap', label, scene }] on press frames
+  window.__CONTENT_END = TE;
+  window.__CARD = CARD;
+  window.__FIT_OK = FIT_OK;
+  window.__DUR = DUR;
+  window.__SHOTS = SHOTS;
+  window.__TIMES = { T1, T2, T3, T4, T4b, T5, T6, TE, sfx: sfxCount };
 })();

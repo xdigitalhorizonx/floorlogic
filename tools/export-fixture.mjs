@@ -457,7 +457,7 @@ export function buildFixture() {
 
   // ---------------------------------------------------------- catalog --
   const product_catalog = S.products.map((p) => ({
-    id: p.id, mat_num: p.matNum, product_name: p.name, vendor: p.vendor, category: p.category, sku: '', style: p.style || '', color: '',
+    id: p.id, mat_num: p.matNum, product_name: p.name, vendor: p.vendor, category: p.category, sku: '', style: '', color: '',
     purchase_uom: p.purchaseUOM, coverage_uom: p.costUOM, cost_uom: p.costUOM, coverage: p.coverage || null,
     roll_width: p.rollWidth ? [p.rollWidth] : null, retail_price: p.retailPrice, company_cost: p.companyCost,
     cut_cost_per_sqyd: p.cutCostPerSqYd ?? null, roll_cost_per_sqyd: p.rollCostPerSqYd ?? null, description: '',
@@ -563,10 +563,14 @@ export function buildFixture() {
   if (dayOf(C.times.sent) !== day0) throw new Error(`chain.times.sent (${C.times.sent}) is not on the story's first day ${day0}`);
   if (!(FILM.surveyEnd < hm(C.times.sent) && FILM.quoteDrafted < hm(C.times.sent))) throw new Error('FILM times must come before chain.times.sent');
 
+  // The story's starting rows (story.start): the film harness seeds them with the shop
+  // (filmFixture below); buildFixture().tables stays the shop alone, which the phone world
+  // (tools/phone-world.mjs) reads and then adds the chain at its own, later moment.
   // LD-101 — a New lead that came in this morning (the dataset: it becomes a customer the day
   // QT-5981 is approved). Its rep is the quote's rep.
   const L0 = C.lead;
-  leads.unshift({
+  const start = { leads: [], inventory_items: [] };
+  start.leads.push({
     id: L0.id, number: L0.number, name: L0.name, phone: L0.phone, phone_norm: norm(L0.phone), email: L0.email,
     address: L0.address, address2: L0.address2 || '', type: L0.type, project_type: '', status: 'new', estimated_value: '',
     source: '', sales_rep_id: L0.salesRepId, notes: [], contacts: [], site_survey_date: null, site_survey_start: null, site_survey_end: null, follow_up_date: null,
@@ -622,7 +626,7 @@ export function buildFixture() {
 
   // The product's stock item (none on hand; the PO lands on it).
   const SI = typeof C.stockItem === 'function' ? C.stockItem() : C.stockItem, P0 = C.product;   // chain.stockItem is a factory (a fresh item)
-  tables.inventory_items.push({
+  start.inventory_items.push({
     id: SI.id, mat_num: SI.matNum, vendor: SI.vendor, category: P0.category, sku: '', product_name: SI.productName, style: P0.style || '', color: '',
     uom: SI.uom, on_hand: SI.onHand, allocated: SI.allocated, available: SI.available, required: SI.allocated, shortage: 0,
     company_cost: P0.companyCost, cost_uom: P0.costUOM, retail_price: P0.retailPrice, low_stock_threshold: null, low_stock_enabled: false,
@@ -635,6 +639,7 @@ export function buildFixture() {
   const pay0 = C.invoice.payments[0], pay1 = C.invoice.payments[1];
   const ins = C.installer;
   const story = {
+    start,
     clock: { day0, film: FILM, times: C.times, dates: C.dates },
     quoteDraft,
     depositPayment: { id: 'ip-5981-1', amount: pay0.amount, date: pay0.date, method: pay0.method, note: pay0.note,
@@ -685,8 +690,18 @@ export function buildFixture() {
   return { seedId: `sample-data@${S.DEMO_TODAY}`, demoToday: S.DEMO_TODAY, session: SESSION_USER, tables, story, expected };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// The film's fixture: the shop with the story's starting rows in it (LD-101 first among the
+// leads, the chain's stock item last among the stock), as the harness seeds its tables.
+export function filmFixture() {
   const fx = buildFixture();
+  const { start, ...story } = fx.story;
+  const tables = { ...fx.tables };
+  for (const [t, rows] of Object.entries(start)) tables[t] = t === 'leads' ? [...rows, ...tables[t]] : [...tables[t], ...rows];
+  return { ...fx, tables, story };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const fx = filmFixture();
   const out = args.out ? path.resolve(String(args.out)) : null;
   const json = JSON.stringify(fx, null, 1);
   if (out) { fs.writeFileSync(out, json); console.log(`wrote ${out}`); } else process.stdout.write(json + '\n');

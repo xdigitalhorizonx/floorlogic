@@ -1,14 +1,22 @@
 # Demo video tools
 
-Films the FloorLogic app fully offline and renders the 45-second site video
-(`public/video/floorlogic-demo.*`). Nothing here touches a database or the internet.
+Films the FloorLogic app fully offline and renders the 45-second site video with its soundtrack
+(`public/video/floorlogic-demo.*`). Nothing here touches a database; the only network step is
+`git fetch` in the demo repo (step 0 below).
 
 ## Hard rules
 - Never point this at landmarkflooring.app, floorlogicdemo.vercel.app or any Supabase project.
 - The app runs on 127.0.0.1 against an in-memory Supabase stand-in (`harness/sb-stub.js`).
 - Three network locks (DNS, request interception, block list). A run fails on any request to a
   forbidden host AND on any outside request that no local answer covers (see Isolation).
-- Headless Chrome only, `--mute-audio`. The video has no audio track.
+- Headless Chrome only, always `--mute-audio`; ports 4480–4488 (`harness/ports.mjs`; 4489 is the
+  dead proxy). Stop only processes these scripts start.
+- **Nothing is ever played aloud on this PC** (no speakers, no browser playback with sound). The
+  soundtrack is proven by analysis only: ffmpeg ebur128 / astats / silencedetect, a spectrogram
+  PNG, and a table of every sound's onset vs its action time (`audio/verify.py`).
+- **The song's license**: never commit or hand out the raw track. It is read by path only
+  (`FL_MUSIC`, default `audio/config.py` → `C:/dev/floorlogic-music/take-1.wav`); everything
+  derived from it goes to `out/` (gitignored). The mixed video may be published.
 - Fictional data only; the "never on camera" list below stays hidden; every still is checked.
 - Nothing tilted (owner, 2026-10-14): no drag ghost, the APPROVED stamp is levelled (see harness).
 - Never on camera in the film: the word "AI" (Caspar is "Caspar"), "Landmark", "Erick", the 855
@@ -17,110 +25,157 @@ Films the FloorLogic app fully offline and renders the 45-second site video
 
 ## Setup
 1. `npm install` in this folder (puppeteer-core only; uses your installed Chrome).
-2. Export the CURRENT app from the demo repo with `git show origin/main:<file>` (never check out a
-   branch there) into `app-export/`: `index.html` → `demo-main-index.html`, `q.html` →
-   `demo-main-q.html`, plus `l.html`, `icons.js`, `mobile.js`, `mobile.css`, `caspar.js`,
-   `caspar.css`, `document-dates.js` under their own names. Or set `FL_APP_DIR` to a folder
-   holding them. The current export = floorlogicdemo origin/main 80be9ee (sync of
-   landmark-flooring-app dd609d2, 2026-10-14).
-3. Sample data: `harness/fixture.json`, built with `node ../export-fixture.mjs --out=harness/fixture.json`
-   (from the site dataset `src/data/sample-data.ts` + a film-only supporting cast; see Fixture).
+2. Python 3.12 with numpy + scipy; ffmpeg/ffprobe on PATH (libx264, libvpx-vp9, aac, libopus).
+3. The app: `node export-app.mjs [--fetch]` writes the demo repo's `origin/main` into `app-export/`
+   with `git show` (never a checkout; `--fetch` updates `origin/main` only) + `app-export/EXPORT.json`
+   (commit, date, subject, a sha1 per file). `FL_APP_DIR` can point the harness elsewhere.
+4. The story: `node ../export-fixture.mjs --out=harness/fixture.json` (see Fixture). `film.mjs`
+   runs both exports itself.
 
 ## Film the site video (end to end)
-Set `FL_APP_DIR=C:/dev/floorlogic/tools/video/app-export` (Git Bash: also `MSYS_NO_PATHCONV=1`,
-or a `/mobile` argument gets rewritten to a Windows path), then from this folder:
+From this folder (Git Bash: also `MSYS_NO_PATHCONV=1`):
 
-    node film.mjs
+    node film.mjs              # git fetch the demo repo, export, film, mix, encode, publish
+    node film.mjs --no-fetch   # export the demo repo's current origin/main
+    node film.mjs --no-export  # keep app-export/ as it is
 
-It runs, and stops at the first failure (about 7 minutes in all):
-1. `harness/smoke.mjs` + `harness/qsmoke.mjs` — the offline app boots (`SMOKE OK`, `QSMOKE OK`, `ISOLATION OK`).
-2. `capture/run.mjs` — films the current app with real clicks/taps/keys into `capture/stills/` +
-   `capture/manifest.json`; every still passes the camera checks; ends `ALL CHECKS PASSED — 82 stills`
-   and `ISOLATION OK`. `--dpr=1` makes a quick low-res run for framing work (the frame QA will then
-   flag upscaling — expected).
-3. `comp/render.mjs --fps=30` — renders `frames/f#####.png` from `comp/timeline.js` and runs the
-   frame QA on every frame (`FRAME QA OK — 1362 frames …`; details in `out/frame-qa.json`). Also
-   writes `out/film-meta.json` (duration, chapters, captions, poster time). Dev aids:
-   `--check-only` (QA every frame, no screenshots, ~5 s), `--only=12.5,20 --out=out/probe` (stills).
-4. `comp/encode.mjs` — `public/video/floorlogic-demo.mp4` (x264 slow, tune animation, CRF 25.5,
-   yuv420p, faststart, silent), `.webm` (VP9 two-pass CRF 36, silent), `-poster.jpg` (the
-   timeline's poster frame, best JPEG quality under 160 KB), `out/contact-sheet.png` (12 evenly
-   spaced frames of the encoded MP4), `out/film-probe.txt` (ffprobe). Fails over 9 MB / 160 KB.
-5. `comp/publish-meta.mjs` — `public/video/floorlogic-demo.vtt` (one cue per burned-in caption, at
-   its on-screen time: the caption's words, then what happens, then the action count) and
-   `src/data/video.ts` (chapters). `--dry` prints both instead.
+It stops at the first failure (about 15 minutes in all). Each step's pass line:
+0. `export-app.mjs --fetch` — `EXPORT OK — origin/main = <sha> …` and what changed since the last export.
+1. `../export-fixture.mjs` — `wrote …/harness/fixture.json`.
+2. `harness/smoke.mjs` + `harness/qsmoke.mjs` — `SMOKE OK`, `QSMOKE OK`, `ISOLATION OK` each.
+3. `capture/run.mjs` — films the app with real clicks / taps / keys into `capture/stills/` +
+   `capture/manifest.json`; every still passes the camera checks and every on-screen value is
+   compared with the dataset (PASS lines); ends `ISOLATION OK` + `ALL CHECKS PASSED — 47 stills`.
+4. `comp/timeline-json.mjs` — builds the cut and writes its sound cues: `TIMELINE OK — 25 clicks + 1 taps …`
+   → `out/timeline.json` (`{fps, contentEnd, minCard, maxCard, events:[{t, kind, label, action}]}`).
+5. `audio/fit_music.py` — fits the song to the cut (see Soundtrack) → `out/music-fit.wav/.json`.
+6. `comp/render.mjs --fps=30` — `frames/f#####.png` with the frame QA on every frame (`FRAME QA OK —
+   1359 frames …`; `out/frame-qa.json`) + `out/film-meta.json`. Refuses to run if `out/timeline.json`
+   no longer matches the cut or the song is not fitted to it. Dev aids (never overwrite the film's
+   files): `--check-only` (QA every frame, no screenshots), `--keyframes` (the cut's key moments →
+   `out/keyframes/`), `--only=12.5,20` (probe stills).
+7. `audio/mix.py` — `out/mix.wav` (24-bit, exactly the film's length) + `out/sfx-placed.json`.
+8. `comp/encode.mjs` — `public/video/floorlogic-demo.mp4` (x264 slow, tune animation, CRF 25.5,
+   yuv420p, faststart; AAC-LC 48 kHz stereo 160 kbps), `.webm` (VP9 two-pass CRF 36; Opus 48 kHz
+   stereo 128 kbps), `-poster.jpg` (the poster frame, best JPEG under 160 KB), `out/contact-sheet.png`,
+   `out/film-probe.txt`. `ENCODE OK` needs exactly one audio stream per file with those specs, the
+   cut's length, MP4 ≤ 10.5 MB (the site's player has `preload="none"`), faststart.
+9. `audio/verify.py` — `out/audio-report.md/.json` + `out/audio-spectrogram.png`; exit 0 = every gate passed.
+10. `comp/publish-meta.mjs` — `public/video/floorlogic-demo.vtt` (one cue per burned-in caption: its
+    words, what happens, the action count) and `src/data/video.ts` (chapters). `--dry` prints both.
 
-Other tools: `node capture/screens.mjs` (reference screenshots of every key screen into
-`out/screens/` + `INDEX.md`), `node harness/devshot.mjs leads lead-detail/ld-16 /mobile --phone`
-(quick screenshots of any route into `out/dev/`).
+`capture/screens.mjs` (reference screenshots) still targets the October story and does not run on
+the December fixture; `harness/devshot.mjs` makes quick screenshots of any route into `out/dev/`.
 
-## The film (cut of 2026-10-16, 45.4 s, 6 chapters; chapter 1 re-filmed on the List View the same day)
-| Time | Chapter (site chip) | What is filmed (all real input in the current app) | Caption |
+## The film (cut of 2026-12-17, 45.3 s, 6 chapters + end card)
+The Chuck Miller story of the site's try-it modules (`src/data/sample-data.ts`): lead LD-101 →
+quote QT-5981 → WO-5981 / IN-5981, installer Ruben Ortiz, rep Jeff Bozos.
+
+| Time | Chapter (site chip) | What is filmed (all real input in the current app) | Caption · chip |
 |---|---|---|---|
-| 0.0–3.55 | 0:00 Leads move themselves | Leads List View (what `#leads` opens): Hannah Brooks (LD-051, New) in the side panel; a survey date typed in the panel's Site Survey Date → the app moves her to Site Survey Scheduled: the panel's stage, her row's status and the stage cards below (New 3 → 2, Site Survey Scheduled 3 → 4) (+ survey task) | 01 Pick a survey date — the lead moves itself · 1 click · 1 date |
-| 3.55–5.6 | (same) | the /mobile phone app's Today screen: Surveys coming up lists her | 01 And it's on your phone |
-| 5.6–15.6 | 0:06 Quote the job | QT-330 draft: Mark as Pick One, Show Job Area, 912, Apply → "39 Cartons = 927.03 SqFt"; scroll to the optional carpet stairs (19.33 SqYd → 14' 6" × 12' roll); QUOTE TOTAL card (Tax 8.265%, $7,571.93); Privacy Mode | 02 Type the area — whole cartons, carpet cuts and tax figured for you · 7 clicks · typed 912 |
-| 15.6–23.6 | 0:16 Customer approves | q.html on a phone: tap Better, "Add to my quote" (stairs), total $8,624.70, ✓ Approve Quote → toast → APPROVED (level) | 03 They pick Better, add the stairs and approve — from their phone · 3 taps |
-| 23.6–26.1 | 0:24 Work order & invoice | the office: 🔨 Create WO & Invoice → the app's confirm → Create Work Order & Invoice | 04 One click makes the work order and invoice · 2 clicks |
-| 26.1–33.6 | (same) | WO-330: 📦 Order Materials → Select all → Finish (toast: 4 POs ordered → Ready to Schedule) → 📅 Schedule Install: start 10/21, end 10/22, Ruben Ortiz → Scheduled (toast) | 04 Order the materials, book the install · 9 clicks · 2 dates |
-| 33.6–38.6 | 0:34 Get paid | IN-330: 💰 Take Payment (balance pre-filled $4,312.35) → Check, #2318 → Record Payment → ✓ Paid in Full → the paper's BALANCE DUE $0.00 | 05 Balance paid by check — recorded in a few clicks · 5 clicks · typed 2318 |
-| 38.6–42.55 | 0:39 Know the profit | Job Costing → WO-330: metric strip (margin 38.0% before commission, profit $2,862.25 after) | 06 Estimate vs actual, margin and profit — ready when the job is · 1 click |
-| 42.55–45.4 | — | end card: logo, "Start your free 14-day trial", "No credit card · No setup fee", floorlogic.vercel.app | — |
+| 0.0–7.6 | 0:00 Leads move themselves | Thu Dec 17, 7:35. Leads → Pipeline board, the whole board under its stats line: Chuck Miller (LD-101, New) → Schedule survey → day 17 → From 8:00 AM → To 8:45 AM → Save: the app moves the card to Site Survey Scheduled (New 4 → 3, Site Survey Scheduled 3 → 4) | 01 Pick a survey date — the lead moves itself · 6 clicks · typed 8:00 AM, 8:45 AM |
+| 7.6–14.6 | 0:08 Quote the job | 8:55. QT-5981 draft: Section menu → Show Job Area → 320 → Apply → the app rounds Great Basin up to 10 cartons = 334 sq ft and asks about labor → Keep labor at 320 | 02 Type the area — whole cartons figured for you · 5 clicks · typed 320 |
+| 14.6–20.6 | 0:15 Customer approves | 11:40. q.html on a 430 px phone: QT-5981, TOTAL $2,901.93 → Approve Quote (tap) → the app's toast → the page reloads approved and locked → the APPROVED stamp (poster frame) | 03 Approved from their phone · 1 tap |
+| 20.6–24.1 | 0:21 Work order & invoice | 12:05. The office: Create WO & Invoice → the app's confirm → the toast "Quote QT-5981 approved! Work Order WO-5981 & Invoice IN-5981 created." | 04 One click makes the work order and invoice · 2 clicks |
+| 24.1–32.6 | (same) | Fri Dec 18, 9:20. WO-5981: Order Materials → Select all → Finish (Ready to Schedule) → Schedule Install: start 12/22/2026, end 23, Ruben (type-ahead) → Scheduled | 04 Order the materials, book the install · 7 clicks · 2 dates · typed Ruben |
+| 32.6–37.6 | 0:33 Get paid | Mon Dec 28, 11:20. IN-5981: Take Payment (balance $1,450.96 filled in) → Check (type-ahead) → #2318 → Record Payment → ✓ Paid in Full · PAID → the paper's BALANCE DUE $0.00 (a cut) | 05 Balance paid by check — recorded in a few clicks · 4 clicks · typed Check, 2318 |
+| 37.6–42.4 | 0:38 Know the profit | Tue Dec 29, 10:00. Job Costing list → WO-5981: revenue $2,808.26, estimate $1,094.14, actual $1,136.52 (+$42.38: the deposit's card fee), margin 59.5% before commission, profit $1,538.00 after | 06 Estimate vs actual, margin and profit — ready when the job is · 1 click |
+| 42.4–45.3 | — | end card: logo, "Start your free 14-day trial", "No credit card · No setup fee", floorlogic.vercel.app; the song's last hit at 42.46 s | — |
 
-Story clock (harness time, America/Los_Angeles): Wed Oct 14 (Leads list, phone app, quote) → Thu Oct 15
-(customer approves 12:20, office converts 13:05) → Fri Oct 16 (order + schedule) → Fri Oct 23
-(balance by check) → Mon Oct 26 (job costing). Off camera, between scenes, rows are written from
-the dataset into the offline store while no app tab is open: the quote's Save / Mark Sent / customer
-link (the app's own Share menu, off camera), the deposit paid online, deliveries (PO qty + the base
-PO's $45 freight, `capture/dataset.mjs`), install supplies, the installer's bill. The app itself
-moves WO-330 to Final Invoice the day after the install ends; Final Invoice is ticked off camera.
+Story clock (America/Los_Angeles, `story.clock` in the fixture): Thu Dec 17 — survey booked 7:35
+(film-only times: board 7:35, survey 8:00–8:45), quote drafted 8:50 / builder 8:55, sent 9:05, first
+viewed 11:32, approved 11:40, converted 12:05. Fri Dec 18 deposit paid online + materials ordered
+(9:20). Mon Dec 21 PO received; Tue Dec 22 – Wed Dec 23 install (Ruben Ortiz); Thu Dec 24 the app
+moves the WO to Final Invoice by itself; Mon Dec 28 balance by check #2318; Tue Dec 29 Ruben's
+payout and the costing. Off camera, between scenes, rows are written from the dataset into the
+offline store while no app tab is open (`capture/dataset.mjs`): the quote's draft / Save / Mark Sent
+/ customer link, the deposit, the PO's receipt, the installer's bill. The capture proves the times
+on camera: the quote's version menu (Sent 9:05 AM) and its 👁 activity (first viewed 11:32 AM,
+approved 11:40 AM) — off-cut stills `convert-05/06-proof-*`.
 
 How it is built:
-- **Stills**: desktop 1920×1080 CSS @2× (the closing BALANCE DUE still @3×), phones 390×797 @3× under
-  a drawn status bar. Typing is a still per key. Scrolls are captured frame by frame.
-- **Camera** (`comp/engine.js`): zoom ≤ each still's pixel density (2.0 desktop), shots framed from
-  the measured boxes in the manifest; left edges sit on the content (not the sidebar), right edges in
-  gaps between buttons; document screens share one framing so their cross-fades line up. Chapter 1
-  goes wide → close → wide: the whole List View under its stats line (the cards' edges 12 px in on
-  both sides), in to the panel at ×1.82 (left edge as far from the phone column as the panel card is
-  from the window's edge; the filter row's Rep box shows its last few px there), back out.
-- **Counts** in the caption chips come only from the actions the capture recorded.
-- **Captions / chapters**: written in `comp/timeline.js` (texts) and exported to the `.vtt` and
-  `src/data/video.ts` by `publish-meta.mjs`, so they always match the burned-in captions.
-- **Frame QA** (every rendered frame): no image drawn above its captured pixels, nothing on the stage
-  turned off 0/90/180°, no keep-out box in frame (margin 6 css px).
-- **Keep-out boxes** (recorded with each still by `capture/lib.mjs`): any `$-0.00` text (automatic);
-  the Leads stats line (0 won · Win Rate 0%); the quote's totals card in the convert scene.
+- **Stills**: desktop 1920×1080 CSS @2× (the conversion toast and BALANCE DUE stills @3×), the phone
+  430×885 @3× under a drawn status bar. Typing is a still per key.
+- **Camera** (`comp/engine.js`, `comp/timeline.js`): zoom ≤ each still's pixel density, every
+  framing computed from the boxes measured in the manifest. Document screens share one framing
+  (content left edge to just left of the totals card, top bar in), so their cross-fades line up;
+  close-ups end on whole elements (no half cards: a 2× still allows 960 css px at most).
+- **Keep-out boxes** (recorded with each still): any `$-0.00` text (automatic), the Leads stats
+  line, and everything the money fix changes: the builder's margin row and section totals, the
+  work order's totals card, the invoice's totals card. `timeline.js` checks every framing and move
+  against them while the cut is built (a move keeps a box out when both framings keep it out on
+  the same side: each window edge moves one way only), and the frame QA checks every frame.
+- **Counts** in the caption chips come only from the actions the capture recorded; every recorded
+  click and tap is drawn exactly once (`FL.checkAllDrawn`).
+- **Captions / chapters**: `comp/timeline.js` (texts; the `.vtt` descriptions quote the manifest's
+  values) → `out/film-meta.json` → `publish-meta.mjs`. `VideoSection.astro` says "0:45": the film
+  must round to 45 s.
 
-Harness-side measures the film relies on (all documented in code, none changes app logic):
+## Soundtrack (`audio/`)
+- **The song** (`fit_music.py`): beat grid (take-1: 118 BPM, bar 2.034 s); the film ends where the
+  song ends, with its final hit on the end card: `contentEnd` 42.4 s, card 2.4–3.0 s. Bars are cut
+  only where the song repeats (chroma + spectrum similarity), each cut an equal-power 40 ms
+  crossfade ending 5 ms before the bar line; a time-stretch (≤ 3 %) is used only when no bar count
+  fits. Take-1 today: one bar cut (13.98 → 16.02 s), no stretch, final hit 42.457 s, 45.300 s =
+  1359 frames, card 2.9 s. Pick another take with `FL_MUSIC=…/take-2.wav node film.mjs`.
+- **Sounds** (`mix.py`): `sfx/click.wav` on every desktop click, `sfx/tap.wav` on every phone tap, at
+  the press frame from `out/timeline.json`; no typing sounds. Both are synthesized by
+  `make_sfx.py` (seeded: the same bytes every run) — no third-party samples.
+- **Levels**: integrated −16 LUFS ±1, true peak ≤ −1.5 dBTP in the WAV, the MP4 and the WebM (the
+  WAV aims at −2.5 for codec overshoot), no clipping, no silence before the end card.
+- **Proof** (`verify.py`): streams (exactly one; AAC-LC / Opus / 24-bit PCM; 48 kHz stereo;
+  bitrates), length within a frame of the picture, loudness / peaks (ffmpeg ebur128 + astats),
+  silencedetect, and every click / tap found in the mix by a matched filter within one frame of
+  its action — table in `out/audio-report.md`.
+
+## Harness-side measures the film relies on (all documented in code, none changes app logic)
 - `transformQ` levels q.html's APPROVED stamp (the app turns it −8°, −4° under 760 px).
 - `/__harness/delay-next?path=/q.html&ms=1600`: q.html reloads 600 ms after Approve; the harness
   answers that one reload after 1.6 s (a real network takes a moment too) so the app's own
-  "Quote approved!" toast can be photographed.
-- The quote builder loses 16 px of scroll on each re-render (Pick One, Job Area, Apply); the capture
-  scrolls it back before the next still so the stills line up (noted in the manifest).
-- Chrome's date picker is never drawn headless: dates are typed as month, day, then ArrowUp on the
-  year (one keystroke fills the computer's current year, so the app's onchange fires once). The run
-  asserts the result; re-filming in another calendar year means changing those keys.
+  "Quote approved! Thank you." toast can be photographed. The cut shows the reloaded page where the
+  tap left it (a reload keeps the scroll position).
+- Times: `tools/pacific-time.mjs` (`pacificStamp` / `pacificMs`) turns a Reno wall-clock time into
+  an instant with that date's offset (PST in December); the harness runs Chrome in
+  America/Los_Angeles and the capture checks the app's own clock readings against the story.
+- Dates are typed, never picked from Chrome's calendar (not drawn headless): click the box, Escape,
+  then the YEAR first (4 digits — ArrowUp on the year would fill the computer's own year, and the
+  story crosses into 2027), the day, and the month last in one keystroke (ArrowDown on an empty
+  month = 12, `0`+digit = 01–09; October / November are refused). Each box is asserted to read the
+  date and to send the app exactly one change. Schedule Install: Tab ×3 from the start date to the
+  End box (the app fills it with the start), ArrowRight, the day "23"; leaving the box (the
+  Installer click) sends its one change.
+- Selects are picked by typing (the list's own type-ahead: "Ruben", "Check"); the native list is
+  never drawn headless.
 
-Found in the app while filming (reported, worked around by framing only):
-- After the full payment the invoice's totals card reads **Balance Due $-0.00**: it adds tax unrounded
-  (8,624.696) while payments are cents (8,624.70). The paper's own BALANCE DUE row rounds and reads
-  $0.00 — the film frames that and keeps the card's value out of every frame.
-- After the customer's approval the builder's QUOTE TOTAL card reads $7,860.02: it leaves out the
-  optional stairs the customer added (IN-330 is $8,624.70). Kept out of frame in the convert scene,
-  so the conversion's toast (which sits on that card) is not filmed; the confirm dialog names WO-330
-  and IN-330 instead.
-- The Order Materials window prefills PO numbers WO-330-1…4; the POs it writes are JPO-1193…1196.
-- The survey task the date makes shows one day late in the List View panel's Open Tasks ("Site
-  survey: Hannah Brooks · Oct 17" for an Oct 16 survey): `setLeadSurveyDate` stores the due time as
-  `new Date(d+'T17:00:00').toISOString()` (5 PM Pacific = next day in UTC) and the panel prints the
-  first 10 characters. Open Tasks sits below every chapter-1 frame.
+## Found in the app while filming (reported; worked around by framing only)
+- The money fix (pending in landmark-flooring-app, as the site lead describes it): margin without
+  tax (61.0% · $1,714.12; today the builder shows 62.3% · $1,807.79), due now $1,450.97 on every
+  screen, a pre-tax "Materials & Labor Subtotal" with no per-section tax row, work order totals
+  that match the header ($1,124.85), new locked-banner text. The margin rows, section totals and
+  totals cards are keep-outs. Shots that may still look different after the fix: the builder's
+  yellow "This quote is locked" banner (convert chapter; today it says the WO and invoice "were
+  generated" before they are), the phone page's subtotal / tax / total block, the payment
+  dialog's "Due now" line and the invoice's totals rows. Re-film (`node film.mjs`) once the demo
+  carries the fix.
+- After the full payment the invoice's totals card reads **$-0.00**; the paper's BALANCE DUE row
+  reads $0.00 (filmed); the card is a keep-out.
+- The builder's TOTAL boxes truncate 4-digit amounts ("1232.4…"); a draft's labor lines at qty 0
+  show their unit price as the total.
+- q.html at 430 px wraps the bundle header one word per line; at 390 px the page overflows (the
+  film uses 430).
+- The PO's estimated delivery is Jan 1, 2027 (two weeks out) for a Dec 22–23 install; the app
+  numbers the PO JPO-1193 (the dataset's world says JPO-1197) — not on camera.
+- Schedule Install reads "One-day install" until the End box is left (~0.4 s on camera).
+- Converting logs a second "Approved · in the app" at 12:05 PM; q.html's reload after approving
+  logs a second customer view.
+- Job Costing's list shows "$0.00 Labor Owed" beside the strip "$1,550.00 of labor is owed to 2
+  people" (the film frames the job table below both).
 
 ## What the harness serves (`harness/server.mjs`)
 - `/`, `/index.html` and `/mobile` → the exported index.html (the app switches to the phone app on
   `location.pathname`, like the demo's `/mobile` rewrite); `/q.html`, `/l.html`; the app's own
-  `icons.js`, `mobile.js/.css`, `caspar.js/.css`, `document-dates.js`.
+  scripts and styles from `app-export/` (icons, mobile, caspar + its tools, document-dates,
+  payment-terms, record-ids, check-print). `c.html` is exported but not served (not filmed).
 - Our own `config.js`: dummy anon key; `SUPABASE_URL` = `<origin>/__supabase-offline`, so the app's
   direct edge-function calls (quote e-mail/SMS, "quote approved" notice) hit this server → 503.
 - `/api/*` → 503. Logo/favicons → the new FloorLogic brand files in `public/`.
@@ -138,8 +193,9 @@ the phone app's Text button (texts go out over Dialpad), the "open the phone app
 sync-trouble banner, q.html's chat bubble. `tel:` / `mailto:` / maps links stay (fictional data).
 Every still is checked: no banned words (Landmark, Erick, Foundation, the 855 number, the real
 license number, Casper, "Charge Card", Dialpad — and for the film also "AI"), none of the hidden
-controls visible, every phone number on screen a fictional 555-01xx / 555-05xx, every e-mail
-`.test`, no old logo image, nothing tilted. The captions and the `.vtt` are checked for the same words.
+controls visible, every phone number on screen fictional (555-01xx / 555-05xx, and exactly
+Chuck's (775) 123-1234), every e-mail `.test` (Chuck: chuckmiller@example.test), no old logo
+image, nothing tilted. The captions and the `.vtt` are checked for the same words.
 
 ## Isolation (`harness/browser.mjs`)
 - Answered locally (never forwarded): supabase-js → the stand-in; Google Fonts → local Inter;
@@ -151,33 +207,29 @@ controls visible, every phone number on screen a fictional 555-01xx / 555-05xx, 
   `__flStub.unknown`, which must stay `[]` (the film run checks it at the end).
 
 ## Fixture (`tools/export-fixture.mjs` → `harness/fixture.json`)
-- `tables`: the dataset's leads + QT-330 (draft) + the shop's supporting cast: LD-047…049 (so
-  every board column holds three), 9 customers, QT-318…329, WO-318…327, IN-318…324,
-  JPO-1185…1192 (with the order/receive marks on the WO lines), payments, JC-001…014, tasks,
-  calendar, sticky notes, activity, stock, a starter "Main" dashboard, Marisol's sign-in. Money is
-  figured with `src/lib/logic`; numbering stops at the dataset's counters (WO-327 / IN-324), so
-  approvals still make WO-328 / IN-325 and WO-330 / IN-330. No real brands, no street addresses,
-  555-01xx phones, `.test` e-mail.
-- `story.quoteSent`: QT-330 measured and sent (Pick One floor, stairs optional, customer link);
-  other `story` rows: deposit, PO quantities, job costs, the day clock. The film films the measuring
-  itself and reads two facts the story does not carry from the dataset (`capture/dataset.mjs`):
-  the install end date and the PO freight.
+- One source of truth: everything is read from the site dataset (`src/data/sample-data.ts`) and
+  figured with `src/lib/logic` — no hand-typed numbers.
+- `buildFixture().tables`: the shop (Pinyon Flooring Co.) and its supporting cast. The phone world
+  (`tools/phone-world.mjs` → `src/data/phone-app/world-rows.json`) reads these same tables, so the
+  film's own rows live apart: `story.start` (LD-101 and the chain's stock item), which the CLI's
+  `filmFixture()` seeds into the tables (LD-101 first among the leads).
+- `story`: the clock (`day0`, film-only times, the chain's times and dates), the quote's draft and
+  sent rows, the deposit, the PO, the install, the survey, the balance check, the job costs.
 - `expected`: the values the app must show on camera; the capture asserts every one, and the
   captions' descriptions quote them from the manifest.
 - If `src/` is mid-edit, the export (and `capture/dataset.mjs`) can fail to import; re-run once it builds.
 
-## Notes on the current app (vs the August film)
-- `#leads` opens the List View; the kanban is `#leads?leadView=pipeline`. A lead can't be dragged to
-  Approved any more ("Approve the lead's quote…"); picking a survey date is what moves a New lead.
-  The List View selects its top row (the newest lead) on load; its panel's Site Survey Date runs the
-  same `setLeadSurveyDate` as the board's cards and redraws the whole list (row, panel, stage cards).
-  Hovered rows and stage-card buckets light up, so the capture rests the pointer in the content's
-  left margin before each still.
+## Notes on the current app
+- `#leads` opens the List View; the film uses the Pipeline board (`#leads?leadView=pipeline`): the
+  card's Schedule survey opens the survey window (day, From, To); saving moves a New lead to Site
+  Survey Scheduled. A lead can't be dragged to Approved ("Approve the lead's quote…").
 - Approved quotes are NOT converted on load: press `#convert-approved-quote` ("Create WO &
-  Invoice") then `#confirm-convert-quote` on the quote.
-- Order Materials for every line moves the WO straight to Ready to Schedule (not Materials
-  Ordered); PO numbers are `JPO-####` (the app's) — JPO-1193…1196 for WO-330.
-- Schedule Install is one window (start + end date + installer); saving just the installer keeps
-  the WO in Ready to Schedule. The end date follows the start (one-day) until changed.
-- The day after the install ends the app moves the WO to Final Invoice by itself (no "Mark Job
-  Complete" click); a paid-in-full invoice moves it to Ready to be Paid.
+  Invoice") then `#confirm-convert-quote` on the quote; the site becomes the customer's "Home"
+  property.
+- Order Materials for every line moves the WO straight to Ready to Schedule; PO numbers are
+  `JPO-####` (the app's).
+- Schedule Install is one window (start + end date + installer); the end date follows the start
+  (one-day) until changed; saving dates + installer makes it Scheduled.
+- The day after the install ends the app moves the WO to Final Invoice by itself; a paid-in-full
+  invoice moves it to Ready to be Paid.
+- Take Payment opens on Cash with the balance filled in.

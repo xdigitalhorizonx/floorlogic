@@ -791,7 +791,9 @@ async function sceneCost() {
   rec.begin('cost', { kind: 'desktop', css: { w: DESK.width, h: DESK.height }, dpr: DESK.dpr, day: DAY.payout, clock: FILM.costClock });
   const page = await deskPage(PT(DAY.payout, FILM.costClock));
   await openApp(page, 'job-costing');
-  await rec.still(page, 'list', { focus: await focus(page, { row: { text: E.workOrderNumber, exact: true, within: '#content', closest: 'tr' } }) });
+  // owed: the "who is owed" strip, filters: the search + filter card below it (the film frames the
+  // list from just under the strip, so the shot is the job table, not the shop-wide totals).
+  await rec.still(page, 'list', { focus: await focus(page, { row: { text: E.workOrderNumber, exact: true, within: '#content', closest: 'tr' }, owed: { sel: '#jc-owed-strip' }, filters: { contains: ['Labor owed', 'Job Total is what the customer is charged'], within: '#content' } }) });
   const row = await page.evaluateHandle((num) => {
     const w = document.createTreeWalker(document.getElementById('content'), NodeFilter.SHOW_TEXT); let n;
     while ((n = w.nextNode())) { if (n.textContent.trim() === num && n.parentElement.offsetParent) { let el = n.parentElement; while (el && el.tagName !== 'TR' && !el.hasAttribute('onclick')) el = el.parentElement; return el; } }
