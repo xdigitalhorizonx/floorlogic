@@ -1,6 +1,6 @@
 {
- "seedId": "sample-data@2026-10-14",
- "demoToday": "2026-10-14",
+ "seedId": "sample-data@2026-12-17",
+ "demoToday": "2026-12-17",
  "session": {
   "id": "0d1e5a1e-film-4d00-8000-00000000da1e",
   "email": "dale@pinyon.test",
@@ -161,8 +161,8 @@
        "card-recent-activity": 16
       },
       "versions": [],
-      "createdAt": "2026-09-14T10:00:00-07:00",
-      "updatedAt": "2026-09-14T10:00:00-07:00"
+      "createdAt": "2026-11-17T10:00:00-08:00",
+      "updatedAt": "2026-11-17T10:00:00-08:00"
      }
     ],
     "dash_active_dashboard_id": "d-film-main",
@@ -229,6 +229,17 @@
     "user_id": "0d1e5a1e-film-4d00-8000-0000000a4502"
    },
    {
+    "id": "ct-rep-3",
+    "name": "Jeff Bozos",
+    "email": "jeff@pinyon.test",
+    "phone": "",
+    "role": "Sales Rep",
+    "trade": "",
+    "active": true,
+    "commission_rate": 8,
+    "user_id": null
+   },
+   {
     "id": "ct-ins-1",
     "name": "Ruben Ortiz",
     "email": "",
@@ -249,6 +260,30 @@
   ],
   "leads": [
    {
+    "id": "ld-101",
+    "number": "LD-101",
+    "name": "Chuck Miller",
+    "phone": "(775) 123-1234",
+    "phone_norm": "7751231234",
+    "email": "chuckmiller@example.test",
+    "address": "2085 East William Street, Carson City, Nevada 89701",
+    "address2": "",
+    "type": "Retail",
+    "project_type": "",
+    "status": "new",
+    "estimated_value": "",
+    "source": "",
+    "sales_rep_id": "ct-rep-3",
+    "notes": [],
+    "contacts": [],
+    "site_survey_date": null,
+    "site_survey_start": null,
+    "site_survey_end": null,
+    "follow_up_date": null,
+    "created_at": "2026-12-17T07:10:00-08:00",
+    "stage_changed_at": "2026-12-17"
+   },
+   {
     "id": "ld-11",
     "number": "LD-051",
     "name": "Hannah Brooks",
@@ -266,8 +301,8 @@
     "contacts": [],
     "site_survey_date": null,
     "follow_up_date": null,
-    "created_at": "2026-10-14",
-    "stage_changed_at": "2026-10-14"
+    "created_at": "2026-12-17",
+    "stage_changed_at": "2026-12-17"
    },
    {
     "id": "ld-12",
@@ -287,8 +322,8 @@
     "contacts": [],
     "site_survey_date": null,
     "follow_up_date": null,
-    "created_at": "2026-10-13",
-    "stage_changed_at": "2026-10-13"
+    "created_at": "2026-12-16",
+    "stage_changed_at": "2026-12-16"
    },
    {
     "id": "ld-13",
@@ -308,8 +343,8 @@
     "contacts": [],
     "site_survey_date": null,
     "follow_up_date": null,
-    "created_at": "2026-10-12",
-    "stage_changed_at": "2026-10-13"
+    "created_at": "2026-12-15",
+    "stage_changed_at": "2026-12-16"
    },
    {
     "id": "ld-14",
@@ -327,10 +362,10 @@
     "sales_rep_id": "ct-rep-2",
     "notes": [],
     "contacts": [],
-    "site_survey_date": "2026-10-16",
-    "follow_up_date": "2026-10-16",
-    "created_at": "2026-10-10",
-    "stage_changed_at": "2026-10-13"
+    "site_survey_date": "2026-12-19",
+    "follow_up_date": "2026-12-19",
+    "created_at": "2026-12-13",
+    "stage_changed_at": "2026-12-16"
    },
    {
     "id": "ld-15",
@@ -348,10 +383,10 @@
     "sales_rep_id": "ct-rep-1",
     "notes": [],
     "contacts": [],
-    "site_survey_date": "2026-10-18",
-    "follow_up_date": "2026-10-18",
-    "created_at": "2026-10-08",
-    "stage_changed_at": "2026-10-13"
+    "site_survey_date": "2026-12-21",
+    "follow_up_date": "2026-12-21",
+    "created_at": "2026-12-11",
+    "stage_changed_at": "2026-12-16"
    },
    {
     "id": "ld-16",
@@ -370,18 +405,18 @@
     "notes": [
      {
       "text": "Met Dev and Anjali at the Home Show. LVP through the great room and kitchen; maybe carpet on the stairs.",
-      "date": "2026-10-06T13:40:00-07:00"
+      "date": "2026-12-09T13:40:00-08:00"
      },
      {
       "text": "Site survey done: 912 SqFt measured, 13 stair steps. They keep coming back to the Smoked Hickory sample.",
-      "date": "2026-10-12T16:05:00-07:00"
+      "date": "2026-12-15T16:05:00-08:00"
      }
     ],
     "contacts": [],
-    "site_survey_date": "2026-10-12",
-    "follow_up_date": "2026-10-15",
-    "created_at": "2026-10-06",
-    "stage_changed_at": "2026-10-13"
+    "site_survey_date": "2026-12-15",
+    "follow_up_date": "2026-12-18",
+    "created_at": "2026-12-09",
+    "stage_changed_at": "2026-12-16"
    },
    {
     "id": "ld-17",
@@ -399,10 +434,10 @@
     "sales_rep_id": "ct-rep-1",
     "notes": [],
     "contacts": [],
-    "site_survey_date": "2026-10-11",
-    "follow_up_date": "2026-10-16",
-    "created_at": "2026-10-07",
-    "stage_changed_at": "2026-10-13"
+    "site_survey_date": "2026-12-14",
+    "follow_up_date": "2026-12-19",
+    "created_at": "2026-12-10",
+    "stage_changed_at": "2026-12-16"
    },
    {
     "id": "ld-18",
@@ -421,9 +456,9 @@
     "notes": [],
     "contacts": [],
     "site_survey_date": null,
-    "follow_up_date": "2026-10-15",
-    "created_at": "2026-10-02",
-    "stage_changed_at": "2026-10-13"
+    "follow_up_date": "2026-12-18",
+    "created_at": "2026-12-05",
+    "stage_changed_at": "2026-12-16"
    },
    {
     "id": "ld-19",
@@ -442,9 +477,9 @@
     "notes": [],
     "contacts": [],
     "site_survey_date": null,
-    "follow_up_date": "2026-10-17",
-    "created_at": "2026-10-04",
-    "stage_changed_at": "2026-10-13"
+    "follow_up_date": "2026-12-20",
+    "created_at": "2026-12-07",
+    "stage_changed_at": "2026-12-16"
    },
    {
     "id": "ld-7",
@@ -462,10 +497,10 @@
     "sales_rep_id": "ct-rep-1",
     "notes": [],
     "contacts": [],
-    "site_survey_date": "2026-10-15",
-    "follow_up_date": "2026-10-15",
-    "created_at": "2026-10-05",
-    "stage_changed_at": "2026-10-12"
+    "site_survey_date": "2026-12-18",
+    "follow_up_date": "2026-12-18",
+    "created_at": "2026-12-08",
+    "stage_changed_at": "2026-12-15"
    },
    {
     "id": "ld-8",
@@ -483,10 +518,10 @@
     "sales_rep_id": "ct-rep-2",
     "notes": [],
     "contacts": [],
-    "site_survey_date": "2026-10-10",
-    "follow_up_date": "2026-10-16",
-    "created_at": "2026-10-03",
-    "stage_changed_at": "2026-10-11"
+    "site_survey_date": "2026-12-13",
+    "follow_up_date": "2026-12-19",
+    "created_at": "2026-12-06",
+    "stage_changed_at": "2026-12-14"
    },
    {
     "id": "ld-9",
@@ -505,9 +540,9 @@
     "notes": [],
     "contacts": [],
     "site_survey_date": null,
-    "follow_up_date": "2026-10-14",
-    "created_at": "2026-09-28",
-    "stage_changed_at": "2026-10-09"
+    "follow_up_date": "2026-12-17",
+    "created_at": "2026-12-01",
+    "stage_changed_at": "2026-12-12"
    }
   ],
   "product_catalog": [
@@ -632,6 +667,26 @@
     "cut_cost_per_sqyd": null,
     "roll_cost_per_sqyd": null,
     "description": ""
+   },
+   {
+    "id": "p-lvp-greatbasin",
+    "mat_num": "MAT-0008",
+    "product_name": "Great Basin",
+    "vendor": "Basin Floor Supply",
+    "category": "LVP",
+    "sku": "",
+    "style": "Sand Mountain",
+    "color": "",
+    "purchase_uom": "Carton",
+    "coverage_uom": "SqFt",
+    "cost_uom": "SqFt",
+    "coverage": 33.4,
+    "roll_width": null,
+    "retail_price": 3.69,
+    "company_cost": 1.21,
+    "cut_cost_per_sqyd": null,
+    "roll_cost_per_sqyd": null,
+    "description": ""
    }
   ],
   "sample_checkouts": [
@@ -644,8 +699,8 @@
     "style": "",
     "color": "",
     "vendor": "Basin Floor Supply",
-    "checkout_date": "2026-10-07T11:15:00-07:00",
-    "expected_return": "2026-10-14"
+    "checkout_date": "2026-12-10T11:15:00-08:00",
+    "expected_return": "2026-12-17"
    },
    {
     "id": "sc-0233",
@@ -656,8 +711,8 @@
     "style": "",
     "color": "",
     "vendor": "High Desert Carpet Supply",
-    "checkout_date": "2026-10-10T10:00:00-07:00",
-    "expected_return": "2026-10-20",
+    "checkout_date": "2026-12-13T10:00:00-08:00",
+    "expected_return": "2026-12-23",
     "notes": "Bedroom carpet: comparing two colors"
    },
    {
@@ -669,8 +724,8 @@
     "style": "",
     "color": "",
     "vendor": "Basin Floor Supply",
-    "checkout_date": "2026-10-12T14:30:00-07:00",
-    "expected_return": "2026-10-19"
+    "checkout_date": "2026-12-15T14:30:00-08:00",
+    "expected_return": "2026-12-22"
    }
   ],
   "quotes": [
@@ -906,13 +961,13 @@
     "show_breakdown": false,
     "selected_options": null,
     "edit_unlocked": false,
-    "expiration_date": "2026-11-03",
+    "expiration_date": "2027-01-06",
     "line_items_header": "Materials & Labor",
     "public_token": null,
     "sales_rep_id": "ct-rep-2",
     "sales_rep_name": "Marisol Vega",
     "sales_rep_email": "marisol@pinyon.test",
-    "created_at": "2026-10-14T09:12:00-07:00"
+    "created_at": "2026-12-17T09:12:00-08:00"
    },
    {
     "id": "qt-318",
@@ -951,11 +1006,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-08-29",
-      "estimatedDelivery": "2026-09-01",
+      "poOrderDate": "2026-11-01",
+      "estimatedDelivery": "2026-11-04",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-08-29",
-      "matReceivedAt": "2026-09-01"
+      "matOrderedAt": "2026-11-01",
+      "matReceivedAt": "2026-11-04"
      },
      {
       "linkId": "lk-318-0-m1",
@@ -981,11 +1036,11 @@
       "_section": 0,
       "_order": 1,
       "poCreated": true,
-      "poOrderDate": "2026-08-29",
-      "estimatedDelivery": "2026-09-01",
+      "poOrderDate": "2026-11-01",
+      "estimatedDelivery": "2026-11-04",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-08-29",
-      "matReceivedAt": "2026-09-01"
+      "matOrderedAt": "2026-11-01",
+      "matReceivedAt": "2026-11-04"
      }
     ],
     "labors": [
@@ -1021,12 +1076,12 @@
     "show_breakdown": false,
     "selected_options": null,
     "edit_unlocked": false,
-    "expiration_date": "2026-09-14",
+    "expiration_date": "2026-11-17",
     "line_items_header": "Materials & Labor",
     "public_token": null,
-    "sent_at": "2026-08-26T10:15:00-07:00",
-    "approved_at": "2026-08-28T18:40:00-07:00",
-    "created_at": "2026-08-25T09:30:00-07:00"
+    "sent_at": "2026-10-29T10:15:00-07:00",
+    "approved_at": "2026-10-31T18:40:00-07:00",
+    "created_at": "2026-10-28T09:30:00-07:00"
    },
    {
     "id": "qt-319",
@@ -1065,11 +1120,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-09-07",
-      "estimatedDelivery": "2026-09-11",
+      "poOrderDate": "2026-11-10",
+      "estimatedDelivery": "2026-11-14",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-09-07",
-      "matReceivedAt": "2026-09-11"
+      "matOrderedAt": "2026-11-10",
+      "matReceivedAt": "2026-11-14"
      }
     ],
     "labors": [
@@ -1105,12 +1160,12 @@
     "show_breakdown": false,
     "selected_options": null,
     "edit_unlocked": false,
-    "expiration_date": "2026-09-22",
+    "expiration_date": "2026-11-25",
     "line_items_header": "Materials & Labor",
     "public_token": null,
-    "sent_at": "2026-09-03T10:15:00-07:00",
-    "approved_at": "2026-09-06T18:40:00-07:00",
-    "created_at": "2026-09-02T09:30:00-07:00"
+    "sent_at": "2026-11-06T10:15:00-08:00",
+    "approved_at": "2026-11-09T18:40:00-08:00",
+    "created_at": "2026-11-05T09:30:00-08:00"
    },
    {
     "id": "qt-320",
@@ -1149,11 +1204,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-09-18",
-      "estimatedDelivery": "2026-10-04",
+      "poOrderDate": "2026-11-21",
+      "estimatedDelivery": "2026-12-07",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-09-18",
-      "matReceivedAt": "2026-10-04"
+      "matOrderedAt": "2026-11-21",
+      "matReceivedAt": "2026-12-07"
      }
     ],
     "labors": [
@@ -1189,12 +1244,12 @@
     "show_breakdown": false,
     "selected_options": null,
     "edit_unlocked": false,
-    "expiration_date": "2026-10-04",
+    "expiration_date": "2026-12-07",
     "line_items_header": "Materials & Labor",
     "public_token": null,
-    "sent_at": "2026-09-15T10:15:00-07:00",
-    "approved_at": "2026-09-17T18:40:00-07:00",
-    "created_at": "2026-09-14T09:30:00-07:00"
+    "sent_at": "2026-11-18T10:15:00-08:00",
+    "approved_at": "2026-11-20T18:40:00-08:00",
+    "created_at": "2026-11-17T09:30:00-08:00"
    },
    {
     "id": "qt-321",
@@ -1233,11 +1288,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-10-02",
-      "estimatedDelivery": "2026-10-10",
+      "poOrderDate": "2026-12-05",
+      "estimatedDelivery": "2026-12-13",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-10-02",
-      "matReceivedAt": "2026-10-10"
+      "matOrderedAt": "2026-12-05",
+      "matReceivedAt": "2026-12-13"
      },
      {
       "linkId": "lk-321-0-m1",
@@ -1262,8 +1317,8 @@
       "totalCost": 282,
       "_section": 0,
       "_order": 1,
-      "matOrderedAt": "2026-10-01",
-      "matReceivedAt": "2026-10-01"
+      "matOrderedAt": "2026-12-04",
+      "matReceivedAt": "2026-12-04"
      }
     ],
     "labors": [
@@ -1299,12 +1354,12 @@
     "show_breakdown": false,
     "selected_options": null,
     "edit_unlocked": false,
-    "expiration_date": "2026-10-18",
+    "expiration_date": "2026-12-21",
     "line_items_header": "Materials & Labor",
     "public_token": null,
-    "sent_at": "2026-09-29T10:15:00-07:00",
-    "approved_at": "2026-10-01T18:40:00-07:00",
-    "created_at": "2026-09-28T09:30:00-07:00"
+    "sent_at": "2026-12-02T10:15:00-08:00",
+    "approved_at": "2026-12-04T18:40:00-08:00",
+    "created_at": "2026-12-01T09:30:00-08:00"
    },
    {
     "id": "qt-322",
@@ -1343,11 +1398,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-10-06",
-      "estimatedDelivery": "2026-10-11",
+      "poOrderDate": "2026-12-09",
+      "estimatedDelivery": "2026-12-14",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-10-06",
-      "matReceivedAt": "2026-10-11"
+      "matOrderedAt": "2026-12-09",
+      "matReceivedAt": "2026-12-14"
      },
      {
       "linkId": "lk-322-0-m1",
@@ -1373,11 +1428,11 @@
       "_section": 0,
       "_order": 1,
       "poCreated": true,
-      "poOrderDate": "2026-10-06",
-      "estimatedDelivery": "2026-10-11",
+      "poOrderDate": "2026-12-09",
+      "estimatedDelivery": "2026-12-14",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-10-06",
-      "matReceivedAt": "2026-10-11"
+      "matOrderedAt": "2026-12-09",
+      "matReceivedAt": "2026-12-14"
      }
     ],
     "labors": [
@@ -1427,12 +1482,12 @@
     "show_breakdown": false,
     "selected_options": null,
     "edit_unlocked": false,
-    "expiration_date": "2026-10-22",
+    "expiration_date": "2026-12-25",
     "line_items_header": "Materials & Labor",
     "public_token": null,
-    "sent_at": "2026-10-03T10:15:00-07:00",
-    "approved_at": "2026-10-05T18:40:00-07:00",
-    "created_at": "2026-10-02T09:30:00-07:00"
+    "sent_at": "2026-12-06T10:15:00-08:00",
+    "approved_at": "2026-12-08T18:40:00-08:00",
+    "created_at": "2026-12-05T09:30:00-08:00"
    },
    {
     "id": "qt-323",
@@ -1471,10 +1526,10 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-10-07",
-      "estimatedDelivery": "2026-10-19",
+      "poOrderDate": "2026-12-10",
+      "estimatedDelivery": "2026-12-22",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-10-07"
+      "matOrderedAt": "2026-12-10"
      },
      {
       "linkId": "lk-323-0-m1",
@@ -1499,8 +1554,8 @@
       "totalCost": 338.4,
       "_section": 0,
       "_order": 1,
-      "matOrderedAt": "2026-10-06",
-      "matReceivedAt": "2026-10-06"
+      "matOrderedAt": "2026-12-09",
+      "matReceivedAt": "2026-12-09"
      }
     ],
     "labors": [
@@ -1536,12 +1591,12 @@
     "show_breakdown": false,
     "selected_options": null,
     "edit_unlocked": false,
-    "expiration_date": "2026-10-24",
+    "expiration_date": "2026-12-27",
     "line_items_header": "Materials & Labor",
     "public_token": null,
-    "sent_at": "2026-10-04T10:15:00-07:00",
-    "approved_at": "2026-10-06T18:40:00-07:00",
-    "created_at": "2026-10-04T09:30:00-07:00"
+    "sent_at": "2026-12-07T10:15:00-08:00",
+    "approved_at": "2026-12-09T18:40:00-08:00",
+    "created_at": "2026-12-07T09:30:00-08:00"
    },
    {
     "id": "qt-324",
@@ -1628,12 +1683,12 @@
     "show_breakdown": false,
     "selected_options": null,
     "edit_unlocked": false,
-    "expiration_date": "2026-10-28",
+    "expiration_date": "2026-12-31",
     "line_items_header": "Materials & Labor",
     "public_token": null,
-    "sent_at": "2026-10-08T10:15:00-07:00",
-    "approved_at": "2026-10-10T18:40:00-07:00",
-    "created_at": "2026-10-08T09:30:00-07:00"
+    "sent_at": "2026-12-11T10:15:00-08:00",
+    "approved_at": "2026-12-13T18:40:00-08:00",
+    "created_at": "2026-12-11T09:30:00-08:00"
    },
    {
     "id": "qt-325",
@@ -1730,11 +1785,11 @@
     "show_breakdown": false,
     "selected_options": null,
     "edit_unlocked": false,
-    "expiration_date": "2026-10-29",
+    "expiration_date": "2027-01-01",
     "line_items_header": "Materials & Labor",
     "public_token": null,
-    "sent_at": "2026-10-10T10:15:00-07:00",
-    "created_at": "2026-10-09T09:30:00-07:00"
+    "sent_at": "2026-12-13T10:15:00-08:00",
+    "created_at": "2026-12-12T09:30:00-08:00"
    },
    {
     "id": "qt-326",
@@ -1846,11 +1901,11 @@
     "show_breakdown": false,
     "selected_options": null,
     "edit_unlocked": false,
-    "expiration_date": "2026-10-30",
+    "expiration_date": "2027-01-02",
     "line_items_header": "Materials & Labor",
     "public_token": null,
-    "sent_at": "2026-10-11T10:15:00-07:00",
-    "created_at": "2026-10-10T09:30:00-07:00"
+    "sent_at": "2026-12-14T10:15:00-08:00",
+    "created_at": "2026-12-13T09:30:00-08:00"
    },
    {
     "id": "qt-327",
@@ -1962,11 +2017,11 @@
     "show_breakdown": false,
     "selected_options": null,
     "edit_unlocked": false,
-    "expiration_date": "2026-10-31",
+    "expiration_date": "2027-01-03",
     "line_items_header": "Materials & Labor",
     "public_token": null,
-    "sent_at": "2026-10-13T10:15:00-07:00",
-    "created_at": "2026-10-11T09:30:00-07:00"
+    "sent_at": "2026-12-16T10:15:00-08:00",
+    "created_at": "2026-12-14T09:30:00-08:00"
    },
    {
     "id": "qt-328",
@@ -2039,10 +2094,10 @@
     "show_breakdown": false,
     "selected_options": null,
     "edit_unlocked": false,
-    "expiration_date": "2026-11-01",
+    "expiration_date": "2027-01-04",
     "line_items_header": "Materials & Labor",
     "public_token": null,
-    "created_at": "2026-10-12T09:30:00-07:00"
+    "created_at": "2026-12-15T09:30:00-08:00"
    },
    {
     "id": "qt-329",
@@ -2115,11 +2170,11 @@
     "show_breakdown": false,
     "selected_options": null,
     "edit_unlocked": false,
-    "expiration_date": "2026-11-01",
+    "expiration_date": "2027-01-04",
     "line_items_header": "Materials & Labor",
     "public_token": null,
-    "sent_at": "2026-10-12T10:15:00-07:00",
-    "created_at": "2026-10-12T09:30:00-07:00"
+    "sent_at": "2026-12-15T10:15:00-08:00",
+    "created_at": "2026-12-15T09:30:00-08:00"
    }
   ],
   "customers": [
@@ -2132,7 +2187,7 @@
     "address": "Reno, NV",
     "customer_type": "Retail",
     "source": "Google",
-    "customer_since": "2026-09-30",
+    "customer_since": "2026-12-03",
     "default_payment_terms": "Due on Receipt",
     "notes": [],
     "contacts": [],
@@ -2141,7 +2196,7 @@
     "files": [],
     "tax_exempt": false,
     "sales_rep_id": "ct-rep-1",
-    "created_at": "2026-09-30T10:00:00-07:00"
+    "created_at": "2026-12-03T10:00:00-08:00"
    },
    {
     "id": "cu-10",
@@ -2152,7 +2207,7 @@
     "address": "Reno, NV",
     "customer_type": "Property Management",
     "source": "Referral",
-    "customer_since": "2025-12-28",
+    "customer_since": "2026-03-02",
     "default_payment_terms": "Net 30",
     "notes": [],
     "contacts": [],
@@ -2161,7 +2216,7 @@
     "files": [],
     "tax_exempt": false,
     "sales_rep_id": "ct-rep-1",
-    "created_at": "2025-12-28T10:00:00-07:00"
+    "created_at": "2026-03-02T10:00:00-08:00"
    },
    {
     "id": "cu-11",
@@ -2172,7 +2227,7 @@
     "address": "Sparks, NV",
     "customer_type": "Builder",
     "source": "Referral",
-    "customer_since": "2026-04-11",
+    "customer_since": "2026-06-14",
     "default_payment_terms": "Net 30",
     "notes": [],
     "contacts": [],
@@ -2181,7 +2236,7 @@
     "files": [],
     "tax_exempt": false,
     "sales_rep_id": "ct-rep-2",
-    "created_at": "2026-04-11T10:00:00-07:00"
+    "created_at": "2026-06-14T10:00:00-07:00"
    },
    {
     "id": "cu-12",
@@ -2192,7 +2247,7 @@
     "address": "Reno, NV",
     "customer_type": "Commercial",
     "source": "Website",
-    "customer_since": "2026-09-28",
+    "customer_since": "2026-12-01",
     "default_payment_terms": "Net 15",
     "notes": [],
     "contacts": [],
@@ -2201,7 +2256,7 @@
     "files": [],
     "tax_exempt": false,
     "sales_rep_id": "ct-rep-2",
-    "created_at": "2026-09-28T10:00:00-07:00"
+    "created_at": "2026-12-01T10:00:00-08:00"
    },
    {
     "id": "cu-13",
@@ -2212,7 +2267,7 @@
     "address": "Reno, NV",
     "customer_type": "Retail",
     "source": "Home Show",
-    "customer_since": "2026-10-01",
+    "customer_since": "2026-12-04",
     "default_payment_terms": "Due on Receipt",
     "notes": [],
     "contacts": [],
@@ -2221,7 +2276,7 @@
     "files": [],
     "tax_exempt": false,
     "sales_rep_id": "ct-rep-1",
-    "created_at": "2026-10-01T10:00:00-07:00"
+    "created_at": "2026-12-04T10:00:00-08:00"
    },
    {
     "id": "cu-14",
@@ -2232,7 +2287,7 @@
     "address": "Reno, NV",
     "customer_type": "Commercial",
     "source": "Google",
-    "customer_since": "2026-09-05",
+    "customer_since": "2026-11-08",
     "default_payment_terms": "Net 30",
     "notes": [],
     "contacts": [],
@@ -2241,7 +2296,7 @@
     "files": [],
     "tax_exempt": false,
     "sales_rep_id": "ct-rep-2",
-    "created_at": "2026-09-05T10:00:00-07:00"
+    "created_at": "2026-11-08T10:00:00-08:00"
    },
    {
     "id": "cu-15",
@@ -2252,7 +2307,7 @@
     "address": "Sparks, NV",
     "customer_type": "Retail",
     "source": "Referral",
-    "customer_since": "2026-10-03",
+    "customer_since": "2026-12-06",
     "default_payment_terms": "Due on Receipt",
     "notes": [],
     "contacts": [],
@@ -2261,7 +2316,7 @@
     "files": [],
     "tax_exempt": false,
     "sales_rep_id": "ct-rep-2",
-    "created_at": "2026-10-03T10:00:00-07:00"
+    "created_at": "2026-12-06T10:00:00-08:00"
    },
    {
     "id": "cu-17",
@@ -2272,7 +2327,7 @@
     "address": "Reno, NV",
     "customer_type": "Property Management",
     "source": "Cold Call",
-    "customer_since": "2026-08-11",
+    "customer_since": "2026-10-14",
     "default_payment_terms": "Net 30",
     "notes": [],
     "contacts": [],
@@ -2281,7 +2336,7 @@
     "files": [],
     "tax_exempt": false,
     "sales_rep_id": "ct-rep-1",
-    "created_at": "2026-08-11T10:00:00-07:00"
+    "created_at": "2026-10-14T10:00:00-07:00"
    },
    {
     "id": "cu-21",
@@ -2292,7 +2347,7 @@
     "address": "Sparks, NV",
     "customer_type": "Retail",
     "source": "Facebook",
-    "customer_since": "2026-08-23",
+    "customer_since": "2026-10-26",
     "default_payment_terms": "Due on Receipt",
     "notes": [],
     "contacts": [],
@@ -2301,7 +2356,7 @@
     "files": [],
     "tax_exempt": false,
     "sales_rep_id": "ct-rep-2",
-    "created_at": "2026-08-23T10:00:00-07:00"
+    "created_at": "2026-10-26T10:00:00-07:00"
    }
   ],
   "jobs": [
@@ -2342,11 +2397,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-08-29",
-      "estimatedDelivery": "2026-09-01",
+      "poOrderDate": "2026-11-01",
+      "estimatedDelivery": "2026-11-04",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-08-29",
-      "matReceivedAt": "2026-09-01"
+      "matOrderedAt": "2026-11-01",
+      "matReceivedAt": "2026-11-04"
      },
      {
       "linkId": "lk-318-0-m1",
@@ -2372,11 +2427,11 @@
       "_section": 0,
       "_order": 1,
       "poCreated": true,
-      "poOrderDate": "2026-08-29",
-      "estimatedDelivery": "2026-09-01",
+      "poOrderDate": "2026-11-01",
+      "estimatedDelivery": "2026-11-04",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-08-29",
-      "matReceivedAt": "2026-09-01"
+      "matOrderedAt": "2026-11-01",
+      "matReceivedAt": "2026-11-04"
      }
     ],
     "labors": [
@@ -2404,12 +2459,12 @@
     "versions": [],
     "duration_days": 3,
     "hide_labor": false,
-    "scheduled_date": "2026-09-03",
+    "scheduled_date": "2026-11-06",
     "crew": "ct-ins-1",
-    "started_at": "2026-09-03T08:05:00-07:00",
-    "completed_at": "2026-09-06T15:30:00-07:00",
-    "paid_at": "2026-09-10T11:00:00-07:00",
-    "created_at": "2026-08-28T18:45:00-07:00"
+    "started_at": "2026-11-06T08:05:00-08:00",
+    "completed_at": "2026-11-09T15:30:00-08:00",
+    "paid_at": "2026-11-13T11:00:00-08:00",
+    "created_at": "2026-10-31T18:45:00-07:00"
    },
    {
     "id": "wo-319",
@@ -2448,11 +2503,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-09-07",
-      "estimatedDelivery": "2026-09-11",
+      "poOrderDate": "2026-11-10",
+      "estimatedDelivery": "2026-11-14",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-09-07",
-      "matReceivedAt": "2026-09-11"
+      "matOrderedAt": "2026-11-10",
+      "matReceivedAt": "2026-11-14"
      }
     ],
     "labors": [
@@ -2480,12 +2535,12 @@
     "versions": [],
     "duration_days": 2,
     "hide_labor": false,
-    "scheduled_date": "2026-09-13",
+    "scheduled_date": "2026-11-16",
     "crew": "ct-ins-1",
-    "started_at": "2026-09-13T08:05:00-07:00",
-    "completed_at": "2026-09-15T15:30:00-07:00",
-    "paid_at": "2026-10-02T11:00:00-07:00",
-    "created_at": "2026-09-06T18:45:00-07:00"
+    "started_at": "2026-11-16T08:05:00-08:00",
+    "completed_at": "2026-11-18T15:30:00-08:00",
+    "paid_at": "2026-12-05T11:00:00-08:00",
+    "created_at": "2026-11-09T18:45:00-08:00"
    },
    {
     "id": "wo-320",
@@ -2524,11 +2579,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-09-18",
-      "estimatedDelivery": "2026-10-04",
+      "poOrderDate": "2026-11-21",
+      "estimatedDelivery": "2026-12-07",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-09-18",
-      "matReceivedAt": "2026-10-04"
+      "matOrderedAt": "2026-11-21",
+      "matReceivedAt": "2026-12-07"
      }
     ],
     "labors": [
@@ -2556,11 +2611,11 @@
     "versions": [],
     "duration_days": 2,
     "hide_labor": false,
-    "scheduled_date": "2026-10-06",
+    "scheduled_date": "2026-12-09",
     "crew": "ct-ins-1",
-    "started_at": "2026-10-06T08:05:00-07:00",
-    "completed_at": "2026-10-08T15:30:00-07:00",
-    "created_at": "2026-09-17T18:45:00-07:00"
+    "started_at": "2026-12-09T08:05:00-08:00",
+    "completed_at": "2026-12-11T15:30:00-08:00",
+    "created_at": "2026-11-20T18:45:00-08:00"
    },
    {
     "id": "wo-321",
@@ -2599,11 +2654,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-10-02",
-      "estimatedDelivery": "2026-10-10",
+      "poOrderDate": "2026-12-05",
+      "estimatedDelivery": "2026-12-13",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-10-02",
-      "matReceivedAt": "2026-10-10"
+      "matOrderedAt": "2026-12-05",
+      "matReceivedAt": "2026-12-13"
      },
      {
       "linkId": "lk-321-0-m1",
@@ -2628,8 +2683,8 @@
       "totalCost": 282,
       "_section": 0,
       "_order": 1,
-      "matOrderedAt": "2026-10-01",
-      "matReceivedAt": "2026-10-01"
+      "matOrderedAt": "2026-12-04",
+      "matReceivedAt": "2026-12-04"
      }
     ],
     "labors": [
@@ -2657,11 +2712,11 @@
     "versions": [],
     "duration_days": 3,
     "hide_labor": false,
-    "scheduled_date": "2026-10-12",
+    "scheduled_date": "2026-12-15",
     "crew": "ct-ins-2",
-    "started_at": "2026-10-12T17:00:00-07:00",
-    "materials_ordered_at": "2026-10-02T09:15:00-07:00",
-    "created_at": "2026-10-01T18:45:00-07:00"
+    "started_at": "2026-12-15T17:00:00-08:00",
+    "materials_ordered_at": "2026-12-05T09:15:00-08:00",
+    "created_at": "2026-12-04T18:45:00-08:00"
    },
    {
     "id": "wo-322",
@@ -2700,11 +2755,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-10-06",
-      "estimatedDelivery": "2026-10-11",
+      "poOrderDate": "2026-12-09",
+      "estimatedDelivery": "2026-12-14",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-10-06",
-      "matReceivedAt": "2026-10-11"
+      "matOrderedAt": "2026-12-09",
+      "matReceivedAt": "2026-12-14"
      },
      {
       "linkId": "lk-322-0-m1",
@@ -2730,11 +2785,11 @@
       "_section": 0,
       "_order": 1,
       "poCreated": true,
-      "poOrderDate": "2026-10-06",
-      "estimatedDelivery": "2026-10-11",
+      "poOrderDate": "2026-12-09",
+      "estimatedDelivery": "2026-12-14",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-10-06",
-      "matReceivedAt": "2026-10-11"
+      "matOrderedAt": "2026-12-09",
+      "matReceivedAt": "2026-12-14"
      }
     ],
     "labors": [
@@ -2776,11 +2831,11 @@
     "versions": [],
     "duration_days": 2,
     "hide_labor": false,
-    "scheduled_date": "2026-10-17",
+    "scheduled_date": "2026-12-20",
     "crew": "ct-ins-1",
-    "materials_ordered_at": "2026-10-06T09:15:00-07:00",
-    "materials_eta": "2026-10-11",
-    "created_at": "2026-10-05T18:45:00-07:00"
+    "materials_ordered_at": "2026-12-09T09:15:00-08:00",
+    "materials_eta": "2026-12-14",
+    "created_at": "2026-12-08T18:45:00-08:00"
    },
    {
     "id": "wo-323",
@@ -2819,10 +2874,10 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-10-07",
-      "estimatedDelivery": "2026-10-19",
+      "poOrderDate": "2026-12-10",
+      "estimatedDelivery": "2026-12-22",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-10-07"
+      "matOrderedAt": "2026-12-10"
      },
      {
       "linkId": "lk-323-0-m1",
@@ -2847,8 +2902,8 @@
       "totalCost": 338.4,
       "_section": 0,
       "_order": 1,
-      "matOrderedAt": "2026-10-06",
-      "matReceivedAt": "2026-10-06"
+      "matOrderedAt": "2026-12-09",
+      "matReceivedAt": "2026-12-09"
      }
     ],
     "labors": [
@@ -2878,9 +2933,9 @@
     "hide_labor": false,
     "scheduled_date": "",
     "crew": "",
-    "materials_ordered_at": "2026-10-07T09:15:00-07:00",
-    "materials_eta": "2026-10-19",
-    "created_at": "2026-10-06T18:45:00-07:00"
+    "materials_ordered_at": "2026-12-10T09:15:00-08:00",
+    "materials_eta": "2026-12-22",
+    "created_at": "2026-12-09T18:45:00-08:00"
    },
    {
     "id": "wo-324",
@@ -2961,7 +3016,7 @@
     "hide_labor": false,
     "scheduled_date": "",
     "crew": "",
-    "created_at": "2026-10-10T18:45:00-07:00"
+    "created_at": "2026-12-13T18:45:00-08:00"
    },
    {
     "id": "wo-325",
@@ -2998,8 +3053,8 @@
       "totalCost": 796.7,
       "_section": 0,
       "_order": 0,
-      "matOrderedAt": "2026-10-11",
-      "matReceivedAt": "2026-10-11"
+      "matOrderedAt": "2026-12-14",
+      "matReceivedAt": "2026-12-14"
      },
      {
       "linkId": "lk-325-0-m1",
@@ -3024,8 +3079,8 @@
       "totalCost": 130.2,
       "_section": 0,
       "_order": 1,
-      "matOrderedAt": "2026-10-11",
-      "matReceivedAt": "2026-10-11"
+      "matOrderedAt": "2026-12-14",
+      "matReceivedAt": "2026-12-14"
      }
     ],
     "labors": [
@@ -3055,10 +3110,10 @@
     "sales_rep_id": "ct-rep-1",
     "sales_rep_name": "Dale Whitaker",
     "sales_rep_email": "dale@pinyon.test",
-    "scheduled_date": "2026-10-14",
+    "scheduled_date": "2026-12-17",
     "crew": "ct-ins-1",
-    "started_at": "2026-10-14T08:10:00-07:00",
-    "created_at": "2026-10-11T14:00:00-07:00"
+    "started_at": "2026-12-17T08:10:00-08:00",
+    "created_at": "2026-12-14T14:00:00-08:00"
    },
    {
     "id": "wo-326",
@@ -3100,7 +3155,7 @@
     "sales_rep_email": "dale@pinyon.test",
     "scheduled_date": "",
     "crew": "",
-    "created_at": "2026-10-12T14:00:00-07:00"
+    "created_at": "2026-12-15T14:00:00-08:00"
    },
    {
     "id": "wo-327",
@@ -3137,8 +3192,8 @@
       "totalCost": 745.3,
       "_section": 0,
       "_order": 0,
-      "matOrderedAt": "2026-10-13",
-      "matReceivedAt": "2026-10-13"
+      "matOrderedAt": "2026-12-16",
+      "matReceivedAt": "2026-12-16"
      },
      {
       "linkId": "lk-327-0-m1",
@@ -3163,8 +3218,8 @@
       "totalCost": 121.8,
       "_section": 0,
       "_order": 1,
-      "matOrderedAt": "2026-10-13",
-      "matReceivedAt": "2026-10-13"
+      "matOrderedAt": "2026-12-16",
+      "matReceivedAt": "2026-12-16"
      }
     ],
     "labors": [
@@ -3194,9 +3249,9 @@
     "sales_rep_id": "ct-rep-1",
     "sales_rep_name": "Dale Whitaker",
     "sales_rep_email": "dale@pinyon.test",
-    "scheduled_date": "2026-10-19",
+    "scheduled_date": "2026-12-22",
     "crew": "ct-ins-2",
-    "created_at": "2026-10-13T14:00:00-07:00"
+    "created_at": "2026-12-16T14:00:00-08:00"
    }
   ],
   "invoices": [
@@ -3238,11 +3293,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-08-29",
-      "estimatedDelivery": "2026-09-01",
+      "poOrderDate": "2026-11-01",
+      "estimatedDelivery": "2026-11-04",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-08-29",
-      "matReceivedAt": "2026-09-01"
+      "matOrderedAt": "2026-11-01",
+      "matReceivedAt": "2026-11-04"
      },
      {
       "linkId": "lk-318-0-m1",
@@ -3268,11 +3323,11 @@
       "_section": 0,
       "_order": 1,
       "poCreated": true,
-      "poOrderDate": "2026-08-29",
-      "estimatedDelivery": "2026-09-01",
+      "poOrderDate": "2026-11-01",
+      "estimatedDelivery": "2026-11-04",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-08-29",
-      "matReceivedAt": "2026-09-01"
+      "matOrderedAt": "2026-11-01",
+      "matReceivedAt": "2026-11-04"
      }
     ],
     "labors": [
@@ -3303,7 +3358,7 @@
      {
       "id": "ip-318-1",
       "amount": 4021.74,
-      "date": "2026-08-28",
+      "date": "2026-10-31",
       "method": "Credit Card (Stripe)",
       "note": "Deposit — paid on the live invoice",
       "processingFee": 116.93
@@ -3311,14 +3366,14 @@
      {
       "id": "ip-318-2",
       "amount": 4021.74,
-      "date": "2026-09-08",
+      "date": "2026-11-11",
       "method": "Check",
       "note": "Check 2187 — balance"
      }
     ],
     "down_payment_pct": 50,
     "final_invoice": true,
-    "due_date": "2026-09-06",
+    "due_date": "2026-11-09",
     "line_items": [],
     "line_items_header": "Materials & Labor",
     "enabled_terms": [],
@@ -3326,7 +3381,7 @@
     "sections": [],
     "versions": [],
     "stripe_payment_intent_ids": [],
-    "created_at": "2026-08-28T18:45:00-07:00"
+    "created_at": "2026-10-31T18:45:00-07:00"
    },
    {
     "id": "in-319",
@@ -3366,11 +3421,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-09-07",
-      "estimatedDelivery": "2026-09-11",
+      "poOrderDate": "2026-11-10",
+      "estimatedDelivery": "2026-11-14",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-09-07",
-      "matReceivedAt": "2026-09-11"
+      "matOrderedAt": "2026-11-10",
+      "matReceivedAt": "2026-11-14"
      }
     ],
     "labors": [
@@ -3401,14 +3456,14 @@
      {
       "id": "ip-319-1",
       "amount": 8995.9,
-      "date": "2026-10-02",
+      "date": "2026-12-05",
       "method": "Bank Transfer",
       "note": "ACH"
      }
     ],
     "down_payment_pct": 50,
     "final_invoice": true,
-    "due_date": "2026-10-06",
+    "due_date": "2026-12-09",
     "line_items": [],
     "line_items_header": "Materials & Labor",
     "enabled_terms": [],
@@ -3416,7 +3471,7 @@
     "sections": [],
     "versions": [],
     "stripe_payment_intent_ids": [],
-    "created_at": "2026-09-06T18:45:00-07:00"
+    "created_at": "2026-11-09T18:45:00-08:00"
    },
    {
     "id": "in-320",
@@ -3456,11 +3511,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-09-18",
-      "estimatedDelivery": "2026-10-04",
+      "poOrderDate": "2026-11-21",
+      "estimatedDelivery": "2026-12-07",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-09-18",
-      "matReceivedAt": "2026-10-04"
+      "matOrderedAt": "2026-11-21",
+      "matReceivedAt": "2026-12-07"
      }
     ],
     "labors": [
@@ -3490,7 +3545,7 @@
     "payments": [],
     "down_payment_pct": 50,
     "final_invoice": true,
-    "due_date": "2026-10-17",
+    "due_date": "2026-12-20",
     "line_items": [],
     "line_items_header": "Materials & Labor",
     "enabled_terms": [],
@@ -3498,7 +3553,7 @@
     "sections": [],
     "versions": [],
     "stripe_payment_intent_ids": [],
-    "created_at": "2026-09-17T18:45:00-07:00"
+    "created_at": "2026-11-20T18:45:00-08:00"
    },
    {
     "id": "in-321",
@@ -3538,11 +3593,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-10-02",
-      "estimatedDelivery": "2026-10-10",
+      "poOrderDate": "2026-12-05",
+      "estimatedDelivery": "2026-12-13",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-10-02",
-      "matReceivedAt": "2026-10-10"
+      "matOrderedAt": "2026-12-05",
+      "matReceivedAt": "2026-12-13"
      },
      {
       "linkId": "lk-321-0-m1",
@@ -3567,8 +3622,8 @@
       "totalCost": 282,
       "_section": 0,
       "_order": 1,
-      "matOrderedAt": "2026-10-01",
-      "matReceivedAt": "2026-10-01"
+      "matOrderedAt": "2026-12-04",
+      "matReceivedAt": "2026-12-04"
      }
     ],
     "labors": [
@@ -3599,7 +3654,7 @@
      {
       "id": "ip-321-1",
       "amount": 4917.84,
-      "date": "2026-10-01",
+      "date": "2026-12-04",
       "method": "Credit Card (Stripe)",
       "note": "Deposit — paid on the live invoice",
       "processingFee": 142.92
@@ -3607,7 +3662,7 @@
     ],
     "down_payment_pct": 50,
     "final_invoice": false,
-    "due_date": "2026-10-14",
+    "due_date": "2026-12-17",
     "line_items": [],
     "line_items_header": "Materials & Labor",
     "enabled_terms": [],
@@ -3615,7 +3670,7 @@
     "sections": [],
     "versions": [],
     "stripe_payment_intent_ids": [],
-    "created_at": "2026-10-01T18:45:00-07:00"
+    "created_at": "2026-12-04T18:45:00-08:00"
    },
    {
     "id": "in-322",
@@ -3655,11 +3710,11 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-10-06",
-      "estimatedDelivery": "2026-10-11",
+      "poOrderDate": "2026-12-09",
+      "estimatedDelivery": "2026-12-14",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-10-06",
-      "matReceivedAt": "2026-10-11"
+      "matOrderedAt": "2026-12-09",
+      "matReceivedAt": "2026-12-14"
      },
      {
       "linkId": "lk-322-0-m1",
@@ -3685,11 +3740,11 @@
       "_section": 0,
       "_order": 1,
       "poCreated": true,
-      "poOrderDate": "2026-10-06",
-      "estimatedDelivery": "2026-10-11",
+      "poOrderDate": "2026-12-09",
+      "estimatedDelivery": "2026-12-14",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-10-06",
-      "matReceivedAt": "2026-10-11"
+      "matOrderedAt": "2026-12-09",
+      "matReceivedAt": "2026-12-14"
      }
     ],
     "labors": [
@@ -3734,7 +3789,7 @@
      {
       "id": "ip-322-1",
       "amount": 6911.35,
-      "date": "2026-10-05",
+      "date": "2026-12-08",
       "method": "Credit Card (Stripe)",
       "note": "Deposit — paid on the live invoice",
       "processingFee": 200.73
@@ -3742,7 +3797,7 @@
     ],
     "down_payment_pct": 50,
     "final_invoice": false,
-    "due_date": "2026-10-18",
+    "due_date": "2026-12-21",
     "line_items": [],
     "line_items_header": "Materials & Labor",
     "enabled_terms": [],
@@ -3750,7 +3805,7 @@
     "sections": [],
     "versions": [],
     "stripe_payment_intent_ids": [],
-    "created_at": "2026-10-05T18:45:00-07:00"
+    "created_at": "2026-12-08T18:45:00-08:00"
    },
    {
     "id": "in-323",
@@ -3790,10 +3845,10 @@
       "_section": 0,
       "_order": 0,
       "poCreated": true,
-      "poOrderDate": "2026-10-07",
-      "estimatedDelivery": "2026-10-19",
+      "poOrderDate": "2026-12-10",
+      "estimatedDelivery": "2026-12-22",
       "allocatedFromInventory": false,
-      "matOrderedAt": "2026-10-07"
+      "matOrderedAt": "2026-12-10"
      },
      {
       "linkId": "lk-323-0-m1",
@@ -3818,8 +3873,8 @@
       "totalCost": 338.4,
       "_section": 0,
       "_order": 1,
-      "matOrderedAt": "2026-10-06",
-      "matReceivedAt": "2026-10-06"
+      "matOrderedAt": "2026-12-09",
+      "matReceivedAt": "2026-12-09"
      }
     ],
     "labors": [
@@ -3849,7 +3904,7 @@
     "payments": [],
     "down_payment_pct": 50,
     "final_invoice": false,
-    "due_date": "2026-11-05",
+    "due_date": "2027-01-08",
     "line_items": [],
     "line_items_header": "Materials & Labor",
     "enabled_terms": [],
@@ -3857,7 +3912,7 @@
     "sections": [],
     "versions": [],
     "stripe_payment_intent_ids": [],
-    "created_at": "2026-10-06T18:45:00-07:00"
+    "created_at": "2026-12-09T18:45:00-08:00"
    },
    {
     "id": "in-324",
@@ -3939,7 +3994,7 @@
     "payments": [],
     "down_payment_pct": 50,
     "final_invoice": false,
-    "due_date": "2026-11-09",
+    "due_date": "2027-01-12",
     "line_items": [],
     "line_items_header": "Materials & Labor",
     "enabled_terms": [],
@@ -3947,7 +4002,7 @@
     "sections": [],
     "versions": [],
     "stripe_payment_intent_ids": [],
-    "created_at": "2026-10-10T18:45:00-07:00"
+    "created_at": "2026-12-13T18:45:00-08:00"
    }
   ],
   "job_pos": [
@@ -3970,11 +4025,11 @@
     "total_cost": 2866.86,
     "status": "received",
     "note": "",
-    "order_date": "2026-08-29",
-    "estimated_delivery": "2026-09-01",
-    "ordered_at": "2026-08-29",
-    "received_at": "2026-09-01",
-    "created_at": "2026-08-29T09:20:00-07:00"
+    "order_date": "2026-11-01",
+    "estimated_delivery": "2026-11-04",
+    "ordered_at": "2026-11-01",
+    "received_at": "2026-11-04",
+    "created_at": "2026-11-01T09:20:00-08:00"
    },
    {
     "id": "po-1186",
@@ -3995,11 +4050,11 @@
     "total_cost": 180.48,
     "status": "received",
     "note": "12 × 16 ft lengths",
-    "order_date": "2026-08-29",
-    "estimated_delivery": "2026-09-01",
-    "ordered_at": "2026-08-29",
-    "received_at": "2026-09-01",
-    "created_at": "2026-08-29T09:20:00-07:00"
+    "order_date": "2026-11-01",
+    "estimated_delivery": "2026-11-04",
+    "ordered_at": "2026-11-01",
+    "received_at": "2026-11-04",
+    "created_at": "2026-11-01T09:20:00-08:00"
    },
    {
     "id": "po-1187",
@@ -4020,11 +4075,11 @@
     "total_cost": 3451.88,
     "status": "received",
     "note": "",
-    "order_date": "2026-09-07",
-    "estimated_delivery": "2026-09-11",
-    "ordered_at": "2026-09-07",
-    "received_at": "2026-09-11",
-    "created_at": "2026-09-07T09:20:00-07:00"
+    "order_date": "2026-11-10",
+    "estimated_delivery": "2026-11-14",
+    "ordered_at": "2026-11-10",
+    "received_at": "2026-11-14",
+    "created_at": "2026-11-10T09:20:00-08:00"
    },
    {
     "id": "po-1188",
@@ -4045,11 +4100,11 @@
     "total_cost": 5014.99,
     "status": "received",
     "note": "",
-    "order_date": "2026-09-18",
-    "estimated_delivery": "2026-10-04",
-    "ordered_at": "2026-09-18",
-    "received_at": "2026-10-04",
-    "created_at": "2026-09-18T09:20:00-07:00"
+    "order_date": "2026-11-21",
+    "estimated_delivery": "2026-12-07",
+    "ordered_at": "2026-11-21",
+    "received_at": "2026-12-07",
+    "created_at": "2026-11-21T09:20:00-08:00"
    },
    {
     "id": "po-1189",
@@ -4070,11 +4125,11 @@
     "total_cost": 4559.09,
     "status": "received",
     "note": "",
-    "order_date": "2026-10-06",
-    "estimated_delivery": "2026-10-11",
-    "ordered_at": "2026-10-06",
-    "received_at": "2026-10-11",
-    "created_at": "2026-10-06T09:20:00-07:00"
+    "order_date": "2026-12-09",
+    "estimated_delivery": "2026-12-14",
+    "ordered_at": "2026-12-09",
+    "received_at": "2026-12-14",
+    "created_at": "2026-12-09T09:20:00-08:00"
    },
    {
     "id": "po-1190",
@@ -4095,11 +4150,11 @@
     "total_cost": 406.08,
     "status": "received",
     "note": "27 × 16 ft lengths",
-    "order_date": "2026-10-06",
-    "estimated_delivery": "2026-10-11",
-    "ordered_at": "2026-10-06",
-    "received_at": "2026-10-11",
-    "created_at": "2026-10-06T09:20:00-07:00"
+    "order_date": "2026-12-09",
+    "estimated_delivery": "2026-12-14",
+    "ordered_at": "2026-12-09",
+    "received_at": "2026-12-14",
+    "created_at": "2026-12-09T09:20:00-08:00"
    },
    {
     "id": "po-1191",
@@ -4120,10 +4175,10 @@
     "total_cost": 5014.99,
     "status": "ordered",
     "note": "",
-    "order_date": "2026-10-07",
-    "estimated_delivery": "2026-10-19",
-    "ordered_at": "2026-10-07",
-    "created_at": "2026-10-07T09:20:00-07:00"
+    "order_date": "2026-12-10",
+    "estimated_delivery": "2026-12-22",
+    "ordered_at": "2026-12-10",
+    "created_at": "2026-12-10T09:20:00-08:00"
    },
    {
     "id": "po-1192",
@@ -4144,11 +4199,11 @@
     "total_cost": 3687.26,
     "status": "received",
     "note": "",
-    "order_date": "2026-10-02",
-    "estimated_delivery": "2026-10-10",
-    "ordered_at": "2026-10-02",
-    "received_at": "2026-10-10",
-    "created_at": "2026-10-02T09:20:00-07:00"
+    "order_date": "2026-12-05",
+    "estimated_delivery": "2026-12-13",
+    "ordered_at": "2026-12-05",
+    "received_at": "2026-12-13",
+    "created_at": "2026-12-05T09:20:00-08:00"
    }
   ],
   "job_costs": [
@@ -4167,15 +4222,15 @@
     "unit_cost": 1640,
     "amount": 1640,
     "paid": true,
-    "paid_date": "2026-09-07",
+    "paid_date": "2026-11-10",
     "method": "Check",
     "check_number": "2201",
     "notes": "",
     "file_id": null,
     "status": "active",
     "created_by_name": "Dale Whitaker",
-    "cost_date": "2026-09-06",
-    "created_at": "2026-09-06T16:00:00-07:00"
+    "cost_date": "2026-11-09",
+    "created_at": "2026-11-09T16:00:00-08:00"
    },
    {
     "id": "jc-2",
@@ -4192,15 +4247,15 @@
     "unit_cost": 420,
     "amount": 420,
     "paid": true,
-    "paid_date": "2026-09-07",
+    "paid_date": "2026-11-10",
     "method": "Check",
     "check_number": "2202",
     "notes": "",
     "file_id": null,
     "status": "active",
     "created_by_name": "Dale Whitaker",
-    "cost_date": "2026-09-03",
-    "created_at": "2026-09-03T16:00:00-07:00"
+    "cost_date": "2026-11-06",
+    "created_at": "2026-11-06T16:00:00-08:00"
    },
    {
     "id": "jc-3",
@@ -4217,15 +4272,15 @@
     "unit_cost": 186.4,
     "amount": 186.4,
     "paid": true,
-    "paid_date": "2026-09-02",
+    "paid_date": "2026-11-05",
     "method": "Card",
     "check_number": "",
     "notes": "",
     "file_id": null,
     "status": "active",
     "created_by_name": "Dale Whitaker",
-    "cost_date": "2026-09-02",
-    "created_at": "2026-09-02T16:00:00-07:00"
+    "cost_date": "2026-11-05",
+    "created_at": "2026-11-05T16:00:00-08:00"
    },
    {
     "id": "jc-4",
@@ -4242,15 +4297,15 @@
     "unit_cost": 1180,
     "amount": 1180,
     "paid": true,
-    "paid_date": "2026-09-16",
+    "paid_date": "2026-11-19",
     "method": "Check",
     "check_number": "2208",
     "notes": "",
     "file_id": null,
     "status": "active",
     "created_by_name": "Dale Whitaker",
-    "cost_date": "2026-09-15",
-    "created_at": "2026-09-15T16:00:00-07:00"
+    "cost_date": "2026-11-18",
+    "created_at": "2026-11-18T16:00:00-08:00"
    },
    {
     "id": "jc-5",
@@ -4267,15 +4322,15 @@
     "unit_cost": 45,
     "amount": 45,
     "paid": true,
-    "paid_date": "2026-09-12",
+    "paid_date": "2026-11-15",
     "method": "Card",
     "check_number": "",
     "notes": "",
     "file_id": null,
     "status": "active",
     "created_by_name": "Dale Whitaker",
-    "cost_date": "2026-09-12",
-    "created_at": "2026-09-12T16:00:00-07:00"
+    "cost_date": "2026-11-15",
+    "created_at": "2026-11-15T16:00:00-08:00"
    },
    {
     "id": "jc-6",
@@ -4292,15 +4347,15 @@
     "unit_cost": 148.5,
     "amount": 148.5,
     "paid": true,
-    "paid_date": "2026-09-13",
+    "paid_date": "2026-11-16",
     "method": "Card",
     "check_number": "",
     "notes": "",
     "file_id": null,
     "status": "active",
     "created_by_name": "Dale Whitaker",
-    "cost_date": "2026-09-13",
-    "created_at": "2026-09-13T16:00:00-07:00"
+    "cost_date": "2026-11-16",
+    "created_at": "2026-11-16T16:00:00-08:00"
    },
    {
     "id": "jc-7",
@@ -4317,15 +4372,15 @@
     "unit_cost": 1650,
     "amount": 1650,
     "paid": true,
-    "paid_date": "2026-10-09",
+    "paid_date": "2026-12-12",
     "method": "Check",
     "check_number": "2214",
     "notes": "",
     "file_id": null,
     "status": "active",
     "created_by_name": "Dale Whitaker",
-    "cost_date": "2026-10-08",
-    "created_at": "2026-10-08T16:00:00-07:00"
+    "cost_date": "2026-12-11",
+    "created_at": "2026-12-11T16:00:00-08:00"
    },
    {
     "id": "jc-8",
@@ -4342,15 +4397,15 @@
     "unit_cost": 45,
     "amount": 45,
     "paid": true,
-    "paid_date": "2026-10-05",
+    "paid_date": "2026-12-08",
     "method": "Card",
     "check_number": "",
     "notes": "",
     "file_id": null,
     "status": "active",
     "created_by_name": "Dale Whitaker",
-    "cost_date": "2026-10-05",
-    "created_at": "2026-10-05T16:00:00-07:00"
+    "cost_date": "2026-12-08",
+    "created_at": "2026-12-08T16:00:00-08:00"
    },
    {
     "id": "jc-9",
@@ -4374,8 +4429,8 @@
     "file_id": null,
     "status": "active",
     "created_by_name": "Dale Whitaker",
-    "cost_date": "2026-10-13",
-    "created_at": "2026-10-13T16:00:00-07:00"
+    "cost_date": "2026-12-16",
+    "created_at": "2026-12-16T16:00:00-08:00"
    },
    {
     "id": "jc-10",
@@ -4392,15 +4447,15 @@
     "unit_cost": 14.5,
     "amount": 58,
     "paid": true,
-    "paid_date": "2026-10-13",
+    "paid_date": "2026-12-16",
     "method": "Card",
     "check_number": "",
     "notes": "",
     "file_id": null,
     "status": "active",
     "created_by_name": "Dale Whitaker",
-    "cost_date": "2026-10-13",
-    "created_at": "2026-10-13T16:00:00-07:00"
+    "cost_date": "2026-12-16",
+    "created_at": "2026-12-16T16:00:00-08:00"
    },
    {
     "id": "jc-11",
@@ -4417,15 +4472,15 @@
     "unit_cost": 132.77,
     "amount": 132.77,
     "paid": true,
-    "paid_date": "2026-10-14",
+    "paid_date": "2026-12-17",
     "method": "Card",
     "check_number": "",
     "notes": "",
     "file_id": null,
     "status": "active",
     "created_by_name": "Dale Whitaker",
-    "cost_date": "2026-10-14",
-    "created_at": "2026-10-14T16:00:00-07:00"
+    "cost_date": "2026-12-17",
+    "created_at": "2026-12-17T16:00:00-08:00"
    },
    {
     "id": "jc-12",
@@ -4442,15 +4497,15 @@
     "unit_cost": 45,
     "amount": 45,
     "paid": true,
-    "paid_date": "2026-10-11",
+    "paid_date": "2026-12-14",
     "method": "Card",
     "check_number": "",
     "notes": "",
     "file_id": null,
     "status": "active",
     "created_by_name": "Dale Whitaker",
-    "cost_date": "2026-10-11",
-    "created_at": "2026-10-11T16:00:00-07:00"
+    "cost_date": "2026-12-14",
+    "created_at": "2026-12-14T16:00:00-08:00"
    },
    {
     "id": "jc-13",
@@ -4474,8 +4529,8 @@
     "file_id": null,
     "status": "active",
     "created_by_name": "Dale Whitaker",
-    "cost_date": "2026-10-14",
-    "created_at": "2026-10-14T16:00:00-07:00"
+    "cost_date": "2026-12-17",
+    "created_at": "2026-12-17T16:00:00-08:00"
    },
    {
     "id": "jc-14",
@@ -4492,15 +4547,15 @@
     "unit_cost": 9.75,
     "amount": 19.5,
     "paid": true,
-    "paid_date": "2026-10-14",
+    "paid_date": "2026-12-17",
     "method": "Cash",
     "check_number": "",
     "notes": "",
     "file_id": null,
     "status": "active",
     "created_by_name": "Dale Whitaker",
-    "cost_date": "2026-10-14",
-    "created_at": "2026-10-14T16:00:00-07:00"
+    "cost_date": "2026-12-17",
+    "created_at": "2026-12-17T16:00:00-08:00"
    }
   ],
   "tasks": [
@@ -4512,13 +4567,13 @@
     "assigned_user_id": "ct-rep-2",
     "priority": "high",
     "status": "pending",
-    "due_date": "2026-10-14T17:00:00-07:00",
+    "due_date": "2026-12-17T17:00:00-08:00",
     "link_type": "job",
     "link_id": "wo-324",
     "notes": [],
     "job_task": false,
     "notify_user_ids": [],
-    "created_at": "2026-10-12T09:00:00-07:00"
+    "created_at": "2026-12-15T09:00:00-08:00"
    },
    {
     "id": "tk-924",
@@ -4528,13 +4583,13 @@
     "assigned_user_id": "ct-rep-1",
     "priority": "medium",
     "status": "pending",
-    "due_date": "2026-10-15T17:00:00-07:00",
+    "due_date": "2026-12-18T17:00:00-08:00",
     "link_type": "quote",
     "link_id": "qt-326",
     "notes": [],
     "job_task": false,
     "notify_user_ids": [],
-    "created_at": "2026-10-13T09:00:00-07:00"
+    "created_at": "2026-12-16T09:00:00-08:00"
    },
    {
     "id": "tk-925",
@@ -4544,13 +4599,13 @@
     "assigned_user_id": "ct-rep-2",
     "priority": "medium",
     "status": "pending",
-    "due_date": "2026-10-16T17:00:00-07:00",
+    "due_date": "2026-12-19T17:00:00-08:00",
     "link_type": "quote",
     "link_id": "qt-325",
     "notes": [],
     "job_task": false,
     "notify_user_ids": [],
-    "created_at": "2026-10-14T09:00:00-07:00"
+    "created_at": "2026-12-17T09:00:00-08:00"
    },
    {
     "id": "tk-926",
@@ -4560,13 +4615,13 @@
     "assigned_user_id": "ct-rep-1",
     "priority": "medium",
     "status": "pending",
-    "due_date": "2026-10-15T17:00:00-07:00",
+    "due_date": "2026-12-18T17:00:00-08:00",
     "link_type": "job",
     "link_id": "wo-326",
     "notes": [],
     "job_task": false,
     "notify_user_ids": [],
-    "created_at": "2026-10-13T09:00:00-07:00"
+    "created_at": "2026-12-16T09:00:00-08:00"
    },
    {
     "id": "tk-927",
@@ -4576,13 +4631,13 @@
     "assigned_user_id": "ct-rep-2",
     "priority": "low",
     "status": "pending",
-    "due_date": "2026-10-18T17:00:00-07:00",
+    "due_date": "2026-12-21T17:00:00-08:00",
     "link_type": "invoice",
     "link_id": "in-320",
     "notes": [],
     "job_task": false,
     "notify_user_ids": [],
-    "created_at": "2026-10-16T09:00:00-07:00"
+    "created_at": "2026-12-19T09:00:00-08:00"
    },
    {
     "id": "tk-928",
@@ -4592,14 +4647,14 @@
     "assigned_user_id": "ct-rep-1",
     "priority": "low",
     "status": "completed",
-    "due_date": "2026-10-11T17:00:00-07:00",
+    "due_date": "2026-12-14T17:00:00-08:00",
     "link_type": "job",
     "link_id": "wo-322",
     "notes": [],
     "job_task": false,
     "notify_user_ids": [],
-    "created_at": "2026-10-09T09:00:00-07:00",
-    "completed_at": "2026-10-11T09:40:00-07:00",
+    "created_at": "2026-12-12T09:00:00-08:00",
+    "completed_at": "2026-12-14T09:40:00-08:00",
     "completed_by_user_id": "0d1e5a1e-film-4d00-8000-00000000da1e"
    }
   ],
@@ -4607,7 +4662,7 @@
    {
     "id": "ce-1",
     "title": "Carpet — Silver Sage 2A (WO-325)",
-    "date": "2026-10-14",
+    "date": "2026-12-17",
     "start_time": "08:00",
     "end_time": "12:00",
     "location": "Reno, NV",
@@ -4620,7 +4675,7 @@
    {
     "id": "ce-2",
     "title": "Night install — Juniper Hill Café (WO-321)",
-    "date": "2026-10-14",
+    "date": "2026-12-17",
     "start_time": "17:00",
     "end_time": "23:00",
     "location": "Reno, NV",
@@ -4633,7 +4688,7 @@
    {
     "id": "ce-3",
     "title": "Install — Ellsworth (WO-322) day 1",
-    "date": "2026-10-17",
+    "date": "2026-12-20",
     "start_time": "08:00",
     "end_time": "16:00",
     "location": "Reno, NV",
@@ -4646,7 +4701,7 @@
    {
     "id": "ce-4",
     "title": "Install — Ellsworth (WO-322) day 2",
-    "date": "2026-10-18",
+    "date": "2026-12-21",
     "start_time": "08:00",
     "end_time": "16:00",
     "location": "Reno, NV",
@@ -4659,7 +4714,7 @@
    {
     "id": "ce-5",
     "title": "Final walkthrough — Juniper Hill Café",
-    "date": "2026-10-15",
+    "date": "2026-12-18",
     "start_time": "15:00",
     "end_time": "15:30",
     "location": "Reno, NV",
@@ -4672,7 +4727,7 @@
    {
     "id": "ce-6",
     "title": "Delivery — JPO-1191 (Sage Creek lot 14)",
-    "date": "2026-10-19",
+    "date": "2026-12-22",
     "start_time": "09:00",
     "end_time": "10:00",
     "location": "Warehouse dock",
@@ -4685,7 +4740,7 @@
    {
     "id": "ce-7",
     "title": "Carpet — Silver Sage 4C (WO-327)",
-    "date": "2026-10-19",
+    "date": "2026-12-22",
     "start_time": "08:00",
     "end_time": "14:00",
     "location": "Reno, NV",
@@ -4706,7 +4761,7 @@
     "pinned": true,
     "sort_order": 1,
     "done": false,
-    "created_at": "2026-10-12T08:30:00-07:00"
+    "created_at": "2026-12-15T08:30:00-08:00"
    },
    {
     "id": "nt-2",
@@ -4717,7 +4772,7 @@
     "pinned": false,
     "sort_order": 2,
     "done": false,
-    "created_at": "2026-10-13T11:10:00-07:00"
+    "created_at": "2026-12-16T11:10:00-08:00"
    },
    {
     "id": "nt-3",
@@ -4728,7 +4783,7 @@
     "pinned": true,
     "sort_order": 3,
     "done": false,
-    "created_at": "2026-10-13T16:20:00-07:00"
+    "created_at": "2026-12-16T16:20:00-08:00"
    }
   ],
   "activities": [
@@ -4736,73 +4791,73 @@
     "id": "act-1",
     "text": "New lead LD-051 — Hannah Brooks (Phone)",
     "user_id": "0d1e5a1e-film-4d00-8000-00000000da1e",
-    "created_at": "2026-10-14T08:40:00-07:00"
+    "created_at": "2026-12-17T08:40:00-08:00"
    },
    {
     "id": "act-2",
     "text": "Work order WO-325 started — Silver Sage Apartments",
     "user_id": "0d1e5a1e-film-4d00-8000-00000000da1e",
-    "created_at": "2026-10-14T08:12:00-07:00"
+    "created_at": "2026-12-17T08:12:00-08:00"
    },
    {
     "id": "act-3",
     "text": "Quote QT-327 sent to Colette Marchand",
     "user_id": "0d1e5a1e-film-4d00-8000-00000000da1e",
-    "created_at": "2026-10-13T16:05:00-07:00"
+    "created_at": "2026-12-16T16:05:00-08:00"
    },
    {
     "id": "act-4",
     "text": "Work order WO-327 created — Silver Sage Apartments",
     "user_id": "0d1e5a1e-film-4d00-8000-00000000da1e",
-    "created_at": "2026-10-13T14:00:00-07:00"
+    "created_at": "2026-12-16T14:00:00-08:00"
    },
    {
     "id": "act-5",
     "text": "Quote QT-329 declined — Sage Creek Homes",
     "user_id": "0d1e5a1e-film-4d00-8000-00000000da1e",
-    "created_at": "2026-10-13T11:20:00-07:00"
+    "created_at": "2026-12-16T11:20:00-08:00"
    },
    {
     "id": "act-6",
     "text": "Work order WO-321 started — Juniper Hill Café",
     "user_id": "0d1e5a1e-film-4d00-8000-00000000da1e",
-    "created_at": "2026-10-12T17:05:00-07:00"
+    "created_at": "2026-12-15T17:05:00-08:00"
    },
    {
     "id": "act-7",
     "text": "JPO-1189 received — Summit Rigid Core LVP — Driftwood Oak",
     "user_id": "0d1e5a1e-film-4d00-8000-00000000da1e",
-    "created_at": "2026-10-11T09:40:00-07:00"
+    "created_at": "2026-12-14T09:40:00-08:00"
    },
    {
     "id": "act-8",
     "text": "Quote QT-324 approved — Bright Path Pediatrics",
     "user_id": "0d1e5a1e-film-4d00-8000-00000000da1e",
-    "created_at": "2026-10-10T18:40:00-07:00"
+    "created_at": "2026-12-13T18:40:00-08:00"
    },
    {
     "id": "act-9",
     "text": "Job WO-320 marked complete — Sage Creek Homes",
     "user_id": "0d1e5a1e-film-4d00-8000-00000000da1e",
-    "created_at": "2026-10-08T15:30:00-07:00"
+    "created_at": "2026-12-11T15:30:00-08:00"
    },
    {
     "id": "act-10",
     "text": "Payment received — IN-322 — $6,911.35 — Marcus & Dana Ellsworth",
     "user_id": "0d1e5a1e-film-4d00-8000-00000000da1e",
-    "created_at": "2026-10-05T18:52:00-07:00"
+    "created_at": "2026-12-08T18:52:00-08:00"
    },
    {
     "id": "act-11",
     "text": "Quote QT-322 approved online — Marcus & Dana Ellsworth",
     "user_id": "0d1e5a1e-film-4d00-8000-00000000da1e",
-    "created_at": "2026-10-05T18:40:00-07:00"
+    "created_at": "2026-12-08T18:40:00-08:00"
    },
    {
     "id": "act-12",
     "text": "Payment received — IN-319 — $8,995.90 — Whitmore Property Trust",
     "user_id": "0d1e5a1e-film-4d00-8000-00000000da1e",
-    "created_at": "2026-10-02T10:30:00-07:00"
+    "created_at": "2026-12-05T10:30:00-08:00"
    }
   ],
   "inventory_items": [
@@ -4857,6 +4912,32 @@
     "remaining_stock": 0,
     "wo_cost": 0,
     "p_os": []
+   },
+   {
+    "id": "iv-mat-0008",
+    "mat_num": "MAT-0008",
+    "vendor": "Basin Floor Supply",
+    "category": "LVP",
+    "sku": "",
+    "product_name": "Great Basin",
+    "style": "Sand Mountain",
+    "color": "",
+    "uom": "Carton",
+    "on_hand": 0,
+    "allocated": 0,
+    "available": 0,
+    "required": 0,
+    "shortage": 0,
+    "company_cost": 1.21,
+    "cost_uom": "SqFt",
+    "retail_price": 3.69,
+    "low_stock_threshold": null,
+    "low_stock_enabled": false,
+    "prepared": 0,
+    "picked_up": 0,
+    "remaining_stock": 0,
+    "wo_cost": 0,
+    "p_os": []
    }
   ],
   "quote_interactions": [
@@ -4865,21 +4946,21 @@
     "quote_id": "qt-322",
     "kind": "approved",
     "user_agent": "Approved online",
-    "created_at": "2026-10-05T18:40:00-07:00"
+    "created_at": "2026-12-08T18:40:00-08:00"
    },
    {
     "id": "qint-w2",
     "quote_id": "qt-325",
     "kind": "view",
     "user_agent": "Mozilla/5.0 (iPhone)",
-    "created_at": "2026-10-13T19:02:00-07:00"
+    "created_at": "2026-12-16T19:02:00-08:00"
    },
    {
     "id": "qint-w3",
     "quote_id": "qt-326",
     "kind": "view",
     "user_agent": "Mozilla/5.0 (Windows NT 10.0)",
-    "created_at": "2026-10-12T16:20:00-07:00"
+    "created_at": "2026-12-15T16:20:00-08:00"
    }
   ],
   "change_orders": [],
@@ -4900,318 +4981,191 @@
   "gcal_external_events": []
  },
  "story": {
-  "pickOneRow": "mat-1",
-  "optionalSection": 2,
-  "depositPayment": {
-   "id": "ip-330-1",
-   "amount": 4312.35,
-   "date": "2026-10-15",
-   "method": "Credit Card (Stripe)",
-   "note": "Deposit — paid on the live invoice",
-   "processingFee": 125.36
-  },
-  "balanceCheck": {
-   "amount": 4312.35,
-   "date": "2026-10-23",
-   "method": "Check",
-   "checkNumber": "2318"
-  },
-  "installDate": "2026-10-21",
-  "installer": {
-   "id": "ct-ins-1",
-   "name": "Ruben Ortiz"
-  },
-  "poQty": {
-   "LVP-SUMXL-SHK": 915.12,
-   "ACC-BASE325": 192,
-   "RMAT-SANDBAR-12": 19.33,
-   "ACC-PAD8": 19.33
-  },
-  "poReceivedAt": "2026-10-19",
-  "jobCosts": [
-   {
-    "id": "jc-film-1",
-    "number": "JC-015",
-    "kind": "supply",
-    "category": "Supplies",
-    "description": "Transition strips",
-    "vendor": "",
-    "contractor_id": null,
-    "contractor_name": "",
-    "cost_date": "2026-10-21",
-    "quantity": 3,
-    "unit_cost": 14.5,
-    "amount": 43.5,
-    "paid": true,
-    "paid_date": "2026-10-21",
-    "method": "Card",
-    "check_number": "",
-    "notes": "",
-    "file_id": null,
-    "status": "active",
-    "created_by_name": "Dale Whitaker",
-    "created_at": "2026-10-21T16:00:00-07:00"
+  "clock": {
+   "day0": "2026-12-17",
+   "film": {
+    "leadIn": "07:10",
+    "leadsClock": "07:35",
+    "surveyStart": "08:00",
+    "surveyEnd": "08:45",
+    "quoteDrafted": "08:50",
+    "builderClock": "08:55",
+    "ordersClock": "09:20",
+    "payClock": "11:20",
+    "costClock": "10:00",
+    "finalClock": "08:10"
    },
-   {
-    "id": "jc-film-2",
-    "number": "JC-016",
-    "kind": "contractor",
-    "category": "Labor",
-    "description": "Install — LVP, base + 13 stair steps (2 days)",
-    "vendor": "",
-    "contractor_id": "ct-ins-1",
-    "contractor_name": "Ruben Ortiz",
-    "cost_date": "2026-10-22",
-    "quantity": 1,
-    "unit_cost": 1690,
-    "amount": 1690,
-    "paid": true,
-    "paid_date": "2026-10-26",
-    "method": "Check",
-    "check_number": "",
-    "notes": "",
-    "file_id": null,
-    "status": "active",
-    "created_by_name": "Dale Whitaker",
-    "created_at": "2026-10-22T16:00:00-07:00"
+   "times": {
+    "sent": "2026-12-17T09:05",
+    "viewed": "2026-12-17T11:32",
+    "approved": "2026-12-17T11:40",
+    "converted": "2026-12-17T12:05",
+    "phoneClock": "2026-12-17T12:23"
+   },
+   "dates": {
+    "approved": "2026-12-17",
+    "deposit": "2026-12-18",
+    "ordered": "2026-12-18",
+    "scheduled": "2026-12-18",
+    "received": "2026-12-21",
+    "installStart": "2026-12-22",
+    "installEnd": "2026-12-23",
+    "markedFinal": "2026-12-23",
+    "completed": "2026-12-24",
+    "balance": "2026-12-28",
+    "payout": "2026-12-29"
    }
-  ],
-  "days": {
-   "quoteDrafted": "2026-10-14",
-   "approved": "2026-10-15",
-   "materialsIn": "2026-10-19",
-   "install": "2026-10-21",
-   "complete": "2026-10-23",
-   "balancePaid": "2026-10-23",
-   "payout": "2026-10-26"
   },
-  "quoteSent": {
-   "id": "qt-330",
-   "number": "QT-330",
+  "quoteDraft": {
+   "id": "qt-5981",
+   "number": "QT-5981",
    "customer_id": null,
-   "lead_id": "ld-16",
-   "status": "sent",
-   "project_type": "LVP — great room + kitchen",
-   "site_address": "Reno, NV",
+   "lead_id": "ld-101",
+   "status": "draft",
+   "project_type": "Material and Labor",
+   "site_address_title": "Residence",
+   "site_address": "2085 East William Street, Carson City, Nevada 89701",
    "site_address2": "",
-   "site_contact": "Dev & Anjali Prasad",
-   "job_description": "",
-   "doc_name": "Great room + kitchen",
+   "site_contact": "Chuck Miller",
+   "job_description": "Customer to move furniture prior to installation.",
+   "materials_description": "",
+   "labor_description": "",
+   "doc_name": "2085 East William Street, Carson City, Nevada 89701",
    "payment_terms": "50% Deposit / 50% on Completion",
-   "tax_rate": 0.08265,
-   "tax_county": "Washoe County",
+   "tax_rate": 0.076,
+   "tax_county": "Carson City County",
    "tax_exempt": false,
+   "tax_exempt_number": "",
    "down_payment_pct": 50,
    "materials": [
     {
-     "linkId": "lk-film-0-m0",
-     "item": "Summit Rigid Core LVP — Driftwood Oak",
-     "productName": "Summit Rigid Core LVP — Driftwood Oak",
-     "style": "",
+     "item": "Great Basin",
+     "style": "Sand Mountain",
      "color": "",
-     "vendor": "Basin Floor Supply",
-     "sku": "",
-     "matNum": "LVP-SUM-DWO",
-     "quantity": 927.03,
-     "retailPrice": 4.55,
-     "companyCost": 2.74,
-     "purchaseUOM": "Carton",
-     "costUOM": "SqFt",
+     "matNum": "MAT-0008",
+     "category": "LVP",
+     "poNumber": "",
+     "quantity": "",
+     "companyCost": 1.21,
+     "retailPrice": 3.69,
      "coverageUOM": "SqFt",
-     "coveragePerUOM": 23.77,
-     "poNumber": "",
-     "category": "",
-     "hidden": false,
-     "totalPrice": 4217.99,
-     "totalCost": 2540.06,
-     "_section": 0,
-     "_order": 0
-    },
-    {
-     "linkId": "lk-film-0-m1",
-     "item": "Summit XL Rigid Core — Smoked Hickory",
-     "productName": "Summit XL Rigid Core — Smoked Hickory",
-     "style": "",
-     "color": "",
-     "vendor": "Basin Floor Supply",
-     "sku": "",
-     "matNum": "LVP-SUMXL-SHK",
-     "quantity": 915.12,
-     "retailPrice": 4.9,
-     "companyCost": 2.95,
      "purchaseUOM": "Carton",
-     "costUOM": "SqFt",
-     "coverageUOM": "SqFt",
-     "coveragePerUOM": 22.32,
-     "poNumber": "",
-     "category": "",
-     "hidden": false,
-     "totalPrice": 4484.09,
-     "totalCost": 2699.6,
+     "coveragePerUOM": 33.4,
+     "bundleId": "bndl-materials",
      "_section": 0,
-     "_order": 1
+     "_order": 5,
+     "totalPrice": 0,
+     "totalCost": 0
     },
     {
-     "linkId": "lk-film-0-m2",
-     "item": "Heritage Engineered Oak 7in — Natural",
-     "productName": "Heritage Engineered Oak 7in — Natural",
+     "item": "Materials",
+     "productName": "Materials",
+     "description": "",
+     "bundleCols": {
+      "desc": true,
+      "qty": true,
+      "price": true,
+      "total": true,
+      "footer": false
+     },
      "style": "",
      "color": "",
-     "vendor": "Basin Floor Supply",
-     "sku": "",
-     "matNum": "HW-HER7-NAT",
-     "quantity": 925.43,
-     "retailPrice": 7.4,
-     "companyCost": 4.55,
-     "purchaseUOM": "Carton",
-     "costUOM": "SqFt",
-     "coverageUOM": "SqFt",
-     "coveragePerUOM": 19.69,
-     "poNumber": "",
+     "matNum": "",
      "category": "",
-     "hidden": false,
-     "totalPrice": 6848.18,
-     "totalCost": 4210.71,
+     "poNumber": "",
+     "quantity": 0,
+     "companyCost": 0,
+     "retailPrice": 0,
+     "coverageUOM": "",
+     "purchaseUOM": "",
+     "coveragePerUOM": 0,
+     "bundleId": "bndl-materials",
+     "isBundle": true,
+     "areas": "living room & bathroom",
      "_section": 0,
-     "_order": 2
+     "_order": 4
     },
     {
-     "linkId": "lk-film-1-m0",
-     "item": "Primed MDF Base 3¼ in",
-     "productName": "Primed MDF Base 3¼ in",
+     "item": "Labor",
+     "productName": "Labor",
+     "description": "",
+     "bundleCols": {
+      "desc": true,
+      "qty": true,
+      "price": true,
+      "total": true,
+      "footer": false
+     },
      "style": "",
      "color": "",
-     "vendor": "Basin Floor Supply",
-     "sku": "",
-     "matNum": "ACC-BASE325",
-     "quantity": 180,
-     "retailPrice": 1.85,
-     "companyCost": 0.94,
-     "purchaseUOM": "Linear Ft",
-     "costUOM": "Linear Ft",
-     "coverageUOM": "Linear Ft",
-     "coveragePerUOM": 0,
-     "poNumber": "",
+     "matNum": "",
      "category": "",
-     "hidden": false,
-     "totalPrice": 333,
-     "totalCost": 169.2,
-     "_section": 1,
-     "_order": 0
-    },
-    {
-     "linkId": "lk-film-2-m0",
-     "item": "Sandbar Nylon Broadloom",
-     "productName": "Sandbar Nylon Broadloom",
-     "style": "",
-     "color": "",
-     "vendor": "High Desert Carpet Supply",
-     "sku": "",
-     "matNum": "RMAT-SANDBAR-12",
-     "quantity": 19.33,
-     "retailPrice": 22.4,
-     "companyCost": 12.85,
-     "purchaseUOM": "Roll",
-     "costUOM": "SqYd",
-     "coverageUOM": "SqYd",
-     "coveragePerUOM": 0,
-     "rollWidth": 12,
-     "lengthFt": 14,
-     "lengthIn": 6,
      "poNumber": "",
-     "category": "",
-     "hidden": false,
-     "totalPrice": 432.99,
-     "totalCost": 248.39,
-     "_section": 2,
-     "_order": 0
-    },
-    {
-     "linkId": "lk-film-2-m1",
-     "item": "8 lb Rebond Pad",
-     "productName": "8 lb Rebond Pad",
-     "style": "",
-     "color": "",
-     "vendor": "High Desert Carpet Supply",
-     "sku": "",
-     "matNum": "ACC-PAD8",
-     "quantity": 19.33,
-     "retailPrice": 4.2,
-     "companyCost": 2.1,
-     "purchaseUOM": "SqYd",
-     "costUOM": "SqYd",
-     "coverageUOM": "SqYd",
+     "quantity": 0,
+     "companyCost": 0,
+     "retailPrice": 0,
+     "coverageUOM": "",
+     "purchaseUOM": "",
      "coveragePerUOM": 0,
-     "poNumber": "",
-     "category": "",
-     "hidden": false,
-     "totalPrice": 81.19,
-     "totalCost": 40.59,
-     "_section": 2,
-     "_order": 1
+     "bundleId": "bndl-labor",
+     "isBundle": true,
+     "areas": "living room & bathroom",
+     "_section": 0,
+     "_order": 6
     }
    ],
    "labors": [
     {
-     "linkId": "lk-film-1-l0",
-     "name": "LVP Installation",
-     "productName": "LVP Installation",
+     "name": "LVP installation",
      "description": "",
      "uom": "SqFt",
-     "quantity": 912,
-     "retailPrice": 2.25,
-     "companyCost": 1.35,
-     "totalPrice": 2052,
-     "totalCost": 1231.2,
-     "_section": 1,
-     "_order": 1
+     "quantity": "",
+     "companyCost": 1.5,
+     "retailPrice": 3.69,
+     "bundleId": "bndl-labor",
+     "hidden": false,
+     "_section": 0,
+     "_order": 7,
+     "totalPrice": 3.69,
+     "totalCost": 1.5
     },
     {
-     "linkId": "lk-film-1-l1",
-     "name": "Demo & haul-off — carpet",
-     "productName": "Demo & haul-off — carpet",
+     "name": "Remove and reinstall toilet",
      "description": "",
-     "uom": "SqFt",
-     "quantity": 912,
-     "retailPrice": 0.65,
-     "companyCost": 0.4,
-     "totalPrice": 592.8,
-     "totalCost": 364.8,
-     "_section": 1,
-     "_order": 2
-    },
-    {
-     "linkId": "lk-film-2-l0",
-     "name": "Stair install",
-     "productName": "Stair install",
-     "description": "Per step",
      "uom": "Each",
-     "quantity": 13,
-     "retailPrice": 16,
-     "companyCost": 10,
-     "totalPrice": 208,
-     "totalCost": 130,
-     "_section": 2,
-     "_order": 2
+     "quantity": 1,
+     "companyCost": 50,
+     "retailPrice": 75,
+     "bundleId": "bndl-labor",
+     "hidden": false,
+     "_section": 0,
+     "_order": 8,
+     "totalPrice": 75,
+     "totalCost": 50
+    },
+    {
+     "name": "Tear out and dump floating floor",
+     "description": "",
+     "uom": "SqFt",
+     "quantity": "",
+     "companyCost": 0.5,
+     "retailPrice": 1,
+     "bundleId": "bndl-labor",
+     "hidden": false,
+     "_section": 0,
+     "_order": 9,
+     "totalPrice": 1,
+     "totalCost": 0.5
     }
    ],
    "sections": [
     {
-     "title": "Great room + kitchen — LVP",
-     "multipleChoice": true,
-     "chosenRowKey": null
-    },
-    {
-     "title": "Install & prep"
-    },
-    {
-     "title": "Stairs — carpet",
-     "optional": true
+     "title": "Materials & Labor"
     }
    ],
-   "subtotal": 7195.79,
-   "tax": 376.14,
-   "total": 7571.93,
+   "subtotal": 79.69,
+   "tax": 0,
+   "total": 79.69,
    "enabled_terms": [],
    "notes": [],
    "versions": [],
@@ -5219,53 +5173,332 @@
    "show_breakdown": false,
    "selected_options": null,
    "edit_unlocked": false,
-   "expiration_date": "2026-11-03",
+   "expiration_date": "2027-01-16",
    "line_items_header": "Materials & Labor",
-   "public_token": "pinyon-film-qt330-8c1e5a7d0b2f4e6a9d3c",
-   "sales_rep_id": "ct-rep-2",
-   "sales_rep_name": "Marisol Vega",
-   "sales_rep_email": "marisol@pinyon.test",
-   "created_at": "2026-10-14T09:12:00-07:00",
-   "sent_at": "2026-10-14T10:05:00-07:00",
-   "updated_at": "2026-10-14T10:05:00-07:00"
+   "public_token": null,
+   "sales_rep_id": "ct-rep-3",
+   "sales_rep_name": "Jeff Bozos",
+   "sales_rep_email": "jeff@pinyon.test",
+   "sales_rep_name_2": "",
+   "sales_rep_email_2": "",
+   "created_at": "2026-12-17T08:50:00-08:00"
+  },
+  "depositPayment": {
+   "id": "ip-5981-1",
+   "amount": 1450.97,
+   "date": "2026-12-18",
+   "method": "Credit Card (Online)",
+   "note": "Deposit — paid on the live invoice",
+   "processingFee": 42.38,
+   "cardBrand": "visa",
+   "cardLast4": "4242"
+  },
+  "balanceCheck": {
+   "amount": 1450.96,
+   "date": "2026-12-28",
+   "method": "Check",
+   "checkNumber": "2318",
+   "note": "Check #2318 — balance"
+  },
+  "install": {
+   "start": "2026-12-22",
+   "end": "2026-12-23",
+   "installer": {
+    "id": "ct-ins-1",
+    "name": "Ruben Ortiz"
+   }
+  },
+  "po": [
+   {
+    "number": "JPO-1197",
+    "poNumber": "WO-5981-1",
+    "matNum": "MAT-0008",
+    "qty": 334,
+    "cost": 1.21,
+    "totalCost": 404.14,
+    "orderedAt": "2026-12-18",
+    "receivedAt": "2026-12-21",
+    "estimatedDelivery": "2027-01-01"
+   }
+  ],
+  "jobCosts": [
+   {
+    "id": "jc-5981-1",
+    "number": "JC-017",
+    "kind": "contractor",
+    "category": "Labor",
+    "description": "Labor — Ruben Ortiz",
+    "vendor": "",
+    "contractor_id": "ct-ins-1",
+    "contractor_name": "Ruben Ortiz",
+    "cost_date": "2026-12-29",
+    "quantity": 1,
+    "unit_cost": 690,
+    "amount": 690,
+    "paid": true,
+    "paid_date": "2026-12-29",
+    "method": "Check",
+    "check_number": "2215",
+    "notes": "",
+    "file_id": null,
+    "status": "active",
+    "created_by_name": "Dale Whitaker",
+    "created_at": "2026-12-29T16:00:00-08:00"
+   }
+  ],
+  "survey": {
+   "date": "2026-12-17",
+   "start": "08:00",
+   "end": "08:45"
+  },
+  "quoteSent": {
+   "id": "qt-5981",
+   "number": "QT-5981",
+   "customer_id": null,
+   "lead_id": "ld-101",
+   "status": "sent",
+   "project_type": "Material and Labor",
+   "site_address_title": "Residence",
+   "site_address": "2085 East William Street, Carson City, Nevada 89701",
+   "site_address2": "",
+   "site_contact": "Chuck Miller",
+   "job_description": "Customer to move furniture prior to installation.",
+   "materials_description": "",
+   "labor_description": "",
+   "doc_name": "2085 East William Street, Carson City, Nevada 89701",
+   "payment_terms": "50% Deposit / 50% on Completion",
+   "tax_rate": 0.076,
+   "tax_county": "Carson City County",
+   "tax_exempt": false,
+   "tax_exempt_number": "",
+   "down_payment_pct": 50,
+   "materials": [
+    {
+     "item": "Great Basin",
+     "style": "Sand Mountain",
+     "color": "",
+     "matNum": "MAT-0008",
+     "category": "LVP",
+     "poNumber": "",
+     "quantity": 334,
+     "companyCost": 1.21,
+     "retailPrice": 3.69,
+     "coverageUOM": "SqFt",
+     "purchaseUOM": "Carton",
+     "coveragePerUOM": 33.4,
+     "bundleId": "bndl-materials",
+     "_section": 0,
+     "_order": 5,
+     "totalPrice": 1232.46,
+     "totalCost": 404.14
+    },
+    {
+     "item": "Materials",
+     "productName": "Materials",
+     "description": "",
+     "bundleCols": {
+      "desc": true,
+      "qty": true,
+      "price": true,
+      "total": true,
+      "footer": false
+     },
+     "style": "",
+     "color": "",
+     "matNum": "",
+     "category": "",
+     "poNumber": "",
+     "quantity": 0,
+     "companyCost": 0,
+     "retailPrice": 0,
+     "coverageUOM": "",
+     "purchaseUOM": "",
+     "coveragePerUOM": 0,
+     "bundleId": "bndl-materials",
+     "isBundle": true,
+     "areas": "living room & bathroom",
+     "_section": 0,
+     "_order": 4
+    },
+    {
+     "item": "Labor",
+     "productName": "Labor",
+     "description": "",
+     "bundleCols": {
+      "desc": true,
+      "qty": true,
+      "price": true,
+      "total": true,
+      "footer": false
+     },
+     "style": "",
+     "color": "",
+     "matNum": "",
+     "category": "",
+     "poNumber": "",
+     "quantity": 0,
+     "companyCost": 0,
+     "retailPrice": 0,
+     "coverageUOM": "",
+     "purchaseUOM": "",
+     "coveragePerUOM": 0,
+     "bundleId": "bndl-labor",
+     "isBundle": true,
+     "areas": "living room & bathroom",
+     "_section": 0,
+     "_order": 6
+    }
+   ],
+   "labors": [
+    {
+     "name": "LVP installation",
+     "description": "",
+     "uom": "SqFt",
+     "quantity": 320,
+     "companyCost": 1.5,
+     "retailPrice": 3.69,
+     "bundleId": "bndl-labor",
+     "hidden": false,
+     "_section": 0,
+     "_order": 7,
+     "totalPrice": 1180.8,
+     "totalCost": 480
+    },
+    {
+     "name": "Remove and reinstall toilet",
+     "description": "",
+     "uom": "Each",
+     "quantity": 1,
+     "companyCost": 50,
+     "retailPrice": 75,
+     "bundleId": "bndl-labor",
+     "hidden": false,
+     "_section": 0,
+     "_order": 8,
+     "totalPrice": 75,
+     "totalCost": 50
+    },
+    {
+     "name": "Tear out and dump floating floor",
+     "description": "",
+     "uom": "SqFt",
+     "quantity": 320,
+     "companyCost": 0.5,
+     "retailPrice": 1,
+     "bundleId": "bndl-labor",
+     "hidden": false,
+     "_section": 0,
+     "_order": 9,
+     "totalPrice": 320,
+     "totalCost": 160
+    }
+   ],
+   "sections": [
+    {
+     "title": "Materials & Labor"
+    }
+   ],
+   "subtotal": 2808.26,
+   "tax": 93.67,
+   "total": 2901.93,
+   "enabled_terms": [],
+   "notes": [],
+   "versions": [],
+   "rooms": [],
+   "show_breakdown": false,
+   "selected_options": null,
+   "edit_unlocked": false,
+   "expiration_date": "2027-01-16",
+   "line_items_header": "Materials & Labor",
+   "public_token": "qsmoke-qt-5981",
+   "sales_rep_id": "ct-rep-3",
+   "sales_rep_name": "Jeff Bozos",
+   "sales_rep_email": "jeff@pinyon.test",
+   "sales_rep_name_2": "",
+   "sales_rep_email_2": "",
+   "created_at": "2026-12-17T08:50:00-08:00",
+   "sent_at": "2026-12-17T09:05:00-08:00"
   }
  },
  "expected": {
-  "cartonHint": "39 Cartons = 927.03 SqFt",
-  "cartonHints": [
-   "39 Cartons = 927.03 SqFt",
-   "41 Cartons = 915.12 SqFt",
-   "47 Cartons = 925.43 SqFt"
-  ],
-  "applyToast": "✓ Applied 912 SqFt to 3 materials",
-  "jobArea": {
-   "value": 912,
-   "uom": "SqFt"
+  "lead": {
+   "id": "ld-101",
+   "number": "LD-101",
+   "name": "Chuck Miller"
   },
-  "approvalToast": "Quote QT-330 approved! Work Order WO-330 & Invoice IN-330 created.",
-  "workOrderNumber": "WO-330",
-  "invoiceNumber": "IN-330",
+  "quote": {
+   "id": "qt-5981",
+   "number": "QT-5981",
+   "subtotal": 2808.26,
+   "tax": 93.67,
+   "total": 2901.93,
+   "taxLabel": "Tax (7.6%)",
+   "expirationDate": "2027-01-16"
+  },
+  "jobArea": 320,
+  "cartons": {
+   "name": "Great Basin",
+   "qty": 334,
+   "coverage": 33.4,
+   "cartons": 10
+  },
+  "applyToast": "Applied 320 SqFt to 1 material + 2 labor items",
+  "rows": {
+   "materials": [
+    {
+     "name": "Great Basin",
+     "qty": 334
+    }
+   ],
+   "labors": [
+    {
+     "name": "LVP installation",
+     "qty": 320
+    },
+    {
+     "name": "Remove and reinstall toilet",
+     "qty": 1
+    },
+    {
+     "name": "Tear out and dump floating floor",
+     "qty": 320
+    }
+   ]
+  },
+  "customerToast": "Quote approved! Thank you.",
+  "convertButton": "🔨 Create WO & Invoice",
+  "convertDialog": {
+   "title": "🔨 Create the work order and invoice for QT-5981?",
+   "strong": "Chuck Miller",
+   "rest": " approved this quote but it has no work order or invoice yet. This creates WO-5981 and IN-5981 from it, and turns the lead into a customer.",
+   "body": "Chuck Miller approved this quote but it has no work order or invoice yet. This creates WO-5981 and IN-5981 from it, and turns the lead into a customer.",
+   "button": "🔨 Create Work Order & Invoice",
+   "cancel": "Cancel"
+  },
+  "approvalToast": "Quote QT-5981 approved! Work Order WO-5981 & Invoice IN-5981 created.",
+  "workOrderNumber": "WO-5981",
+  "invoiceNumber": "IN-5981",
+  "poNumber": "WO-5981-1",
+  "jpoNumber": "JPO-1197",
+  "property": {
+   "name": "Home",
+   "primary": true
+  },
   "invoice": {
-   "subtotal": 8184.07,
-   "tax": 440.63,
-   "total": 8624.7
+   "subtotal": 2808.26,
+   "tax": 93.67,
+   "total": 2901.93
   },
-  "deposit": 4312.35,
-  "boardApproval": {
-   "workOrder": "WO-328",
-   "invoice": "IN-325"
-  },
+  "orderToast": "✓ 1 PO marked as ordered — WO-5981 → Ready to Schedule",
+  "scheduleToast": "📅 WO-5981 scheduled for Dec 22, 2026 → Dec 23, 2026 (2 days) · Ruben Ortiz",
   "jobCosting": {
-   "estimate": 4883.79,
-   "actual": 5072.92,
-   "variance": "+$189.13",
-   "profit": 2862.26
-  },
-  "quoteSent": {
-   "subtotal": 7195.79,
-   "tax": 376.14,
-   "total": 7571.93
-  },
-  "quoteApprovedTotal": 8624.7
+   "estimate": 1094.14,
+   "actual": 1136.52,
+   "variance": "+$42.38",
+   "profit": 1538,
+   "margin": 59.52938830450173,
+   "revenue": 2808.26,
+   "tax": 93.67
+  }
  }
 }

@@ -11,11 +11,13 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { listenInRange } from './ports.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // The app's pages and scripts, exported with `git show origin/main:` (never a live checkout).
 const SP = process.env.FL_APP_DIR || path.resolve(HERE, '..', 'app-export');
-const PUBLIC_DIR = 'C:/dev/floorlogic/public';
+// This checkout's own public/ (brand files, Inter) — never another checkout's.
+const PUBLIC_DIR = path.resolve(HERE, '..', '..', '..', 'public');
 const BRAND_DIR = PUBLIC_DIR + '/brand';
 const INTER = PUBLIC_DIR + '/fonts/inter-latin-400-800.woff2';
 
@@ -137,7 +139,7 @@ export function transformQ(html) {
   ], 'q.html');
 }
 
-export function startServer({ port = 0, log = () => {} } = {}) {
+export function startServer({ port = null, log = () => {} } = {}) {
   const app = (name) => path.join(SP, name);
   // Static files: url path -> file on disk.
   const files = {
@@ -147,13 +149,25 @@ export function startServer({ port = 0, log = () => {} } = {}) {
     '/caspar.js': app('caspar.js'),
     '/caspar.css': app('caspar.css'),
     '/document-dates.js': app('document-dates.js'),
+    // loaded by index.html / q.html since the December app (payment terms, record ids, check
+    // printing) and by Caspar on demand (its tool files)
+    '/payment-terms.js': app('payment-terms.js'),
+    '/record-ids.js': app('record-ids.js'),
+    '/check-print.js': app('check-print.js'),
+    '/caspar-tools.js': app('caspar-tools.js'),
+    '/caspar-tools-bank.js': app('caspar-tools-bank.js'),
+    '/caspar-tools-calls.js': app('caspar-tools-calls.js'),
+    '/caspar-tools-docs.js': app('caspar-tools-docs.js'),
+    '/caspar-tools-find.js': app('caspar-tools-find.js'),
+    '/caspar-tools-send.js': app('caspar-tools-send.js'),
+    '/caspar-tools-stock.js': app('caspar-tools-stock.js'),
     '/l.html': app('l.html'),
     '/favicon.ico': path.join(PUBLIC_DIR, 'favicon.ico'),
     '/favicon-32.png': path.join(PUBLIC_DIR, 'icon-192.png'),
     '/favicon-192.png': path.join(PUBLIC_DIR, 'icon-192.png'),
     '/mobile-icon-180.png': path.join(PUBLIC_DIR, 'apple-touch-icon.png'),
     '/__harness/sb-stub.js': path.join(HERE, 'sb-stub.js'),
-    '/__harness/fixture.json': path.join(HERE, 'fixture.json'),
+    '/__harness/fixture.json': process.env.FL_FIXTURE || path.join(HERE, 'fixture.json'),
     '/__harness/inter.woff2': INTER,
   };
   // One-shot response delays, set by a film script (GET /__harness/delay-next?path=/q.html&ms=1500).
@@ -199,12 +213,11 @@ export function startServer({ port = 0, log = () => {} } = {}) {
     if (!f || !fs.existsSync(f)) { log({ kind: '404', path: p }); return send(404, 'text/plain', 'not found'); }
     send(200, MIME[path.extname(f)] || 'application/octet-stream', fs.readFileSync(f));
   });
-  return new Promise((resolve) => {
-    server.listen(port, '127.0.0.1', () => resolve({ server, port: server.address().port }));
-  });
+  // 127.0.0.1 only, inside the film's port range (harness/ports.mjs) unless a port is given.
+  return (port ? listenInRange(server, [port, port]) : listenInRange(server)).then((p) => ({ server, port: p }));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const port = +(process.argv[2] || 4173);
+  const port = +(process.argv[2] || 0) || null;
   startServer({ port, log: (e) => console.log(JSON.stringify(e)) }).then(({ port }) => console.log(`harness on http://127.0.0.1:${port}/`));
 }

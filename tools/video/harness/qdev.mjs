@@ -4,9 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { startServer } from './server.mjs';
 import { launchIsolated } from './browser.mjs';
 import { stubSource } from './stub-source.mjs';
+import { pacificMs } from '../../pacific-time.mjs';
 const [token, out, full] = process.argv.slice(2);
 const srv = await startServer();
-const iso = await launchIsolated({ port: srv.port, freezeAt: Date.parse(process.env.FREEZE || '2026-10-15T19:12:00-07:00'), stubSource });
+const iso = await launchIsolated({ port: srv.port, freezeAt: process.env.FREEZE ? Date.parse(process.env.FREEZE) : pacificMs('2026-10-15', '19:12'), stubSource });
 try {
   const page = await iso.newPage({ width: 390, height: 844, dpr: 2, mobile: true });
   await page.goto(`${iso.origin}/q.html?t=${token}`, { waitUntil: 'load' });

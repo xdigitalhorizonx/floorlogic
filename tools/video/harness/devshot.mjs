@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { startServer } from './server.mjs';
 import { launchIsolated } from './browser.mjs';
 import { stubSource } from './stub-source.mjs';
+import { pacificMs } from '../../pacific-time.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -20,7 +21,7 @@ const phone = !!opt.phone;
 const vp = phone ? { width: 390, height: 844, dpr: 2, mobile: true } : { width: 1920, height: 1080, dpr: 1 };
 
 const srv = await startServer({ log: (e) => { if (!/favicon/.test(e.path || '')) console.log('srv', JSON.stringify(e)); } });
-const iso = await launchIsolated({ port: srv.port, freezeAt: Date.parse(process.env.FREEZE || '2026-10-14T10:20:00-07:00'), stubSource });
+const iso = await launchIsolated({ port: srv.port, freezeAt: process.env.FREEZE ? Date.parse(process.env.FREEZE) : pacificMs('2026-10-14', '10:20'), stubSource });
 try {
   const page = await iso.newPage(vp);
   page.on('dialog', (d) => { console.log('DIALOG', d.type(), d.message()); d.dismiss(); });

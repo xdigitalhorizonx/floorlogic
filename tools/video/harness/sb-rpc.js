@@ -1,6 +1,7 @@
 /* RPC stand-ins, shaped exactly like the latest definitions in
  * floorlogicdemo (main) supabase/migrations/:
- *   get_quote_by_token        20260806000003_public_doc_name.sql
+ *   get_quote_by_token        20261026000003_public_doc_lines.sql (+ public_doc_lines keep-lists
+ *                             of 20261214000001_public_doc_line_areas.sql)
  *   get_invoice_by_token      20260811000001_invoice_final_and_public_pay.sql
  *   approve_quote_by_token    20260507000002_quote_selected_options.sql
  *   log_quote_interaction     20260506000003_public_quote_links.sql
@@ -23,6 +24,32 @@ window.__FL_RPC = (function () {
     return { name: co('name'), phone: co('phone'), email: co('email'), address: co('address'), address2: co('address2') };
   }
   function v(x) { return x === undefined ? null : x; }
+  // public_doc_lines(kind, lines) — 20261026000003_public_doc_lines.sql, keep-lists as of
+  // 20261214000001_public_doc_line_areas.sql: each line keeps only the keys q.html / the due-now
+  // rule read, plus 'item' = the printed name (item, else privateLabel, else productName).
+  function truthy(x) { return !(x === undefined || x === null || x === false || x === 0 || x === ''); }
+  function publicDocLines(kind, lines) {
+    if (lines == null) return null;
+    if (!Array.isArray(lines)) return [];
+    return lines.map(function (e) {
+      if (!e || typeof e !== 'object' || Array.isArray(e)) return {};
+      var isB = truthy(e.isBundle), hid = truthy(e.hidden), keep;
+      if (kind === 'materials' && isB) keep = ['isBundle', 'bundleId', 'hidden', '_section', '_order', 'quantity', 'retailPrice', 'totalPrice', 'areas', 'bundleCols', 'description'];
+      else if (kind === 'materials' && hid) keep = ['isBundle', 'bundleId', 'hidden', '_section', '_order', 'quantity', 'retailPrice', 'totalPrice'];
+      else if (kind === 'materials') keep = ['isBundle', 'bundleId', 'hidden', '_section', '_order', 'quantity', 'retailPrice', 'totalPrice', 'style', 'color', 'costUOM', 'coverageUOM', 'purchaseUOM', 'areas'];
+      else if (kind === 'labors' && hid) keep = ['bundleId', 'hidden', '_section', '_order', 'quantity', 'retailPrice', 'totalPrice'];
+      else if (kind === 'labors') keep = ['bundleId', 'hidden', '_section', '_order', 'quantity', 'retailPrice', 'totalPrice', 'name', 'item', 'description', 'uom', 'areas'];
+      else if (kind === 'payments') keep = ['amount', 'date', 'method', 'type', 'cardBrand', 'cardLast4', 'checkNumber'];
+      else keep = [];
+      var out = {};
+      keep.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(e, k)) out[k] = e[k]; });
+      if (kind === 'materials' && (isB || !hid)) {
+        var name = truthy(e.item) ? e.item : truthy(e.privateLabel) ? e.privateLabel : truthy(e.productName) ? e.productName : e.item;
+        if (name !== undefined && name !== null) out.item = name;
+      }
+      return out;
+    });
+  }
   function qint(db, quoteId, kind, ua) {
     var id = 'qint_' + String(Date.now() / 1000).replace('.', '') + '_' + Math.floor(Math.random() * 100000);
     db.table('quote_interactions').push({ id: id, quote_id: quoteId, kind: kind, user_agent: ua == null ? null : ua, created_at: db.now() });
@@ -31,7 +58,7 @@ window.__FL_RPC = (function () {
     return {
       id: q.id, number: v(q.number), customer_id: v(q.customer_id),
       customer_name: p.name, customer_phone: p.phone, customer_email: p.email, customer_address: p.address,
-      status: v(q.status), materials: v(q.materials), labors: v(q.labors),
+      status: v(q.status), materials: publicDocLines('materials', v(q.materials)), labors: publicDocLines('labors', v(q.labors)),
     };
   }
   return {
@@ -41,9 +68,9 @@ window.__FL_RPC = (function () {
       var p = party(db, q); var s = settings(db);
       var row = common(db, q, p);
       Object.assign(row, {
-        rooms: v(q.rooms), subtotal: v(q.subtotal), tax: v(q.tax), total: v(q.total), tax_rate: v(q.tax_rate),
+        rooms: [], subtotal: v(q.subtotal), tax: v(q.tax), total: v(q.total), tax_rate: v(q.tax_rate),
         tax_county: v(q.tax_county), tax_exempt: v(q.tax_exempt), tax_exempt_number: v(q.tax_exempt_number), down_payment_pct: v(q.down_payment_pct),
-        notes: v(q.notes), job_description: v(q.job_description), materials_description: v(q.materials_description), labor_description: v(q.labor_description),
+        notes: [], job_description: v(q.job_description), materials_description: null, labor_description: null,
         payment_terms: v(q.payment_terms), enabled_terms: v(q.enabled_terms),
         site_address: v(q.site_address), site_address_title: v(q.site_address_title), site_contact: v(q.site_contact), project_type: v(q.project_type),
         sales_rep_name: v(q.sales_rep_name), sales_rep_email: v(q.sales_rep_email), sales_rep_name_2: v(q.sales_rep_name_2), sales_rep_email_2: v(q.sales_rep_email_2),
@@ -69,7 +96,7 @@ window.__FL_RPC = (function () {
         line_items_header: v(i.line_items_header), sections: v(i.sections), selected_options: [], show_breakdown: false, edit_unlocked: false,
         created_at: v(i.created_at), expiration_date: v(i.due_date), approved_at: null,
         quote_terms: terms(s.system_invoice_terms, i.enabled_terms),
-        payments: v(i.payments), amount_paid: v(i.amount_paid), due_date: v(i.due_date),
+        payments: publicDocLines('payments', v(i.payments)), amount_paid: v(i.amount_paid), due_date: v(i.due_date),
         site_address2: v(i.site_address2), customer_address2: p.address2, doc_name: v(i.doc_name), final_invoice: i.final_invoice == null ? false : !!i.final_invoice,
       });
       return [db.clone(row)];

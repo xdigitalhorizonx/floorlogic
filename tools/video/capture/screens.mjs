@@ -20,6 +20,7 @@ import { launchIsolated } from '../harness/browser.mjs';
 import { stubSource } from '../harness/stub-source.mjs';
 import { settle, byText, mustText } from './lib.mjs';
 import { loadStoryExtras } from './dataset.mjs';
+import { pacificMs } from '../../pacific-time.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -33,7 +34,7 @@ fs.mkdirSync(OUT, { recursive: true });
 if (!ONLY) for (const f of fs.readdirSync(OUT)) if (/\.(png|md|json)$/.test(f)) fs.rmSync(path.join(OUT, f));
 const DESK = { width: 1920, height: 1080, dpr: 1.5 };
 const PHONE = { width: 390, height: 844, dpr: 3, mobile: true };
-const PT = (iso, hm) => Date.parse(`${iso}T${hm}:00-07:00`);
+const PT = (iso, hm) => pacificMs(iso, hm); // Reno wall clock, PDT or PST by date
 const DAY = FX.story.days;
 // two facts the fixture's story does not carry: the install end date and each PO's freight
 const XS = await loadStoryExtras();

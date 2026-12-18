@@ -24,6 +24,7 @@ import { register } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pacificStamp } from './pacific-time.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOOK = `
@@ -46,8 +47,8 @@ const L = await import(pathToFileURL(path.join(ROOT, 'src/lib/logic/index.ts')).
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, ...v] = a.replace(/^--/, '').split('='); return [k, v.join('=') || true]; }));
 
 // ---------------------------------------------------------------- helpers --
-const TZ = '-07:00';                                   // Reno in October (PDT)
-const at = (iso, hm = '10:00') => `${iso}T${hm}:00${TZ}`;
+// Reno wall clock to a stamp with that date's offset (PDT in summer, PST in winter).
+const at = (iso, hm = '10:00') => pacificStamp(iso, hm);
 const D = S.demoDate;
 const norm = (p) => String(p || '').replace(/\D/g, '').slice(-10) || null;
 const T = S.thread;
@@ -456,7 +457,7 @@ export function buildFixture() {
 
   // ---------------------------------------------------------- catalog --
   const product_catalog = S.products.map((p) => ({
-    id: p.id, mat_num: p.matNum, product_name: p.name, vendor: p.vendor, category: p.category, sku: '', style: '', color: '',
+    id: p.id, mat_num: p.matNum, product_name: p.name, vendor: p.vendor, category: p.category, sku: '', style: p.style || '', color: '',
     purchase_uom: p.purchaseUOM, coverage_uom: p.costUOM, cost_uom: p.costUOM, coverage: p.coverage || null,
     roll_width: p.rollWidth ? [p.rollWidth] : null, retail_price: p.retailPrice, company_cost: p.companyCost,
     cut_cost_per_sqyd: p.cutCostPerSqYd ?? null, roll_cost_per_sqyd: p.rollCostPerSqYd ?? null, description: '',
@@ -541,62 +542,144 @@ export function buildFixture() {
   };
   for (const t of EMPTY) if (!tables[t]) tables[t] = [];
 
+  // =================================== the film's story: QT-5981 (Chuck Miller) ===
+  // Everything below comes from the dataset's `chain` (src/data/sample-data.ts): the lead, the
+  // quote's rows exactly as the app stores them, the rep, the product and its stock item, the
+  // story clock (chain.dates / chain.times), the payments, the PO and the job costs. The only
+  // values that are the film's own are FILM below (times of day the dataset does not hold).
+  const C = S.chain;
+  if (!C) throw new Error('sample-data.ts has no `chain` export (the QT-5981 story)');
+  for (const k of ['dates', 'times', 'numbers', 'lead', 'quote', 'approval', 'workOrder', 'invoice', 'jobCosts', 'installer', 'rep', 'product', 'stockItem']) {
+    if (!C[k]) throw new Error(`sample-data.ts: chain.${k} is missing`);
+  }
+  const hm = (isoLocal) => String(isoLocal).slice(11, 16);           // '2026-12-17T09:05' -> '09:05'
+  const dayOf = (isoLocal) => String(isoLocal).slice(0, 10);
+  // Film-only times of day (the dataset has the day, not the hour): the lead arrives early on
+  // the story's first day, the rep books the site survey for that morning, measures and drafts
+  // QT-5981 before it goes out at chain.times.sent. Listed in the hand-off report.
+  const FILM = { leadIn: '07:10', leadsClock: '07:35', surveyStart: '08:00', surveyEnd: '08:45', quoteDrafted: '08:50', builderClock: '08:55',
+    ordersClock: '09:20', payClock: '11:20', costClock: '10:00', finalClock: '08:10' };
+  const day0 = C.dates.approved;
+  if (dayOf(C.times.sent) !== day0) throw new Error(`chain.times.sent (${C.times.sent}) is not on the story's first day ${day0}`);
+  if (!(FILM.surveyEnd < hm(C.times.sent) && FILM.quoteDrafted < hm(C.times.sent))) throw new Error('FILM times must come before chain.times.sent');
+
+  // LD-101 — a New lead that came in this morning (the dataset: it becomes a customer the day
+  // QT-5981 is approved). Its rep is the quote's rep.
+  const L0 = C.lead;
+  leads.unshift({
+    id: L0.id, number: L0.number, name: L0.name, phone: L0.phone, phone_norm: norm(L0.phone), email: L0.email,
+    address: L0.address, address2: L0.address2 || '', type: L0.type, project_type: '', status: 'new', estimated_value: '',
+    source: '', sales_rep_id: L0.salesRepId, notes: [], contacts: [], site_survey_date: null, site_survey_start: null, site_survey_end: null, follow_up_date: null,
+    created_at: at(day0, FILM.leadIn), stage_changed_at: day0,
+  });
+
+  // QT-5981 as the rep left it before measuring: the dataset's rows (bundle headers included,
+  // in the app's own row shape) with the job-area lines — every SqFt line — still blank. The
+  // on-camera "Show Job Area → 320 → Apply" fills them exactly as the app does (cartons snapped).
+  const CQ = C.quote;
+  const SQFT = (r) => (r.isBundle ? false : String(r.coverageUOM || r.uom || '').trim() === 'SqFt');
+  const jobAreaRows = [...CQ.rows.materials, ...CQ.rows.labors].filter((r) => SQFT(r) && !r.isBundle && r.uom === 'SqFt');
+  const jobArea = jobAreaRows.length ? jobAreaRows[0].quantity : null;        // the area the rep measured (labor SqFt)
+  if (!jobArea || jobAreaRows.some((r) => r.quantity !== jobArea)) throw new Error('chain rows: the SqFt labor lines do not share one job area');
+  // The builder gives a new bundle the section's columns with its footer off (_qbDefaultBundleCols);
+  // QT-5981's two bundles are stored exactly so.
+  const BUNDLE_COLS = { desc: true, qty: true, price: true, total: true, footer: false };
+  const lineTotal = (q, price) => L.round2((q === '' ? 0 : Number(q)) * price);
+  const qMats = CQ.rows.materials.map((m) => {
+    const qty = m.isBundle ? 0 : SQFT(m) ? '' : m.quantity;
+    return {
+      item: m.item, ...(m.isBundle ? { productName: m.item, description: '', bundleCols: { ...BUNDLE_COLS } } : {}),
+      style: m.style || '', color: '', matNum: m.matNum || '', category: m.category || '', poNumber: '', quantity: qty,
+      companyCost: m.companyCost, retailPrice: m.retailPrice, coverageUOM: m.coverageUOM || '', purchaseUOM: m.purchaseUOM || '',
+      coveragePerUOM: m.coveragePerUOM || 0, ...(m.costUOM ? { costUOM: m.costUOM } : {}),
+      bundleId: m.bundleId, ...(m.isBundle ? { isBundle: true, areas: m.areas || '' } : {}), _section: 0, _order: m._order,
+      ...(m.isBundle ? {} : { totalPrice: lineTotal(qty, m.retailPrice), totalCost: lineTotal(qty, m.companyCost) }),
+    };
+  });
+  const qLabs = CQ.rows.labors.map((l) => {
+    const qty = SQFT(l) ? '' : l.quantity;
+    const q1 = qty === '' ? 1 : (qty || 1);                                  // app quirk: blank labor qty counts as 1
+    return { name: l.name, description: l.description || '', uom: l.uom, quantity: qty, companyCost: l.companyCost, retailPrice: l.retailPrice,
+      bundleId: l.bundleId, hidden: false, _section: 0, _order: l._order, totalPrice: L.round2(q1 * l.retailPrice), totalCost: L.round2(q1 * l.companyCost) };
+  });
+  const draftSection = { ...CQ.section, materials: CQ.section.materials.map((m) => ({ ...m, quantity: SQFT({ coverageUOM: m.coverageUOM }) ? '' : m.quantity })), labors: CQ.section.labors.map((l) => ({ ...l, quantity: l.uom === 'SqFt' ? '' : l.quantity })) };
+  const draftMoney5981 = L.computeQuoteTotals({ sections: [draftSection], taxRate: CQ.taxRate, taxExempt: false });
+  const rep5981 = repById[CQ.salesRepId];
+  // Not in the starting tables: the rep drafts it after the survey (FILM.quoteDrafted). The film
+  // writes it into the store off camera between the leads scene and the quote scene.
+  const quoteDraft = ({
+    id: CQ.id, number: CQ.number, customer_id: null, lead_id: CQ.leadId, status: 'draft',
+    project_type: CQ.projectType, site_address_title: CQ.site.label, site_address: CQ.site.address, site_address2: CQ.site.address2 || '', site_contact: CQ.site.contact,
+    job_description: CQ.jobNotes, materials_description: '', labor_description: '', doc_name: CQ.docName,
+    payment_terms: CQ.paymentTerms, tax_rate: CQ.taxRate, tax_county: CQ.taxCounty, tax_exempt: false, tax_exempt_number: '', down_payment_pct: CQ.downPaymentPct,
+    materials: qMats, labors: qLabs, sections: [{ title: CQ.sectionTitle }],
+    subtotal: draftMoney5981.subtotal, tax: draftMoney5981.tax, total: draftMoney5981.total,
+    enabled_terms: [], notes: [], versions: [], rooms: [], show_breakdown: false, selected_options: null, edit_unlocked: false,
+    expiration_date: CQ.expirationDate, line_items_header: CQ.sectionTitle, public_token: null,
+    sales_rep_id: rep5981.id, sales_rep_name: rep5981.name, sales_rep_email: rep5981.email, sales_rep_name_2: '', sales_rep_email_2: '',
+    created_at: at(CQ.createdAt, FILM.quoteDrafted),
+  });
+
+  // The product's stock item (none on hand; the PO lands on it).
+  const SI = typeof C.stockItem === 'function' ? C.stockItem() : C.stockItem, P0 = C.product;   // chain.stockItem is a factory (a fresh item)
+  tables.inventory_items.push({
+    id: SI.id, mat_num: SI.matNum, vendor: SI.vendor, category: P0.category, sku: '', product_name: SI.productName, style: P0.style || '', color: '',
+    uom: SI.uom, on_hand: SI.onHand, allocated: SI.allocated, available: SI.available, required: SI.allocated, shortage: 0,
+    company_cost: P0.companyCost, cost_uom: P0.costUOM, retail_price: P0.retailPrice, low_stock_threshold: null, low_stock_enabled: false,
+    prepared: 0, picked_up: 0, remaining_stock: 0, wo_cost: 0, p_os: [],
+  });
+
   // ------------------------------------- off-camera story events ------
-  // Rows the office (or Stripe) writes between the scenes, in app row shape. The harness
-  // fills job/invoice ids at run time (the app itself creates WO-330 / IN-330 on camera).
-  const dep = T.invoice.payments[0], bal = T.invoice.payments[1];
-  const ins = S.installers.find((i) => i.id === T.workOrder.installerId);
+  // Rows the office, the customer or Stripe write between the scenes (app row shape). The app
+  // itself creates WO / IN on camera; the harness fills their ids in at run time.
+  const pay0 = C.invoice.payments[0], pay1 = C.invoice.payments[1];
+  const ins = C.installer;
   const story = {
-    // what the Prasads pick on their phone (the dataset's selection: Better + the stairs)
-    pickOneRow: Object.values(q.selection.pickOne)[0], optionalSection: q.selection.optional[0],
-    depositPayment: { id: 'ip-330-1', amount: dep.amount, date: dep.date, method: dep.method, note: dep.note, processingFee: dep.processingFee },
-    balanceCheck: { amount: bal.amount, date: bal.date, method: 'Check', checkNumber: (bal.note.match(/Check (\d+)/) || [])[1] || '' },
-    installDate: T.workOrder.scheduledDate,
-    installer: { id: ins.id, name: ins.name },
-    // POs as the app's Order Materials writes them; the base is bought as 12 × 16 ft sticks.
-    poQty: Object.fromEntries(T.jobCosts.pos.map((p) => [p.matNum, p.qty])),
-    poReceivedAt: T.jobCosts.pos[0].receivedAt,
-    jobCosts: T.jobCosts.entries.map((e, i) => ({
-      id: `jc-film-${i + 1}`, number: e.number, kind: e.kind, category: e.category, description: e.description,
+    clock: { day0, film: FILM, times: C.times, dates: C.dates },
+    quoteDraft,
+    depositPayment: { id: 'ip-5981-1', amount: pay0.amount, date: pay0.date, method: pay0.method, note: pay0.note,
+      processingFee: C.jobCosts.depositFee, cardBrand: pay0.cardBrand, cardLast4: pay0.cardLast4 },
+    balanceCheck: { amount: pay1.amount, date: pay1.date, method: pay1.method, checkNumber: pay1.checkNumber, note: pay1.note },
+    install: { start: C.workOrder.scheduledDate, end: C.workOrder.scheduledEndDate, installer: { id: ins.id, name: ins.name } },
+    po: C.jobCosts.pos.map((x) => ({ number: x.number, poNumber: x.poNumber, matNum: x.matNum, qty: x.qty, cost: x.cost, totalCost: x.totalCost, orderedAt: x.orderedAt, receivedAt: x.receivedAt, estimatedDelivery: x.estimatedDelivery })),
+    jobCosts: C.jobCosts.entries.map((e, i) => ({
+      id: `jc-5981-${i + 1}`, number: e.number, kind: e.kind, category: e.category, description: e.description,
       vendor: e.vendor || '', contractor_id: e.contractorId || null, contractor_name: e.contractorName || '',
       cost_date: e.date, quantity: e.quantity ?? 1, unit_cost: e.unitCost ?? e.amount, amount: e.amount,
-      paid: !!e.paid, paid_date: e.paidDate || (e.paid ? e.date : null), method: e.method || '', check_number: '', notes: '',
+      paid: !!e.paid, paid_date: e.paidDate || (e.paid ? e.date : null), method: e.method || '', check_number: e.checkNumber || '', notes: '',
       file_id: null, status: 'active', created_by_name: S.reps[0].name, created_at: at(e.date, '16:00'),
     })),
-    days: Object.fromEntries(['quoteDrafted', 'approved', 'materialsIn', 'install', 'complete', 'balancePaid', 'payout']
-      .map((k, i) => [k, [D(0), T.approval.date, T.jobCosts.pos[0].receivedAt, T.workOrder.scheduledDate, T.workOrder.history.find((h) => h.status === 'final_invoice').date, bal.date, T.workOrder.history.find((h) => h.status === 'paid').date][i]])),
+    survey: { date: day0, start: FILM.surveyStart, end: FILM.surveyEnd },
   };
 
-  // QT-330 measured and sent (DEMO_TODAY, mid-morning): the dataset's quote exactly — floor
-  // section "Pick One" (Good / Better / Best, snapped to whole cartons for 912 SqFt), install
-  // & prep, the optional stairs (12' roll cut 14' 6") — with the customer link made. Stored
-  // totals are the app's "as sent" figures (default pick, stairs not added). The reference
-  // screenshots start from this state; the film shows the measuring itself on camera.
-  const sentLines = appLines(q.sections);
-  const SENT_AT = at(D(0), '10:05');
-  story.quoteSent = {
-    ...quotes[0],
-    status: 'sent', sent_at: SENT_AT, updated_at: SENT_AT,
-    materials: sentLines.materials, labors: sentLines.labors, sections: appSections(q.sections),
-    subtotal: q.totalsAtSend.subtotal, tax: q.totalsAtSend.tax, total: q.totalsAtSend.total,
-    public_token: 'pinyon-film-qt330-8c1e5a7d0b2f4e6a9d3c',
-  };
+  // QT-5981 as the customer receives it (the dataset's quantities, marked sent at
+  // chain.times.sent, with a customer link): only the phone smoke test (harness/qsmoke.mjs)
+  // uses it. The film itself measures, saves and sends the quote in the app.
+  const T5 = CQ.totals;
+  const fullMats = CQ.rows.materials.map((m, i) => (m.isBundle ? qMats[i] : { ...qMats[i], quantity: m.quantity, totalPrice: lineTotal(m.quantity, m.retailPrice), totalCost: lineTotal(m.quantity, m.companyCost) }));
+  const fullLabs = CQ.rows.labors.map((l, i) => ({ ...qLabs[i], quantity: l.quantity, totalPrice: lineTotal(l.quantity, l.retailPrice), totalCost: lineTotal(l.quantity, l.companyCost) }));
+  story.quoteSent = { ...quoteDraft, status: 'sent', materials: fullMats, labors: fullLabs,
+    subtotal: T5.subtotal, tax: T5.tax, total: T5.total, public_token: `qsmoke-${CQ.id}`, sent_at: at(day0, hm(C.times.sent)) };
 
   // ------------------------------------------------- expected on camera --
+  const cartons = (() => { const m = CQ.rows.materials.find((r) => !r.isBundle && SQFT(r)); return m ? { name: m.item, qty: m.quantity, coverage: m.coveragePerUOM, cartons: Math.round(m.quantity / m.coveragePerUOM) } : null; })();
+  const nMat = CQ.rows.materials.filter((r) => !r.isBundle && SQFT(r)).length, nLab = CQ.rows.labors.filter((r) => r.uom === 'SqFt').length;
+  const hist = (st) => (C.workOrder.history.find((h) => h.status === st) || {}).note || '';
   const expected = {
-    cartonHint: q.cartonHints[0].text,                               // "39 Cartons = 927.03 SqFt"
-    cartonHints: q.cartonHints.map((h) => h.text),
-    applyToast: q.measure.floor.toast,                               // "✓ Applied 912 SqFt to 3 materials"
-    jobArea: q.jobArea,
-    approvalToast: T.approval.toast,
-    workOrderNumber: T.workOrder.number, invoiceNumber: T.invoice.number,
-    invoice: { subtotal: T.invoice.subtotal, tax: T.invoice.tax, total: T.invoice.total },
-    deposit: q.deposit,
-    // the next lead approved on the board: numbered from the counters (WO-328 / IN-325)
-    boardApproval: { workOrder: `WO-${String(S.counters.job + 1).padStart(3, '0')}`, invoice: `IN-${String(S.counters.invoice + 1).padStart(3, '0')}` },
-    jobCosting: { estimate: L.round2(T.jobCosts.finance.estimate), actual: L.round2(T.jobCosts.finance.actual), variance: T.jobCosts.variance.text, profit: L.round2(T.jobCosts.finance.profit) },
-    quoteSent: { subtotal: q.totalsAtSend.subtotal, tax: q.totalsAtSend.tax, total: q.totalsAtSend.total },
-    quoteApprovedTotal: q.totals.total,
+    lead: { id: L0.id, number: L0.number, name: L0.name },
+    quote: { id: CQ.id, number: CQ.number, subtotal: T5.subtotal, tax: T5.tax, total: T5.total, taxLabel: T5.taxLabel, expirationDate: CQ.expirationDate },
+    jobArea, cartons,
+    applyToast: `Applied ${jobArea} SqFt to ${[nMat ? `${nMat} material${nMat === 1 ? '' : 's'}` : '', nLab ? `${nLab} labor item${nLab === 1 ? '' : 's'}` : ''].filter(Boolean).join(' + ')}`,
+    rows: { materials: CQ.rows.materials.filter((r) => !r.isBundle).map((r) => ({ name: r.item, qty: r.quantity })), labors: CQ.rows.labors.map((r) => ({ name: r.name, qty: r.quantity })) },
+    customerToast: C.approval.customerToast,
+    convertButton: C.approval.convertButton.label, convertDialog: C.approval.convertDialog,
+    approvalToast: C.approval.toast,
+    workOrderNumber: C.numbers.workOrder, invoiceNumber: C.numbers.invoice, poNumber: C.numbers.poNumber, jpoNumber: C.numbers.po,
+    property: C.property || null,
+    invoice: { subtotal: C.invoice.subtotal, tax: C.invoice.tax, total: C.invoice.total },
+    orderToast: hist('ready_to_schedule'), scheduleToast: hist('scheduled'),
+    jobCosting: { estimate: L.round2(C.jobCosts.finance.estimate), actual: L.round2(C.jobCosts.finance.actual), variance: C.jobCosts.variance.text,
+      profit: L.round2(C.jobCosts.finance.profit), margin: C.jobCosts.finance.margin, revenue: C.jobCosts.finance.revenue, tax: C.jobCosts.finance.tax },
   };
 
   return { seedId: `sample-data@${S.DEMO_TODAY}`, demoToday: S.DEMO_TODAY, session: SESSION_USER, tables, story, expected };

@@ -1,8 +1,7 @@
-// The few facts the film needs that the fixture's `story` does not carry yet, read straight
-// from the site dataset (src/data/sample-data.ts) — never typed in by hand here:
-//   installEnd   WO-330's install end date (the dataset books a two-day install)
-//   poFreight    estimated freight per purchase order, by mat # (the app counts it in job cost)
-//   poNumbers    the dataset's purchase-order numbers (JPO-####)
+// The film's story facts read straight from the site dataset (src/data/sample-data.ts, the
+// `chain` export: Chuck Miller / QT-5981) — never typed in by hand here. The capture compares
+// them with the fixture it was given, so a fixture built from an older dataset is refused
+// (re-run `node tools/export-fixture.mjs --out=tools/video/harness/fixture.json`).
 // Same TypeScript resolve hook as tools/export-fixture.mjs (Node 24 type stripping).
 import { register } from 'node:module';
 import fs from 'node:fs';
@@ -23,24 +22,25 @@ export async function resolve(spec, ctx, next) {
   return next(spec, ctx);
 }`;
 
-export async function loadStoryExtras() {
+export async function loadStory() {
   const file = path.join(ROOT, 'src', 'data', 'sample-data.ts');
   if (!fs.existsSync(file)) throw new Error('dataset not found: ' + file);
   register('data:text/javascript,' + encodeURIComponent(HOOK), import.meta.url);
   const S = await import(pathToFileURL(file).href);
-  const T = S.thread;
-  const wo = T && T.workOrder, pos = T && T.jobCosts && T.jobCosts.pos;
-  if (!wo || !wo.scheduledDate || !wo.scheduledEndDate) throw new Error('dataset: thread.workOrder has no scheduledDate / scheduledEndDate');
-  if (!Array.isArray(pos) || !pos.length) throw new Error('dataset: thread.jobCosts.pos missing');
+  const C = S.chain;
+  if (!C || !C.dates || !C.times || !C.numbers) throw new Error('dataset: no `chain` story (dates, times, numbers)');
   return {
     seedId: `sample-data@${S.DEMO_TODAY}`,
-    installStart: wo.scheduledDate,
-    installEnd: wo.scheduledEndDate,
-    poFreight: Object.fromEntries(pos.map((p) => [p.matNum, Number(p.freight) || 0])),
-    poNumbers: pos.map((p) => p.number),
+    demoToday: S.DEMO_TODAY,
+    dates: C.dates,
+    times: C.times,
+    numbers: C.numbers,
+    installStart: C.workOrder.scheduledDate,
+    installEnd: C.workOrder.scheduledEndDate,
+    total: C.quote.totals.total,
   };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  console.log(JSON.stringify(await loadStoryExtras(), null, 1));
+  console.log(JSON.stringify(await loadStory(), null, 1));
 }

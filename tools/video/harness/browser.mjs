@@ -1,7 +1,8 @@
 // Network-isolated headless Chrome for filming the FloorLogic app.
 // Isolation layers (all on, always):
 //   1. --host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"  (no DNS for anything else)
-//      + a dead proxy for everything but 127.0.0.1 (belt and braces)
+//      + a dead proxy for everything but 127.0.0.1 (belt and braces; 127.0.0.1:4489, never listened on)
+//   Chrome is driven over a pipe (no DevTools port is opened).
 //   2. Request interception on every page: only http://127.0.0.1:<port> continues. The few
 //      outside URLs the app asks for are ANSWERED LOCALLY (LOCAL_ANSWERS below: supabase-js ->
 //      the offline stand-in, Google Fonts -> local Inter, Stripe.js -> an inert script, the
@@ -14,6 +15,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEAD_PROXY_PORT } from './ports.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(path.resolve(HERE, '../package.json')); // tools/video/node_modules
@@ -45,12 +47,13 @@ export async function launchIsolated({ port, freezeAt, logPath, stubSource }) {
   const browser = await puppeteer.launch({
     executablePath: CHROME,
     headless: true,                         // new headless (== --headless=new)
+    pipe: true,                             // DevTools over a pipe: no debugging port is opened
     defaultViewport: null,
     args: [
       '--headless=new',
       '--mute-audio',
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
-      '--proxy-server=http://127.0.0.1:9',
+      `--proxy-server=http://127.0.0.1:${DEAD_PROXY_PORT}`,
       '--proxy-bypass-list=127.0.0.1',
       '--disable-background-networking',
       '--disable-component-update',

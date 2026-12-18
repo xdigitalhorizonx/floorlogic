@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { startServer } from './server.mjs';
 import { launchIsolated } from './browser.mjs';
 import { stubSource } from './stub-source.mjs';
+import { pacificMs } from '../../pacific-time.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const hash = process.argv[2] || '';
@@ -18,7 +19,10 @@ const logPath = path.join(HERE, '..', 'out', 'isolation-smoke.jsonl');
 fs.writeFileSync(logPath, '');
 
 const srv = await startServer({ log: (e) => console.log('srv', JSON.stringify(e)) });
-const iso = await launchIsolated({ port: srv.port, freezeAt: Date.parse(process.env.FREEZE || '2026-10-14T09:41:00-07:00'), logPath, stubSource });
+// Default clock: the story's first morning (fixture.story.clock), shop time (Pacific).
+const FX = JSON.parse(fs.readFileSync(process.env.FL_FIXTURE || path.join(HERE, 'fixture.json'), 'utf8'));
+const day0 = FX.story.clock.day0;
+const iso = await launchIsolated({ port: srv.port, freezeAt: process.env.FREEZE ? Date.parse(process.env.FREEZE) : pacificMs(day0, FX.story.clock.film.leadsClock), logPath, stubSource });
 let ok = false;
 try {
   const page = await iso.newPage({ width: 1440, height: 810, dpr: 1 });

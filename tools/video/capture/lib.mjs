@@ -28,8 +28,9 @@ export async function cameraCheck(page, { hidden, keepOut = [], doc = false }) {
     if (hits.length) problems.push('banned text ' + hits.join(', '));
     const shown = hidden.filter((sel) => [...document.querySelectorAll(sel)].some(vis));
     if (shown.length) problems.push('never-on-camera control visible: ' + shown.join(', '));
-    // every phone number on screen must be the cast's fictional (775) 555-01xx / 555-05xx
-    const phones = [...new Set(text.match(/\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}\b/g) || [])].filter((p) => !/555[\s.-]0[15]\d\d/.test(p));
+    // every phone number on screen must be the cast's fictional (775) 555-01xx / 555-05xx, or
+    // exactly Chuck Miller's (775) 123-1234 (exchange 123 does not exist: it can ring no one)
+    const phones = [...new Set(text.match(/\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}\b/g) || [])].filter((p) => !/555[\s.-]0[15]\d\d/.test(p) && p.replace(/\D/g, '') !== '7751231234');
     if (phones.length) problems.push('non-fictional phone number(s): ' + phones.join(', '));
     const emails = [...new Set(text.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || [])].filter((e) => !/\.test$/i.test(e));
     if (emails.length) problems.push('non-.test e-mail(s): ' + emails.join(', '));
@@ -60,7 +61,7 @@ export async function cameraCheck(page, { hidden, keepOut = [], doc = false }) {
       let els = [];
       if (k.sel) els = [...document.querySelectorAll(k.sel)].filter(vis);
       if (k.text) { const w2 = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let m2; while ((m2 = w2.nextNode())) { const t = m2.textContent.replace(/\s+/g, ' ').trim(); if (t && t.toLowerCase().includes(k.text.toLowerCase()) && vis(m2.parentElement)) els.push(m2.parentElement); } }
-      if (k.closest) els = els.map((e) => e.closest(k.closest) || e);
+      if (k.closest) els = [...new Set(els.map((e) => e.closest(k.closest) || e))];
       if (!els.length && k.required) problems.push('keep-out target not found: ' + (k.sel || k.text));
       for (const e of els) out.push({ ...box(e), why: k.why || k.sel || k.text });
     }
@@ -159,12 +160,12 @@ export async function click(rec, page, target, label, { dx = 0.5, dy = 0.5, dela
 
 // Real typing, one key at a time, with a still after each key when `stillEach`.
 // `keys` may hold named keys ('ArrowUp'); `shown` is how the caption counts it.
-export async function type(rec, page, text, label, { stillEach = false, name = 'type', keys = null, shown = null, kind = 'type' } = {}) {
+export async function type(rec, page, text, label, { stillEach = false, name = 'type', keys = null, shown = null, kind = 'type', stillOpts = {} } = {}) {
   const shots = [];
   const seq = keys || text.split('');
   for (let i = 0; i < seq.length; i++) {
     if (seq[i].length === 1) await page.keyboard.type(seq[i]); else await page.keyboard.press(seq[i]);
-    if (stillEach) shots.push(await rec.still(page, `${name}-${i + 1}`, { typed: seq.slice(0, i + 1).join('') }));
+    if (stillEach) shots.push(await rec.still(page, `${name}-${i + 1}`, { typed: seq.slice(0, i + 1).join('') }, stillOpts));
   }
   rec.action({ type: kind, label, text: shown || text, count: 1, keys: seq.length, shots });
   return shots;

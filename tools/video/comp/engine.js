@@ -7,8 +7,20 @@
  *   - no keep-out box recorded with a still (e.g. the invoice card's "$-0.00") is in frame */
 (function () {
   'use strict';
-  const W = 1920, H = 1080;
+  const W = 1920, H = 1080, FPS = 30;
   const tl = gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' } });
+  // Sound cues: one per drawn click / tap, on the frame the press is drawn (audio/mix.py puts the
+  // click or tap sound there). Each must be a recorded action of capture/manifest.json, drawn once.
+  const sfx = [];
+  const snap = (t) => Math.round(t * FPS) / FPS;
+  const drawn = new Map();
+  function cue(t, kind, act) {
+    if (!act || act.kind !== 'action') throw new Error(kind + ' at ' + t.toFixed(2) + 's is not a recorded action');
+    if (drawn.has(act)) throw new Error('action "' + act.label + '" drawn twice');
+    if (kind === 'tap' ? !act.tap : (act.tap || act.type !== 'click')) throw new Error('action "' + act.label + '" (' + act.type + (act.tap ? ', tap' : '') + ') drawn as a ' + kind);
+    drawn.set(act, t);
+    sfx.push({ t, kind, label: act.label, scene: act.__scene || '' });
+  }
   const scenesEl = document.getElementById('scenes');
   const capsEl = document.getElementById('caps');
   const pending = [];
@@ -106,12 +118,14 @@
     } }, t);
     this.cur = p; return this;
   };
-  D.click = function (t) {
+  // A click at the cursor's place: `act` is the recorded action (manifest) it shows.
+  D.click = function (t, act) {
+    t = snap(t); cue(t, 'click', act);
     tl.to(this.cursor, { scale: 0.84, duration: 0.07, ease: 'power1.out', transformOrigin: '3px 2px' }, t);
     tl.to(this.cursor, { scale: 1, duration: 0.16, ease: 'power1.out' }, t + 0.07);
     tl.set(this.ripple, { x: this.cur.x, y: this.cur.y, scale: 0.3, opacity: 0.9 }, t);
     tl.to(this.ripple, { scale: 1.3, opacity: 0, duration: 0.5, ease: 'power2.out' }, t);
-    return this;
+    return t;
   };
   // A level highlight ring around a css box (drawn in camera space, so it zooms with the shot).
   D.ring = function (t, box, dur, pad) {
@@ -174,12 +188,14 @@
   };
   // stage point of a viewport css point (camera at identity)
   P.at = function (vx, vy) { return { x: this.origin.x + vx * this.S, y: this.origin.y + vy * this.S }; };
-  P.tapAt = function (t, vx, vy) {
+  // A tap: the finger lands at t (the recorded action `act`); its shadow shows just before.
+  P.tapAt = function (t, vx, vy, act) {
+    t = snap(t); cue(t, 'tap', act);
     const p = this.at(vx, vy);
     tl.set(this.tap, { x: p.x, y: p.y, scale: 0.5, opacity: 0 }, t - 0.14);
     tl.to(this.tap, { opacity: 1, scale: 0.8, duration: 0.12, ease: 'power1.out' }, t - 0.14);
     tl.to(this.tap, { opacity: 0, scale: 1.3, duration: 0.4, ease: 'power2.out' }, t + 0.04);
-    return this;
+    return t;
   };
   // level ring around a VIEWPORT css box (for viewport stills / the current scroll)
   P.ring = function (t, box, dur, pad) {
@@ -259,7 +275,16 @@
     return out;
   };
 
-  window.FL = { tl, Desktop, Phone, Caption, W, H, E, cues };
+  // Every recorded click / tap of the manifest must be drawn exactly once (called by the timeline).
+  function checkAllDrawn(M) {
+    const missing = [];
+    for (const [id, sc] of Object.entries(M.scenes)) sc.steps.forEach((a) => { if (a.kind === 'action' && (a.tap || a.type === 'click') && !drawn.has(a)) missing.push(id + '/' + a.label); });
+    if (missing.length) throw new Error('recorded clicks/taps not drawn: ' + missing.join(', '));
+    return sfx.length;
+  }
+  function tagActions(M) { for (const [id, sc] of Object.entries(M.scenes)) sc.steps.forEach((a) => { if (a.kind === 'action') a.__scene = id; }); }
+
+  window.FL = { tl, Desktop, Phone, Caption, W, H, E, FPS, cues, sfx, snap, checkAllDrawn, tagActions };
   window.__ready = () => Promise.all(pending).then(() => document.fonts.ready).then(() => allImgs.length);
   // (a hair past 0 so the zero-duration sets placed at 0 render on the very first frame)
   window.__seek = (t) => { tl.seek(Math.max(t, 1e-4), false); return tl.time(); };
