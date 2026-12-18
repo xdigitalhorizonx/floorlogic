@@ -1,0 +1,80 @@
+/* The live phone in "On the road" (OnTheRoad.astro): the screen the app runs in, and the seams
+   between the app's own CSS (phone-app.css, generated, never edited by hand) and the site's.
+   Everything here either (1) makes the phone's screen act as the app's viewport, (2) stops the
+   site's page styles at the phone's edge so the app looks as it does on a phone, or (3) is a
+   listed accessibility change to the app's look. */
+
+/* ---- 1. The screen is the app's viewport ------------------------------------------------ */
+/* Layout containment makes it the box the app's fixed tabs, sheets and toasts sit in; it is the
+   container the app's cqh/cqw (its vh/vw) measure. Clip, not hidden: a focused or clicked control
+   near the edge must never scroll the whole screen (a phone's viewport cannot scroll either). */
+.pa-screen {
+  position: relative;
+  width: var(--pa-w);
+  height: var(--pa-h);
+  container: pa / size;
+  contain: strict;
+  overflow: hidden;
+  overflow: clip;
+  border-radius: 37px;
+  background: #f3f5f9;
+}
+.pa-screen > .pa.pa.pa.pa {
+  position: absolute;
+  inset: 0;
+  /* The app pads for the phone's notch and home bar; this phone has neither. */
+  --m-top: 0px;
+  --m-bot: 0px;
+  /* The site's body type settings, which the app's body never sets. */
+  font-feature-settings: normal;
+  text-rendering: auto;
+  text-align: start;
+}
+.pa .pa-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+/* What a search hides stays hidden whatever the app's display rule for it. */
+.pa [hidden] { display: none !important; }
+.pa-screen > .pa[inert] { cursor: default; }
+
+/* ---- 2. The site's element styles stop at the phone ------------------------------------- */
+/* (base.css styles headings, form controls, images and links for the page; in the app those
+   elements have the browser's own styles under the app's classes.) */
+.pa :where(h1, h2, h3, h4) { font-family: revert; font-size: revert; font-weight: revert; line-height: revert; letter-spacing: revert; color: revert; }
+.pa :where(button, input, select, textarea) { font: revert; color: revert; }
+.pa :where(img, svg, video) { display: revert; max-width: revert; }
+.pa :where(a) { color: revert; text-underline-offset: revert; text-decoration-thickness: revert; }
+.pa :where(:focus-visible) { border-radius: revert; }
+/* A page scrolls on past the phone once the phone's own list is at its end. */
+.pa .m-main { overscroll-behavior: auto; }
+
+/* ---- 3. Accessibility (the app's look, changed) ----------------------------------------- */
+/* A focus ring on every control (the app leaves most to the browser's default). */
+.pa :focus-visible { outline: 2px solid #0074d3; outline-offset: 2px; }
+/* Rows of filter chips scroll sideways, so their ring sits inside them. */
+.pa .m-segs :focus-visible, .pa .m-pdfcols :focus-visible { outline-offset: -2px; }
+/* The app marks a focused menu choice only by a near-white tint. */
+.pa .m-pop-i:focus-visible { outline: 2px solid #0074d3; outline-offset: -2px; }
+/* The main area takes focus when a screen opens (for screen readers); it needs no ring. */
+.pa .m-main:focus-visible { outline: none; }
+/* Text one step darker where the app's falls short of 4.5:1 (WCAG AA): the faint grey of the tab
+   labels, past days and times (#8a93a3, 3.1:1 on white, to #69707c, 4.6:1 on the screen's grey),
+   the activity chip's grey and its faded time, and the blue "Primary" tag (the app's darker blue). */
+.pa.pa.pa.pa { --m-faint: #69707c; }
+.pa.pa .doc-eye:not(.is-viewed) { color: #69707d; }
+.pa.pa .doc-eye .doc-eye-when { opacity: 1; }
+.pa.pa .m-ct-txt b em { color: var(--m-brand-2); }
+/* (the count pills sit on grey, where the faint grey is 4.4:1; they take the app's second grey) */
+.pa.pa .m-count { color: var(--m-sub); }
+/* A purchase order card opens from a clear button laid over it (the app's card is a div with
+   the Receive button inside it, which screen readers cannot use as one control). */
+.pa .m-po { position: relative; }
+.pa .pa-po-open { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.pa .m-po-go { position: relative; }
+/* A sheet or menu that is closing (the app's 0.22 s slide away) no longer catches the next tap. */
+.pa .m-sheet-wrap.out { pointer-events: none; }
+/* Toasts here stay up long enough to read (up to 7 s, the app's are 3 s), so taps pass through
+   them to the header they cover; they have nothing to tap. */
+.pa .toast { pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pa .toast, .pa .toast.removing { animation: none; }
+}

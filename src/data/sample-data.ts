@@ -57,7 +57,7 @@ export type { Lead, LeadType } from '../lib/logic';
 // ------------------------------------------------------------------ clock --
 
 /** The "today" every sample date hangs off. */
-export const DEMO_TODAY: ISODate = '2026-10-14';
+export const DEMO_TODAY: ISODate = '2026-12-17';
 
 /** DEMO_TODAY + `offset` days. */
 export function demoDate(offset: number): ISODate {

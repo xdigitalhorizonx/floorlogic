@@ -1,12 +1,18 @@
 ---
 // The phone app, Caspar, Google Calendar and Dialpad (owner, 2026-10-15: advertise all four;
 // market Caspar by name, never as AI). Each line is checked against the current app
-// (docs/app-inventory-2026-10.md §2.9-2.12). The phone in the middle is a real screenshot of the
-// app's /mobile Today screen, filmed offline with the fictional Pinyon Flooring data.
+// (docs/app-inventory-2026-10.md §2.9-2.12). The phone in the middle is the app's /mobile itself
+// (app commit 2f5ba24) on the fictional Pinyon Flooring data, drawn at build time: the page shows
+// its Calendar, and src/islands/phone-app.ts runs every other screen when the section comes near.
+// Anything that would save, send or call says what it does in the app instead.
 import { icon } from '../../lib/board/card-html';
+import { phoneShell } from '../../lib/phone-app/render';
+import '../../styles/phone-app.css';
+import '../../styles/phone-app-site.css';
 
+const phone = phoneShell();
 const left = [
-  { ic: 'mobile' as const, title: 'FloorLogic on your phone', body: 'Leads, customers and the full quote builder, with work orders and invoices to look up. Add it to your home screen.', note: 'For every rep, no app store' },
+  { ic: 'mobile' as const, title: 'FloorLogic on your phone', body: 'Leads, customers and the full quote builder, plus work orders, invoices and stock. Add it to your home screen.', note: 'For every rep, no app store' },
   { ic: 'sparkles' as const, title: 'Caspar', body: 'Talk the job through, or snap a photo of your paper quote sheet. Caspar fills in the quote builder for you to check and send.', note: 'On the phone and in the office' },
 ];
 const right = [
@@ -34,9 +40,20 @@ const right = [
       </ul>
       <figure class="road-phone reveal">
         <div class="road-device">
-          <img src="/img/app-phone-today-780.webp" srcset="/img/app-phone-today-780.webp 780w, /img/app-phone-today-1170.webp 1170w" sizes="(max-width: 700px) 70vw, 300px" width="780" height="1688" alt="The FloorLogic phone app's Today screen: open leads, quotes out, surveys coming up and new leads to call, with sample data." loading="lazy" decoding="async" />
+          <div class="pa-screen">
+            <div class="pa" data-pa="/phone-app/screens.json" inert>
+              <Fragment set:html={phone.sprite} />
+              <header class="m-hd" id="m-hd"><Fragment set:html={phone.header} /></header>
+              <div class="m-main" id="m-main" tabindex="-1"><Fragment set:html={phone.main} /></div>
+              <div class="m-foot" id="m-foot"></div>
+              <nav class="m-tabs" id="m-tabs" aria-label="Phone app sections"><Fragment set:html={phone.tabs} /></nav>
+              <div id="m-layer"></div>
+              <div class="toast-container" id="toast-container" aria-hidden="true"></div>
+              <p class="sr-only" data-pa-live aria-live="polite"></p>
+            </div>
+          </div>
         </div>
-        <figcaption>The phone app’s Today screen, with sample data.</figcaption>
+        <figcaption>The phone app, with sample data. Tap around.</figcaption>
       </figure>
       <ul class="road-col">
         {right.map((f, i) => (
@@ -58,7 +75,7 @@ const right = [
   .road-head h2 { margin: 14px 0 14px; text-wrap: balance; }
   .road-head .lead { margin-inline: auto; }
   /* Symmetric: two tiles, the phone, two tiles. */
-  .road-grid { display: grid; grid-template-columns: 1fr minmax(240px, 300px) 1fr; gap: clamp(24px, 4vw, 56px); align-items: center; }
+  .road-grid { display: grid; grid-template-columns: 1fr 380px 1fr; gap: clamp(24px, 4vw, 56px); align-items: center; }
   .road-col { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
   .road-tile { background: #fff; border-radius: var(--r-card); padding: 22px 22px 20px; box-shadow: 0 0 0 1px rgba(2,49,91,.07), var(--shadow-1); transition-delay: var(--d); }
   .road-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--ice-200); color: var(--navy-700); font-size: 20px; margin-bottom: 14px; }
@@ -66,13 +83,31 @@ const right = [
   .road-tile p { color: var(--grey-700); line-height: 1.55; }
   .road-tile .road-note { margin-top: 10px; font-size: var(--fs-micro); font-weight: 700; letter-spacing: .04em; color: var(--navy-700); }
   .road-phone { margin: 0; display: grid; justify-items: center; gap: 14px; }
-  .road-device { width: 100%; max-width: 300px; padding: 10px; border-radius: 46px; background: linear-gradient(180deg, #2c3441, #121821); box-shadow: 0 40px 80px -36px rgba(2,49,91,.55), 0 0 0 1px rgba(255,255,255,.06) inset; }
-  .road-device img { display: block; width: 100%; height: auto; border-radius: 37px; }
-  .road-phone figcaption { font-size: var(--fs-small); color: var(--grey-600); text-align: center; }
+  /* The phone's screen: true size (the app laid out at 360 px), never scaled. It keeps to the
+     height of the window so all of it is in view at once. */
+  .road-device {
+    --pa-w: 360px;
+    --pa-h: min(740px, max(560px, calc(100svh - 140px)));
+    padding: 10px; border-radius: 46px; background: linear-gradient(180deg, #2c3441, #121821);
+    box-shadow: 0 40px 80px -36px rgba(2,49,91,.55), 0 0 0 1px rgba(255,255,255,.06) inset;
+  }
+  /* Darker grey than the old caption: it sits in the phone's shadow, where grey-600 was 3.7:1. */
+  .road-phone figcaption { font-size: var(--fs-small); color: var(--grey-700); text-align: center; }
   @media (max-width: 980px) {
     .road-grid { grid-template-columns: 1fr 1fr; }
     .road-phone { grid-column: 1 / -1; order: -1; }
-    .road-device { max-width: 260px; }
   }
-  @media (max-width: 600px) { .road-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) {
+    .road-grid { grid-template-columns: 1fr; }
+    /* Phone first and as wide as the page: the frame runs to 2 px from each edge, so a 360 px
+       phone shows the app 344 px wide (the app itself at most 360). */
+    .road-phone { margin-inline: calc(-1 * var(--gutter)); }
+    .road-device { --pa-w: 100%; --pa-h: min(700px, max(480px, calc(100svh - 150px))); box-sizing: border-box; width: calc(100% - 4px); max-width: 372px; padding: 6px; border-radius: 44px; }
+    .pa-screen { border-radius: 38px; }
+  }
 </style>
+
+<script>
+  import { whenNear } from '../../lib/when-near';
+  whenNear('[data-pa]', () => import('../../islands/phone-app').then((m) => m.initPhoneApp()));
+</script>

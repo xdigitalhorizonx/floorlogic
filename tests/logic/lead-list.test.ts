@@ -4,9 +4,13 @@ import {
   lastTouch, listCtx, nextSort, noteByline, phoneLeadSub, phoneNextStep, phoneStageTap, pickSelected, pipelineStats, quickAddMissing, quickAddToast,
   quickAddValues, surveyQuickDays, whenDay, withNote, type ListLead,
 } from '../../src/lib/logic';
+import { DEMO_TODAY, demoDate } from '../../src/data/sample-data';
 import { listCounters, listLeads, listQuotes, listReps } from '../fixtures/sample-leads';
 
-const TODAY = '2026-10-14';
+/** The sample data's "today": every sample date hangs off it. */
+const TODAY = DEMO_TODAY;
+/** A fixed day for the pure date rules (labels, notes, the survey week). */
+const DAY = '2026-10-14';
 const ctx = listCtx(TODAY, listReps, listQuotes);
 const byNum = (n: string) => listLeads.find((l) => l.number === n)!;
 
@@ -22,7 +26,7 @@ describe('the Leads list as it opens, on the sample data', () => {
     expect(listQuotes).toEqual([{ id: 'qt-330', leadId: 'ld-16', number: 'QT-330', total: 7571.93, status: 'sent', createdAt: TODAY }]);
   });
   it('Meadowbrook\'s follow-up is two days late; the stats line', () => {
-    expect(byNum('LD-059').followUpDate).toBe('2026-10-12');
+    expect(byNum('LD-059').followUpDate).toBe(demoDate(-2));
     expect(pipelineStats(listLeads, TODAY)).toEqual({ activeCount: 9, overdueFU: 1, stale: 0, avgDays: 1, winRate: 0, approved: 0, lost: 0, total: 9 });
   });
   it('addresses are cities: the site never shows a street', () => {
@@ -84,10 +88,10 @@ describe('the list', () => {
   });
   it('Last Touch, and the words for it', () => {
     expect(lastTouch(byNum('LD-051'))).toEqual({ day: TODAY, what: 'Created' });
-    expect(lastTouch(byNum('LD-052'))).toEqual({ day: '2026-10-13', what: 'Created' }); // came in and changed stage the same day
-    expect(lastTouch(byNum('LD-053'))).toEqual({ day: '2026-10-13', what: 'Stage changed' });
-    expect(lastTouch(withNote(byNum('LD-052'), 'x', '2026-10-14', 'D'))).toEqual({ day: TODAY, what: 'Note logged' });
-    expect(['2026-10-14', '2026-10-13', '2026-10-10', '2026-09-29', '2026-06-01', '2025-01-01', ''].map((d) => agoLabel(d, TODAY))).toEqual(['Today', 'Yesterday', '4d ago', '2w ago', '5mo ago', '1y ago', '—']);
+    expect(lastTouch(byNum('LD-052'))).toEqual({ day: demoDate(-1), what: 'Created' }); // came in and changed stage the same day
+    expect(lastTouch(byNum('LD-053'))).toEqual({ day: demoDate(-1), what: 'Stage changed' });
+    expect(lastTouch(withNote(byNum('LD-052'), 'x', TODAY, 'D'))).toEqual({ day: TODAY, what: 'Note logged' });
+    expect(['2026-10-14', '2026-10-13', '2026-10-10', '2026-09-29', '2026-06-01', '2025-01-01', ''].map((d) => agoLabel(d, DAY))).toEqual(['Today', 'Yesterday', '4d ago', '2w ago', '5mo ago', '1y ago', '—']);
     expect(['Dev & Anjali Prasad', 'Meadowbrook Villas HOA', '42', ''].map(initials)).toEqual(['DP', 'MH', '#', '#']);
   });
 });
@@ -99,9 +103,9 @@ describe('notes since 2026-10-15: date · time · who', () => {
     expect(noteByline({ text: 'x', date: '2026-10-14T22:07:00.000Z' })).toBe('Oct 14, 2026 · 3:07 PM');
   });
   it('a note added now gets the sample\'s day at the shop\'s time of day', () => {
-    expect(demoNoteInstant(TODAY, new Date('2026-10-16T22:07:30Z'))).toBe('2026-10-14T22:07:30.000Z'); // 3:07 PM PDT
-    expect(demoNoteInstant(TODAY, new Date('2026-12-20T06:30:00Z'))).toBe('2026-10-15T05:30:00.000Z'); // 10:30 PM PST → 10:30 PM PDT on Oct 14
-    expect(noteByline({ text: 'x', date: demoNoteInstant(TODAY, new Date('2026-12-20T06:30:00Z')), userName: 'D' })).toBe('Oct 14, 2026 · 10:30 PM · D');
+    expect(demoNoteInstant(DAY, new Date('2026-10-16T22:07:30Z'))).toBe('2026-10-14T22:07:30.000Z'); // 3:07 PM PDT
+    expect(demoNoteInstant(DAY, new Date('2026-12-20T06:30:00Z'))).toBe('2026-10-15T05:30:00.000Z'); // 10:30 PM PST → 10:30 PM PDT on Oct 14
+    expect(noteByline({ text: 'x', date: demoNoteInstant(DAY, new Date('2026-12-20T06:30:00Z')), userName: 'D' })).toBe('Oct 14, 2026 · 10:30 PM · D');
   });
   it('the note goes on the end; an empty one is not added', () => {
     const l = withNote(withNote(byNum('LD-051'), 'first', '2026-10-14', 'D'), '  ', '2026-10-14', 'D');
@@ -112,9 +116,9 @@ describe('notes since 2026-10-15: date · time · who', () => {
 describe('the phone app\'s Leads screens', () => {
   it('the line under a name', () => {
     expect(phoneLeadSub(byNum('LD-051'), TODAY)).toBe('LVP — main floor (~900 SqFt) · Phone · today');
-    expect(phoneLeadSub(byNum('LD-054'), TODAY)).toBe('Survey Fri, Oct 16 · Reno');
+    expect(phoneLeadSub(byNum('LD-054'), TODAY)).toBe('Survey Sat, Dec 19 · Reno');
     expect(phoneLeadSub(byNum('LD-056'), TODAY)).toBe('Follow up Tomorrow · LVP — great room + kitchen');
-    expect(phoneLeadSub(byNum('LD-059'), TODAY)).toBe('Follow up Mon, Oct 12 · Carpet — common areas');
+    expect(phoneLeadSub(byNum('LD-059'), TODAY)).toBe('Follow up Tue, Dec 15 · Carpet — common areas');
   });
   it('the ribbon: Survey opens the date sheet; back to New from a scheduled survey clears it', () => {
     expect(phoneStageTap(byNum('LD-051'), 'site_survey_scheduled')).toEqual({ kind: 'surveySheet' });
@@ -124,13 +128,13 @@ describe('the phone app\'s Leads screens', () => {
   });
   it('the next step by stage', () => {
     expect(phoneNextStep(byNum('LD-051'), TODAY, [])).toMatchObject({ title: 'Schedule the site survey', text: 'Call Hannah and pick a day to measure.', buttons: [{ label: 'Pick a date', primary: true }] });
-    expect(phoneNextStep(byNum('LD-054'), TODAY, [])).toMatchObject({ title: 'Site survey Fri, Oct 16', text: 'Reno, NV', buttons: [{ label: 'Start quote' }, { label: 'Reschedule' }] });
+    expect(phoneNextStep(byNum('LD-054'), TODAY, [])).toMatchObject({ title: 'Site survey Sat, Dec 19', text: 'Reno, NV', buttons: [{ label: 'Start quote' }, { label: 'Reschedule' }] });
     expect(phoneNextStep(byNum('LD-057'), TODAY, [])).toMatchObject({ title: 'Build the quote', buttons: [{ label: 'Build quote' }] });
-    expect(phoneNextStep(byNum('LD-059'), TODAY, [])).toMatchObject({ title: 'Follow up — due Mon, Oct 12', late: true, buttons: [{ label: 'Change date', primary: false }] });
+    expect(phoneNextStep(byNum('LD-059'), TODAY, [])).toMatchObject({ title: 'Follow up — due Tue, Dec 15', late: true, buttons: [{ label: 'Change date', primary: false }] });
     expect(phoneNextStep({ ...byNum('LD-059'), status: 'lost' }, TODAY, [])).toBeNull();
   });
   it('the survey sheet\'s week and whenDay', () => {
-    expect(surveyQuickDays(TODAY).map((d) => `${d.small} ${d.big}`)).toEqual(['Today 14', 'Thu 15', 'Fri 16', 'Sat 17', 'Sun 18', 'Mon 19', 'Tue 20']);
-    expect(['2026-10-14', '2026-10-15', '2026-10-13', '2026-10-20', '2027-06-01'].map((d) => whenDay(d, TODAY))).toEqual(['Today', 'Tomorrow', 'Yesterday', 'Tue, Oct 20', 'Tue, Jun 1, 2027']);
+    expect(surveyQuickDays(DAY).map((d) => `${d.small} ${d.big}`)).toEqual(['Today 14', 'Thu 15', 'Fri 16', 'Sat 17', 'Sun 18', 'Mon 19', 'Tue 20']);
+    expect(['2026-10-14', '2026-10-15', '2026-10-13', '2026-10-20', '2027-06-01'].map((d) => whenDay(d, DAY))).toEqual(['Today', 'Tomorrow', 'Yesterday', 'Tue, Oct 20', 'Tue, Jun 1, 2027']);
   });
 });
