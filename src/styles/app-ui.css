@@ -47,8 +47,9 @@
 /* Primary: the app's gradient #2563EB → #1D4ED8 (white text 5.2:1). */
 .a-primary { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,.3); }
 .a-primary:hover:not(:disabled):not([aria-disabled='true']) { background: linear-gradient(135deg, #1d4ed8, #1e40af); box-shadow: 0 4px 12px rgba(37,99,235,.35); }
-/* Success: the app's green, one step darker so white text passes AA. */
-.a-success { background: #047857; color: #fff; box-shadow: 0 2px 8px rgba(16,185,129,.3); }
+/* Success: the app's green gradient #047857 → #065F46 (white text passes AA). Fixed app's
+   .btn-success (quote-money-fixes ecb6e08, pending push); was flat #047857. */
+.a-success { background: linear-gradient(135deg, #047857, #065f46); color: #fff; box-shadow: 0 2px 8px rgba(16,185,129,.3); }
 .a-success:hover:not(:disabled):not([aria-disabled='true']) { background: #065f46; }
 .a-warning { background: #b45309; color: #fff; }
 .a-warning:hover:not(:disabled):not([aria-disabled='true']) { background: #92400e; }

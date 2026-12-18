@@ -164,7 +164,9 @@ describe('the thread: LD-056 → QT-330 → WO-330 / IN-330 → job costing', ()
     expect([q.taxRate, q.taxCounty, q.totals.taxLabel]).toEqual([0.08265, 'Washoe County', 'Tax (8.265%)']);
     expect(q.paymentTerms).toBe('50% Deposit / 50% on Completion');
     expect(q.totalsAtSend).toMatchObject({ subtotal: 7195.79, tax: 376.14, total: 7571.93 });
-    expect(q.depositAtSend).toBe(3785.96);
+    // Fixed app: 50% of the stored total in cents ($7,571.93) → $3,785.97. The October / 355eda6 app
+    // took 50% of $7,571.9265 → $3,785.96 (the parity test checks that against the app's builder).
+    expect(q.depositAtSend).toBe(3785.97);
     expect(q.selection).toEqual({ pickOne: { 0: 'mat-1' }, optional: [2] });
     expect(q.totals).toMatchObject({ materials: 5331.27, labor: 2852.8, subtotal: 8184.07, tax: 440.63, total: 8624.7 });
     expect(q.deposit).toBe(4312.35);

@@ -19,6 +19,12 @@
  *                    'withTax'    355eda6: (grand incl. tax − cost) / grand (62.3% · $1,807.79).
  *   sectionSubtotal  'preTax'     a section's subtotal is pre-tax; tax shows once, in the totals.
  *                    'withTax'    355eda6: a per-section Sales Tax row and a subtotal with tax.
+ *   rounding         'cents'      fixed app (quote-money-fixes ecb6e08, pending push): `cents()` rounds the
+ *                                 15-digit form (Math.round(Number(x.toPrecision(15)) * 100) / 100);
+ *                                 a document's tax = cents(materials × rate) and its stored total =
+ *                                 cents(subtotal + tax) — IN-5981 stores 2901.93.
+ *                    'round2'     355eda6: tax = round2(materials × rate), stored total = subtotal + tax
+ *                                 left unrounded (IN-5981 stored 2901.9300000000003).
  *
  * The same switches drive the "Quote a job" module (bottom of this file) and the Work order,
  * Invoice and Job costing tabs, so flipping one changes every screen that shows that number.
@@ -32,6 +38,7 @@ export interface MoneyRules {
   laborZeroQty: 'zero' | 'one';
   margin: 'preTax' | 'withTax';
   sectionSubtotal: 'preTax' | 'withTax';
+  rounding: 'cents' | 'round2';
 }
 
 /** The fixed app (provisional until it ships). */
@@ -41,6 +48,7 @@ export const MONEY_RULES: Readonly<MoneyRules> = Object.freeze({
   laborZeroQty: 'zero',
   margin: 'preTax',
   sectionSubtotal: 'preTax',
+  rounding: 'cents',
 });
 
 /** What landmark-flooring-app 355eda6 did — for tests and quick reverts. */
@@ -50,7 +58,30 @@ export const MONEY_RULES_355EDA6: Readonly<MoneyRules> = Object.freeze({
   laborZeroQty: 'one',
   margin: 'withTax',
   sectionSubtotal: 'withTax',
+  rounding: 'round2',
 });
+
+/**
+ * The fixed app's `cents()`: round the 15-significant-digit form to the cent, so float noise
+ * (1.005 held as 1.00499…, 2901.9300000000003) can't tip the cent. Fixed app, quote-money-fixes
+ * ecb6e08 (pending push).
+ */
+export function cents(x: unknown): number {
+  const n = num(x);
+  return Math.round(Number(n.toPrecision(15)) * 100) / 100;
+}
+
+/** A document's sales tax in cents: cents(materials × rate) (fixed), round2 (355eda6). */
+export function docTax(materials: number, rate: number, rules: MoneyRules = MONEY_RULES): number {
+  const t = num(materials) * num(rate);
+  return rules.rounding === 'cents' ? cents(t) : round2(t);
+}
+
+/** A document's stored total: cents(subtotal + tax) (fixed); 355eda6 left the sum unrounded. */
+export function docTotal(subtotal: number, tax: number, rules: MoneyRules = MONEY_RULES): number {
+  const t = num(subtotal) + num(tax);
+  return rules.rounding === 'cents' ? cents(t) : t;
+}
 
 /**
  * The invoice total that due now is worked from on screen. `stored` is the saved total
@@ -120,8 +151,8 @@ export function fixedLaborQty(l: Pick<QuoteLabor, 'quantity'>, rules: MoneyRules
 }
 
 /** The rule set computeQuoteTotals / approveQuote take, for the given money rules. */
-export function laborRuleFor(rules: MoneyRules = MONEY_RULES): { laborQty: (l: Pick<QuoteLabor, 'quantity'>) => number } {
-  return { laborQty: (l) => fixedLaborQty(l, rules) };
+export function laborRuleFor(rules: MoneyRules = MONEY_RULES): { laborQty: (l: Pick<QuoteLabor, 'quantity'>) => number; money: MoneyRules } {
+  return { laborQty: (l) => fixedLaborQty(l, rules), money: rules };
 }
 
 /** The labor rule under MONEY_RULES (what the site draws). */

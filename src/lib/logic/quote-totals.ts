@@ -59,6 +59,7 @@ import { invoiceDueDate } from './document-dates';
 import { convertLeadOnQuoteApproval, type Lead } from './lead-pipeline';
 import { formatDocNumber, num, round2 } from './money';
 import { DEFAULT_TAX, materialsTax, taxLabel } from './tax';
+import { cents, docTax, docTotal, MONEY_RULES, type MoneyRules } from './money-rules';
 
 export type SectionKind = 'required' | 'optional' | 'pickOne';
 export type RowKey = `mat-${number}` | `lab-${number}`;
@@ -235,10 +236,13 @@ export interface QuoteTotals extends QuoteFigures {
  */
 export interface LaborRule {
   laborQty?: (l: Pick<QuoteLabor, 'quantity'>) => number;
+  /** Money rules for the tax / stored-total rounding (default MONEY_RULES). */
+  money?: MoneyRules;
 }
 
 export function computeQuoteTotals(quote: QuoteMoneyInput, picks?: QuotePicks, rule?: LaborRule): QuoteTotals {
   const lq = rule?.laborQty ?? laborQty;
+  const money = rule?.money ?? MONEY_RULES;
   const rate = num(quote.taxRate);
   const exempt = !!quote.taxExempt;
   const picked = new Set(picks?.optional ?? []);
@@ -274,15 +278,17 @@ export function computeQuoteTotals(quote: QuoteMoneyInput, picks?: QuotePicks, r
   const subtotal = mat + lab;
   const tax = materialsTax(mat, rate, exempt);
   const total = subtotal + tax;
-  const taxCents = round2(tax);
+  // Fixed app: tax and total go through cents() (MONEY_RULES.rounding); 355eda6 used round2 and
+  // stored subtotal + tax unrounded.
+  const taxCents = money.rounding === 'cents' ? cents(tax) : round2(tax);
   const cost = matCost + labCost;
   // Optional sections already picked are inside `total`; totalIfAll adds the rest.
   const unpickedOptional = sections.filter((s) => s.kind === 'optional' && !s.counted).reduce((a, s) => a + s.total, 0);
   const appProfit = total - cost;
   return {
-    materials: round2(mat), labor: round2(lab), subtotal: round2(subtotal), tax: taxCents, total: round2(subtotal + taxCents),
+    materials: round2(mat), labor: round2(lab), subtotal: round2(subtotal), tax: taxCents, total: money.rounding === 'cents' ? cents(subtotal + taxCents) : round2(subtotal + taxCents),
     raw: { materials: mat, labor: lab, subtotal, tax, total },
-    invoiceTotal: subtotal + taxCents,
+    invoiceTotal: docTotal(subtotal, taxCents, money),
     cost: { materials: matCost, labor: labCost, total: cost },
     taxRate: rate, taxExempt: exempt, taxLabel: taxLabel(rate, exempt),
     sections,
@@ -297,8 +303,8 @@ export function computeQuoteTotals(quote: QuoteMoneyInput, picks?: QuotePicks, r
  * (`_mqTotals`, main L16243): optional sections stay out, tax rounded first,
  * then total = round2(subtotal + tax).
  */
-export function storedQuoteTotals(quote: QuoteMoneyInput): { subtotal: number; tax: number; total: number } {
-  const t = computeQuoteTotals(quote);
+export function storedQuoteTotals(quote: QuoteMoneyInput, rule?: LaborRule): { subtotal: number; tax: number; total: number } {
+  const t = computeQuoteTotals(quote, undefined, rule);
   return { subtotal: t.subtotal, tax: t.tax, total: t.total };
 }
 
@@ -443,6 +449,7 @@ export function approveQuote(
   rule?: LaborRule,
 ): ApprovedQuote {
   const lq = rule?.laborQty ?? laborQty;
+  const money = rule?.money ?? MONEY_RULES;
   const suffix = String(quote.number).replace('QT-', '');
   const n = parseInt(suffix, 10) || 0;
   const woNumber = 'WO-' + suffix;
@@ -469,8 +476,10 @@ export function approveQuote(
   // Σ labor (`snapInv`, main L12413) — that is the stored subtotal.
   const sub = matSub + labSub;
   const rate = quote.taxExempt ? 0 : (quote.taxRate ?? DEFAULT_TAX.rate);
-  const tax = round2(matSub * rate);
-  const total = sub + tax;
+  // Fixed app (quote-money-fixes ecb6e08, pending push): tax = cents(materials × rate) and the stored
+  // total = cents(subtotal + tax). 355eda6: round2 tax, total left as the unrounded sum.
+  const tax = docTax(matSub, rate, money);
+  const total = docTotal(sub, tax, money);
   return {
     // `_woFlattenLines`: the work order gets the lines without the bundle headings.
     workOrder: { number: woNumber, status: 'order_materials', materials: chosen.materials.filter((c) => !c.line.isBundle), labors: chosen.labors, createdAt: today },
