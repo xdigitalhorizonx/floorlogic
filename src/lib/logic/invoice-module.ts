@@ -226,6 +226,11 @@ export function ivmBreakdown(d: IvmData, s: IvmState): IvmBreakRow[] {
 
 // ----------------------------------------------------------------- paper --
 
+/** The Paid row: "-$1,450.97" once money is in, "$0.00" before (never "-$0.00"). */
+export function paidLine(paid: number): string {
+  return paid > 0.005 ? `-${fmtMoney(paid)}` : fmtMoney(0);
+}
+
 export interface IvmPaperDue { paid: string; split: boolean; bal: string; owe: boolean; dueNow: string; note: string; showAdj: boolean; adjTag: string }
 
 /** The paper's rows under TOTAL (`_ibDueRowsHTML` + `_ibDueAdjRowHTML`). */
@@ -233,7 +238,7 @@ export function ivmPaperDue(d: IvmData, s: IvmState): IvmPaperDue {
   const due = ivmDue(d, s);
   const bal = ivmBalNow(d, s);
   return {
-    paid: `-${fmtMoney(ivmPaid(s))}`,
+    paid: paidLine(ivmPaid(s)),
     split: due.split,
     bal: fmtMoney(bal),
     owe: due.split ? due.dueNow > 0.005 : bal > 0.005,
@@ -342,7 +347,7 @@ export function ivmPhoneTotals(d: IvmData, s: IvmState): IvmPhoneTotals {
   return {
     tax: fmtMoney(d.materials * d.taxRate),
     total: fmtMoney(ivmScreenTotal(d)),
-    paid: `-${fmtMoney(s.payments.reduce((a, p) => a + (Number(p.amount) || 0), 0))}`,
+    paid: paidLine(s.payments.reduce((a, p) => a + (Number(p.amount) || 0), 0)),
     split: due.split,
     bal: fmtMoney(ivmBalNow(d, s)),
     dueNow: fmtMoney(due.dueNow),

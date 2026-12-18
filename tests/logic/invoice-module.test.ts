@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chain } from '../../src/data/sample-data';
 import { addDays, dueNowTotal, MONEY_RULES_355EDA6, PaymentTerms } from '../../src/lib/logic';
+import { paidLine } from '../../src/lib/logic/invoice-module';
 import { invoiceData as d } from '../../src/data/modules/invoice';
 import {
   ivmInitialState, ivmHeadDue, ivmPaperDue, ivmPhonePay, ivmPhoneTotals, ivmPhoneDue, ivmTakeView, ivmSetDueNow, ivmDueNowToast,
@@ -57,14 +58,14 @@ describe('Get paid — start (unpaid, right after the convert)', () => {
   const s = ivmInitialState(d);
   it('the fixed app: header and paper ask $1,450.97 now, one rounding rule everywhere', () => {
     expect(ivmHeadDue(d, s)).toEqual({ cap: 'Due Now', amount: '$1,450.97', big: true, tone: 'due', sub: 'balance $2,901.93 · of $2,901.93' });
-    expect(ivmPaperDue(d, s)).toMatchObject({ paid: '-$0.00', split: true, bal: '$2,901.93', dueNow: '$1,450.97', owe: true, note: '50% deposit — remaining $1,450.96 due upon completion', showAdj: true, adjTag: '' });
+    expect(ivmPaperDue(d, s)).toMatchObject({ paid: '$0.00', split: true, bal: '$2,901.93', dueNow: '$1,450.97', owe: true, note: '50% deposit — remaining $1,450.96 due upon completion', showAdj: true, adjTag: '' });
     expect(ivmUpfront(d, s)).toBe('→ $1,450.97 due upfront');
     expect(ivmStatus(d, s)).toBe('unpaid');
   });
   it('the customer page computes the same due as the chain, and the card is charged the same', () => {
     expect(ivmPhoneDue(d, s)).toEqual(chain.invoice.dueNow.created.screen);
     expect(ivmPaperDue(d, s).note).toBe(chain.invoice.dueNow.created.screenNote);
-    expect(ivmPhoneTotals(d, s)).toEqual({ tax: '$93.67', total: '$2,901.93', paid: '-$0.00', split: true, bal: '$2,901.93', dueNow: '$1,450.97', note: '50% deposit — remaining $1,450.96 due upon completion' });
+    expect(ivmPhoneTotals(d, s)).toEqual({ tax: '$93.67', total: '$2,901.93', paid: '$0.00', split: true, bal: '$2,901.93', dueNow: '$1,450.97', note: '50% deposit — remaining $1,450.96 due upon completion' });
     expect(ivmPhonePay(d, s)).toEqual({ kind: 'card', dueNow: '$1,450.97', note: '50% deposit — remaining $1,450.96 due upon completion', charge: 1450.97 });
   });
   it('one switch in money-rules.ts puts back 355eda6 (the golden $1,450.96)', () => {
@@ -228,5 +229,13 @@ describe('Get paid — Take Payment rules (rounding, overpaying, the story clock
     expect(d.checkNumber).toBe('2318');
     // Never back: a clock already past the day stays put.
     expect(ivmStepAge(d, at(s0, 20), 'deposit')).toBe(20);
+  });
+});
+
+describe('Get paid — the Paid row never reads -$0.00', () => {
+  it('shows $0.00 before any payment and a minus once money is in', () => {
+    expect(paidLine(0)).toBe('$0.00');
+    expect(paidLine(0.001)).toBe('$0.00');
+    expect(paidLine(1450.97)).toBe('-$1,450.97');
   });
 });
