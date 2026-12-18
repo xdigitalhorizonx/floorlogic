@@ -559,7 +559,7 @@ function initOne(root: HTMLElement): void {
         <div class="ivm-tp-strip"><div class="ivm-tp-strip-t"><div><strong>Due now: <span class="num" data-tp-due>${fmtMoney(v.dueNow)}</span></strong> <span class="ivm-tp-dot">·</span> Balance <span class="num">${fmtMoney(v.bal)}</span></div><div class="ivm-tp-note">${esc(v.note)}</div></div>${v.split ? `<div class="ivm-tp-quick"><button type="button" class="a-btn a-outline a-btn-sm" data-tp-set="${v.dueNow}">Due now</button><button type="button" class="a-btn a-outline a-btn-sm" data-tp-set="${v.bal}">Full balance</button></div>` : ''}</div>
         <div class="a-tabs ivm-tp-tabs" role="tablist" aria-label="How the payment is taken"><button type="button" class="a-tab ivm-tp-tab" role="tab" id="ivm-tab-rec" aria-selected="true" aria-controls="ivm-pane-rec" data-tp-tab="rec">📝 Record Payment</button><button type="button" class="a-tab ivm-tp-tab" role="tab" id="ivm-tab-card" aria-selected="false" aria-controls="ivm-pane-card" data-tp-tab="card" tabindex="-1">💳 Charge Card</button></div>
         <div id="ivm-pane-rec" role="tabpanel" aria-labelledby="ivm-tab-rec" class="ivm-tp-pane">
-        <div class="a-field"><label for="ivm-tp-amt">Amount</label><input class="a-input num" id="ivm-tp-amt" type="number" step="0.01" min="0" inputmode="decimal" value="${v.amount.toFixed(2)}"></div>
+        <div class="a-field"><label for="ivm-tp-amt">Amount</label><input class="a-input num" id="ivm-tp-amt" type="number" step="0.01" min="0" max="${Math.max(0, v.bal).toFixed(2)}" inputmode="decimal" value="${v.amount.toFixed(2)}" aria-describedby="ivm-tp-err"><p class="ivm-tp-err" id="ivm-tp-err" role="alert" hidden></p></div>
         <div class="a-field"><label for="ivm-tp-method">Method</label><select class="a-select" id="ivm-tp-method">${methods}</select></div>
         <div class="a-field" data-tp-chk hidden><label for="ivm-tp-chk">Check #</label><input class="a-input" id="ivm-tp-chk" type="text" placeholder="e.g. 1042" autocomplete="off"></div>
         <div class="a-field"><label for="ivm-tp-date">Date</label><input class="a-input" id="ivm-tp-date" type="date" value="${ivmToday(d, s)}"></div>
@@ -575,6 +575,8 @@ function initOne(root: HTMLElement): void {
     const method = box.querySelector<HTMLSelectElement>('#ivm-tp-method')!;
     const chkRow = box.querySelector<HTMLElement>('[data-tp-chk]')!;
     const saveBtn = box.querySelector<HTMLButtonElement>('[data-tp-save]')!;
+    const errEl = box.querySelector<HTMLElement>('#ivm-tp-err')!;
+    amtIn.addEventListener('input', () => { if (!errEl.hidden) { errEl.hidden = true; errEl.textContent = ''; amtIn.removeAttribute('aria-invalid'); } });
     amtIn.focus({ preventScroll: true });
     amtIn.select();
     // payToggleCheckNo: the Check # field shows only for a check.
@@ -612,7 +614,7 @@ function initOne(root: HTMLElement): void {
       const amt = paymentAmount(amtIn.value);
       if (amt === null) { warn(ENTER_VALID_AMOUNT); return; }
       const over = ivmOverpayRefusal(d, s, amt);
-      if (over) { warn(over); return; }
+      if (over) { errEl.textContent = over; errEl.hidden = false; amtIn.setAttribute('aria-invalid', 'true'); amtIn.focus(); amtIn.select(); return; }
       const chk = box.querySelector<HTMLInputElement>('#ivm-tp-chk')!.value.trim();
       const day = box.querySelector<HTMLInputElement>('#ivm-tp-date')!.value as ISODate;
       const pay: IvmPay = { amount: amt, method: method.value, date: day || ivmToday(d, s) };

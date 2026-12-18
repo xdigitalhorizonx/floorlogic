@@ -127,7 +127,7 @@ export const ivmPayStep = (s: IvmState): IvmStep => (s.payments.length ? 'balanc
 export function ivmOverpayRefusal(d: IvmData, s: IvmState, amount: number): string | null {
   const bal = Math.max(0, ivmBalNow(d, s));
   if (bal <= 0.005) return `${d.number} is paid in full — there is nothing left to pay.`;
-  return amount > bal + 0.005 ? `That is more than the ${fmtMoney(bal)} balance on ${d.number}.` : null;
+  return amount > bal + 0.005 ? `That's more than the ${fmtMoney(bal)} balance.` : null;
 }
 /** Noon UTC on that day (the dataset's `demoNowMs`), so the maths never depends on the viewer's zone. */
 export const ivmNowMs = (d: IvmData, s: IvmState): number => Date.parse(`${ivmToday(d, s)}T12:00:00Z`);

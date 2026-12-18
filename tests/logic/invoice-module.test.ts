@@ -207,7 +207,8 @@ describe('Get paid — Take Payment rules (rounding, overpaying, the story clock
     const { s1 } = story();
     const bal = ivmTakeView(d, s1).bal;
     expect(ivmOverpayRefusal(d, s1, bal)).toBeNull();
-    expect(ivmOverpayRefusal(d, s1, bal + 0.01)).toContain(`more than the ${fmtMoney(bal)} balance`);
+    expect(ivmOverpayRefusal(d, s1, bal + 0.01)).toBe(`That's more than the ${fmtMoney(bal)} balance.`);
+    expect(ivmOverpayRefusal(d, s1, 2000)).toBe(`That's more than the ${fmtMoney(bal)} balance.`);
     const rows = ivmBreakdown(d, s3);
     const due = rows.find((r) => r.label === 'Balance Due' || r.label === 'Balance')!;
     expect(due.value).toBe('$0.00');
