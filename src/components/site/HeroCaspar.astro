@@ -8,19 +8,25 @@
 import TrialCapture from './TrialCapture.astro';
 import { HERO_CASPAR as H, heroCasparSummary as SR, type Part } from '../../data/hero-caspar';
 import { lucide } from '../../lib/lucide';
+import { ICONS as APP_ICONS } from '../../lib/phone-app/icons';
 
 const parts = (p: Part[]) => p.map((x) => (typeof x === 'string' ? { t: x, b: false } : { t: x.b, b: true }));
 // What Dale says firms up word by word during the replay, like the app's live transcript.
 const words = (p: Part[]) => p.map((x) => (typeof x === 'string' ? x : x.b)).join('').split(' ');
 const steps = JSON.stringify(H.steps);
+// The app's tab bar today (mobile.js tabsHtml, as the live phone in "On the road" draws it):
+// Operations, Clients (new leads on its badge), +, Projects, Caspar. The three with menus carry
+// the app's small caret.
 const tabs = [
-  { icon: 'sun', label: 'Today' },
-  { icon: 'inbox', label: 'Leads', badge: H.newLeads },
+  { icon: 'warehouse', label: 'Operations', menu: true },
+  { icon: 'users', label: 'Clients', menu: true, badge: H.newLeads },
   { icon: 'plus', label: '' },
-  { icon: 'users', label: 'Customers' },
-  { icon: 'folder', label: 'Projects' },
+  { icon: 'folder', label: 'Projects', menu: true },
   { icon: 'sparkles', label: 'Caspar', on: true },
 ] as const;
+/** One of the app's own icons (src/lib/phone-app/icons.ts), drawn like lucide(). */
+const appIcon = (name: string, size: number, stroke = 2, cls = '') =>
+  `<svg${cls ? ` class="${cls}"` : ''} xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${APP_ICONS[name] ?? ''}</svg>`;
 ---
 <section class="hc" aria-labelledby="hero-title">
   <div class="hc-in">
@@ -94,8 +100,8 @@ const tabs = [
               <span class:list={[t.icon === 'plus' && 'hc-tab-new', 'on' in t && t.on && 'on']}>
                 {t.icon === 'plus'
                   ? <i><Fragment set:html={lucide('plus', 20, 2.4)} /></i>
-                  : <Fragment set:html={lucide(t.icon, 18, 'on' in t && t.on ? 2.4 : 2)} />}
-                {t.label && <span class="hc-tab-l">{t.label}</span>}
+                  : <Fragment set:html={appIcon(t.icon, 18, 'on' in t && t.on ? 2.4 : 2)} />}
+                {t.label && <span class="hc-tab-l">{t.label}{'menu' in t && t.menu && <Fragment set:html={appIcon('chevron-up', 8, 2.6, 'hc-tab-caret')} />}</span>}
                 {'badge' in t && t.badge ? <em>{t.badge}</em> : null}
               </span>
             ))}
@@ -290,11 +296,12 @@ const tabs = [
   .hc-pause:focus-visible { outline: 3px solid var(--dot); outline-offset: 2px; }
   .hc-pause-i { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
   .hc-pause:not([data-paused]) [data-i='play'], .hc-pause[data-paused] [data-i='pause'] { visibility: hidden; }
-  .hc-tabs { flex: none; display: grid; grid-template-columns: repeat(6, 1fr); align-items: end; height: 54px; padding: 0 4px 8px; background: #fff; border-top: 1px solid #e5e7eb;
+  .hc-tabs { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); align-items: end; height: 54px; padding: 0 4px 8px; background: #fff; border-top: 1px solid #e5e7eb;
     font: 600 8.5px/1 var(--font-app); color: #5f6672; text-align: center; }
   .hc-tabs > span { position: relative; display: grid; justify-items: center; gap: 3px; }
   .hc-tabs > span.on { color: #0068bd; }
-  .hc-tab-l { white-space: nowrap; }
+  .hc-tab-l { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
+  .hc-tab-l .hc-tab-caret { opacity: .7; }
   .hc-tab-new i { display: grid; place-items: center; width: 36px; height: 36px; margin-top: -12px; border-radius: 12px; background: linear-gradient(145deg, #0074d3, #005ba8); color: #fff; box-shadow: 0 6px 12px -6px rgba(0,116,211,.9); }
   .hc-tabs em { position: absolute; top: -6px; left: 50%; margin-left: 3px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: #c02626; color: #fff; font: 700 9px/15px var(--font-app); font-style: normal; box-shadow: 0 0 0 2px #fff; }
 

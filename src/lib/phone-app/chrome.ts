@@ -70,3 +70,18 @@ export function dayAnnouncement(day: string, n: number | null, empty = ''): stri
   const d = day.trim(), rest = n != null && n > 0 ? n + ' item' + (n === 1 ? '' : 's') : empty.trim();
   return d && rest ? d + ' · ' + rest : d || rest;
 }
+
+/** What the phone remembers as you move around (the app's tab memory): where each screen was
+ *  scrolled to, and the filter each list was last on, so a tab opens its list as you left it. */
+export function navMemory() {
+  const list: Record<string, string> = {}, scroll: Record<string, number> = {};
+  const base = (key: string) => key.split(/[/?]/)[0];
+  return {
+    /** A screen was shown; `depth` 1 means it is the bottom of its tab (a list, not a page on it). */
+    shown(key: string, depth: number): void { if (depth === 1) list[base(key)] = key; },
+    /** The screen a tab opens: its list on the filter you left it on (if that screen exists). */
+    tabTarget(name: string, exists: (key: string) => boolean): string { const k = list[name]; return k && exists(k) ? k : name; },
+    saveScroll(key: string, y: number): void { scroll[key] = y; },
+    scrollOf(key: string): number { return scroll[key] || 0; },
+  };
+}

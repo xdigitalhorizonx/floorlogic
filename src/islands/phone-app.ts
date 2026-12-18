@@ -5,7 +5,7 @@
 // Anything that would save, send, call or leave the page says what it does in the app instead.
 // Behaviour follows mobile.js 2f5ba24 (M.go / M.tab / M.back, popMenu, sheet, searchTab, toast).
 import { calendarMain, shiftMonth, type Scope } from '../lib/phone-app/view';
-import { CAPTION, dayAnnouncement, menuHtml, payloadProblem, sheetHtml, sidewaysWheel } from '../lib/phone-app/chrome';
+import { CAPTION, dayAnnouncement, menuHtml, navMemory, payloadProblem, sheetHtml, sidewaysWheel } from '../lib/phone-app/chrome';
 import type { PhonePayload } from '../lib/phone-app/render';
 
 /** Back from a page opened straight from a tab goes to its list (mobile.js M.back). */
@@ -144,8 +144,8 @@ function run(root: HTMLElement, p: PhonePayload): void {
   let stack: string[] = ['calendar'];
   /** Where each screen was scrolled to (back to a page, back to a tab), and the filter each list
    *  was last on (a tab opens its list as you left it). */
-  const scrollMem: Record<string, number> = {}, listMem: Record<string, string> = {};
-  const remember = (key: string) => { if (stack.length === 1) listMem[baseName(key)] = key; };
+  const mem = navMemory();
+  const remember = (key: string) => mem.shown(key, stack.length);
   const cal = { month: p.today.slice(0, 7), sel: p.today, scope: 'company' as Scope };
   const layers: Layer[] = [];
   let csp: HTMLElement | null = null, cspOpener: HTMLElement | null = null;
@@ -191,14 +191,14 @@ function run(root: HTMLElement, p: PhonePayload): void {
    *  place in history (a filter). */
   function show(key: string, how: 'push' | 'tab' | 'back' | 'replace'): void {
     if (!p.screens[key]) return;
-    scrollMem[top()] = main.scrollTop;
+    mem.saveScroll(top(), main.scrollTop);
     closeAll();
     if (how === 'push') stack.push(key);
     else if (how === 'tab') stack = [key];
     else if (how === 'back') stack.pop();
     else stack[stack.length - 1] = key;
     remember(key);
-    paint(key, how === 'push' ? 0 : how === 'replace' ? main.scrollTop : scrollMem[key] || 0);
+    paint(key, how === 'push' ? 0 : how === 'replace' ? main.scrollTop : mem.scrollOf(key));
     if (how !== 'replace') {
       say(p.screens[key].n);
       main.focus({ preventScroll: true });
@@ -208,7 +208,7 @@ function run(root: HTMLElement, p: PhonePayload): void {
   const onList = (name: string) => stack.length === 1 && baseName(top()) === name;
   function tab(name: string): void {
     if (onList(name)) { closeAll(); main.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); return; }
-    show(listMem[name] && p.screens[listMem[name]] ? listMem[name] : name, 'tab');
+    show(mem.tabTarget(name, (k) => !!p.screens[k]), 'tab');
   }
   function back(): void {
     if (stack.length > 1) show(stack[stack.length - 2], 'back');
