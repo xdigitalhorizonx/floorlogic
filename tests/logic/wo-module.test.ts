@@ -3,7 +3,7 @@ import { workOrderData as d } from '../../src/data/modules/work-order';
 import { chain, shop } from '../../src/data/sample-data';
 import * as M from '../../src/lib/logic/wo-module';
 import { addDays, fmtWeekdayShort, fmtMoney, docMarginLine, MARK_PAID_TITLE, MARK_PAID_DISABLED_TITLE, MONEY_RULES_355EDA6 } from '../../src/lib/logic';
-import { renderWomPaper, renderWomHeader, renderWomTotalsCard, renderWomTasks, renderWomActions, renderWomClock } from '../../src/islands/wo-button';
+import { renderWomPaper, renderWomHeader, renderWomTotalsCard, renderWomTasks, renderWomActions, renderWomClock, renderWomBell } from '../../src/islands/wo-button';
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
@@ -121,11 +121,11 @@ describe('Run the install — the state machine', () => {
     expect(stop).toEqual({ date: chain.dates.installStart, label: `Skip to ${fmtWeekdayShort(chain.dates.installStart)} — install day` });
     const n4 = M.womGoTo(d, s, stop.date);
     expect(n4.join(' ')).toContain('"Job today" notice');
-    expect(M.womNotice(s)).toEqual({ kind: 'job-today', id: `job-today-${chain.dates.installStart}` });
+    expect(M.womNotice(d, s)).toMatchObject({ kind: 'job-today', id: `job-today-${chain.dates.installStart}`, title: `Job today: ${d.site.address}` });
     const st = M.womStart(d, s);
     expect(st.ok && st.toast).toBe(h[3]!.note);
     expect(s.status).toBe(h[3]!.status);
-    expect(M.womNotice(s)).toBeNull();
+    expect(M.womNotice(d, s)).toBeNull();
 
     // 5 · Mark Job Complete on the last install day: stock used, Final Invoice.
     M.womGoTo(d, s, M.womStepDay(d, s, 'complete'));
@@ -210,5 +210,75 @@ describe('Run the install — the state machine', () => {
     expect(M.womUsDate('')).toBe('');
     expect(M.womUnits(10, 'Carton')).toBe('10 Cartons');
     expect(M.womUnits(1, 'Carton')).toBe('1 Carton');
+  });
+});
+
+describe('Run the install — the bell and the schedule window', () => {
+  const ordered = () => {
+    const s = M.womInitialState(d);
+    M.womGoTo(d, s, M.womStepDay(d, s, 'order'));
+    const win = s.pos.map((_p, i) => M.womFreshPO(d, i, s.today));
+    M.womOrder(d, s, win, [0]);
+    return s;
+  };
+
+  it('lists the app notices: Schedule at Ready to Schedule, an upcoming job within 7 days, Job today', () => {
+    const s = ordered();
+    expect(s.status).toBe('ready_to_schedule');
+    expect(M.womNotice(d, s)).toMatchObject({ kind: 'job-needs-schedule', title: `Schedule: ${d.site.address}`, sub: `${d.customer.name} · ${d.wo} · materials ready` });
+    expect(text(renderWomBell(d, s))).toBe('🔔 1');
+    expect(renderWomBell(d, s)).toContain('aria-label="Notifications: 1 new — Schedule this job"');
+    M.womSchedule(d, s, { start: chain.dates.installStart, end: chain.dates.installEnd, crew: d.storyInstaller });
+    // Scheduled Tue Dec 22 on Fri Dec 18: 4 days out → the upcoming-job notice, with the crew.
+    expect(M.womNotice(d, s)).toMatchObject({ kind: 'job-scheduled', label: 'Upcoming job', title: `${d.site.address} — in 4 days`, sub: `${d.customer.name} · ${d.wo} · Ruben Ortiz` });
+    M.womGoTo(d, s, addDays(chain.dates.installStart, -1));
+    expect(M.womNotice(d, s)?.title).toBe(`${d.site.address} — tomorrow`);
+    M.womGoTo(d, s, chain.dates.installStart);
+    expect(M.womNotice(d, s)).toMatchObject({ kind: 'job-today', title: `Job today: ${d.site.address}` });
+  });
+
+  it('keeps quiet past 7 days out, and a dismissed notice stays dismissed until it changes', () => {
+    const s = ordered();
+    const far = addDays(s.today, 11);
+    M.womSchedule(d, s, { start: far, end: far, crew: d.storyInstaller });
+    expect(M.womNotice(d, s)).toBeNull();
+    expect(renderWomBell(d, s)).toContain('Notifications: none new');
+    M.womGoTo(d, s, addDays(far, -7));
+    const n = M.womNotice(d, s)!;
+    expect(n.title).toBe(`${d.site.address} — in 7 days`);
+    s.noticeDismissed = n.id;
+    expect(M.womNotice(d, s)).toBeNull();
+    M.womGoTo(d, s, addDays(far, -6));
+    expect(M.womNotice(d, s)?.title).toBe(`${d.site.address} — in 6 days`);
+  });
+
+  it('opens Schedule Install empty like the app; the story dates sit on the site task line instead', () => {
+    const s = ordered();
+    expect(s.start).toBe('');
+    expect(s.crew).toBe('');
+    const hint = M.womScheduleHint(d, s);
+    expect(hint).toContain(`${fmtWeekdayShort(chain.dates.installStart)} – ${fmtWeekdayShort(chain.dates.installEnd)} with Ruben Ortiz`);
+    M.womSchedule(d, s, { start: chain.dates.installStart, end: chain.dates.installEnd, crew: d.storyInstaller });
+    expect(M.womScheduleHint(d, s)).toBe('');
+  });
+
+  it('follows whatever valid dates are saved: install day, completion and the paid-out end', () => {
+    const s = ordered();
+    const start = addDays(chain.dates.installStart, 3);
+    const end = addDays(start, 1);
+    const sc = M.womSchedule(d, s, { start, end, crew: d.storyInstaller });
+    expect(sc.ok).toBe(true);
+    // The PO arrives first, then install day on the saved start.
+    M.womGoTo(d, s, M.womNextStop(d, s).date);
+    M.womReceive(d, s, 0);
+    expect(M.womNextStop(d, s)).toEqual({ date: start, label: `Skip to ${fmtWeekdayShort(start)} — install day` });
+    const n = M.womGoTo(d, s, start);
+    expect(n.join(' ')).toContain('"Job today" notice');
+    expect(M.womNotice(d, s)?.kind).toBe('job-today');
+    expect(M.womStart(d, s).ok).toBe(true);
+    M.womGoTo(d, s, M.womStepDay(d, s, 'complete'));
+    expect(s.today).toBe(end);
+    expect(M.womComplete(d, s).ok).toBe(true);
+    expect(s.status).toBe('final_invoice');
   });
 });

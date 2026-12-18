@@ -33,6 +33,8 @@ import {
 import type { CmBook, CmCost, CmPayment, CmRegister, CmPaySpecLine } from '../lib/logic/costing-module';
 import { iconSvg, withAppIcons } from '../data/modules/app-icons';
 import { appToaster } from '../data/modules/app-toast';
+import { openPayoutWindow, showCheckPreview } from './payout-window';
+import type { CheckInput } from '../lib/logic/check-preview';
 
 // ------------------------------------------------------------------ data --
 
@@ -56,6 +58,8 @@ export interface JcmData {
   scheduledDate: ISODate;
   rep: { name: string; rate: number };
   installer: { id: string; name: string };
+  /** Who is signed in (the payment window's "Recorded … by …"). */
+  user: string;
   people: Array<{ id: string; name: string }>;
   vendors: string[];
   supplies: JcmSupply[];
@@ -351,11 +355,6 @@ const BUCKETS: Record<BucketKey, { icon: string; label: string; adds: JobCostKin
   labor: { icon: '🔨', label: 'Labor', adds: ['contractor'] },
   other: { icon: '🔩', label: 'Supplies & other', adds: ['supply', 'other'] },
 };
-interface TpRow {
-  key: string; kind: 'labor' | 'other'; job: boolean; amount: number; estText: string; costIds: string[];
-  ticked: boolean; pre: boolean; removable: boolean; title: string; extra: string; description: string;
-}
-
 export function initJobCostingModules(): void {
   document.querySelectorAll<HTMLElement>('[data-jcm]').forEach(initOne);
 }
@@ -574,237 +573,52 @@ function initOne(root: HTMLElement): void {
   }
 
   // ---- the installer payout window (`openTechPaymentModal`, `_tpayRowHTML`, `saveTechPayment`) ----
+  // The same window the work order's "💰 Mark as Paid…" opens in "Run the install" (payout-window.ts).
   function openPayout(opts: { preselect: boolean; onlyCostIds?: string[] }): void {
     const person = d.installer;
     const book = s.book;
     const job = book.job;
-    const owed = estLaborOwed(book, person.id);
-    const suggested = suggestedCheckNumber(book);
-    const tpRows: TpRow[] = payoutLaborRows(book, person.id, opts).map((r, i) => ({
-      key: 'l' + i, kind: 'labor', job: true, amount: r.amount, estText: r.estText, costIds: r.costIds, ticked: payoutRowTicked(r, opts),
-      pre: r.preselected, removable: false, title: '', extra: r.note, description: '',
-    }));
     const mine = book.payments.filter((p) => p.personId === person.id);
-    const payee = mine.length ? (mine[mine.length - 1]!.payee || person.name) : person.name;
-    let autoRef = '';
-    let seq = 0;
-    let picked = false;
-    const rowHtml = (r: TpRow): string => {
-      const headHtml = r.job
-        ? `<strong>📍 ${esc(d.address)}</strong><span class="jcm-mono">${esc(job.number)}</span>${pill(job.status, ' jcm-pill9')}${r.pre ? '<span class="jcm-thiswo">▸ THIS WO</span>' : ''}`
-        : `<strong>${esc(r.title || 'Not tied to a job')}</strong>`;
-      const sub = r.job ? [d.customer, r.extra, d.scheduledDate ? 'Scheduled ' + fmtDate(d.scheduledDate) : ''].filter(Boolean).join(' · ') : r.extra;
-      const label = r.job ? job.number : (r.title || 'this line');
-      return `<div class="jcm-tp-row${r.pre ? ' is-pre' : ''}" data-tp-row="${r.key}">`
-        + `<label class="jcm-tp-lab"><input type="checkbox" data-tp-tick${r.ticked ? ' checked' : ''}><span class="jcm-tp-txt"><span class="jcm-tp-head">${headHtml}</span>${sub ? `<span class="jcm-tp-sub">${esc(sub)}</span>` : ''}</span></label>`
-        + `<div class="jcm-tp-amt"><span class="jcm-tp-cur"><span aria-hidden="true">$</span><input type="number" class="a-input num" step="0.01" min="0" data-tp-rowamt value="${r.amount.toFixed(2)}" aria-label="Amount for ${esc(label)}">`
-        + (r.removable ? '<button type="button" class="a-btn a-outline a-btn-sm jcm-tp-x" data-tp-remove title="Remove this line" aria-label="Remove this line">✕</button>' : '')
-        + '</span>'
-        + (r.estText ? `<span class="jcm-tp-est" data-est="${r.amount}">${esc(r.estText)}</span>` : '')
-        + '</div></div>';
-    };
-    const has = tpRows.length > 0;
-    const html = `<div class="a-dlg-h"><h4 id="jcm-dlg-t">💵 Add Payment — ${esc(person.name)}</h4><button type="button" class="a-x" data-close aria-label="Close">✕</button></div>`
-      + '<div class="a-dlg-b">'
-      + '<div class="jcm-tp-strip"><div><div class="jcm-tp-k" title="What is recorded against each job in Job Costing, and the work order\'s quoted labor where nothing is recorded yet — the actual payout is whatever you type on each row">Est. Labor Owed</div>'
-      + `<div class="jcm-tp-big num">${fmtMoney(owed)}</div></div>`
-      + '<div class="jcm-tp-selw"><div class="jcm-tp-k">Selected</div><div class="jcm-tp-big num jcm-green" data-tp-sel>$0.00</div></div></div>'
-      + '<div class="a-row2"><div class="a-field"><label class="a-flabel" for="jcm-tp-amt">Amount <span class="a-req">*</span></label>'
-      + `<span class="jcm-money"><span aria-hidden="true">$</span><input id="jcm-tp-amt" class="a-input num" type="number" step="0.01" min="0.01" placeholder="0.00" value="${owed.toFixed(2)}" data-tp-amt aria-describedby="jcm-tp-amth"></span>`
-      + '<span class="a-help" id="jcm-tp-amth" data-tp-amth hidden>The total of the rows ticked below — change a row to change it.</span></div>'
-      + `<div class="a-field"><label class="a-flabel" for="jcm-tp-method">Method</label><select id="jcm-tp-method" class="a-select" data-tp-method>${PAY_METHODS.map((m) => `<option>${esc(m)}</option>`).join('')}</select></div></div>`
-      + `<div class="a-row2"><div class="a-field"><label class="a-flabel" for="jcm-tp-date">Date</label><input id="jcm-tp-date" class="a-input" type="date" value="${esc(d.today)}" data-tp-date></div>`
-      + '<div class="a-field"><label class="a-flabel" for="jcm-tp-ref">Check # / Reference</label><input id="jcm-tp-ref" class="a-input" placeholder="Optional" autocomplete="off" data-tp-ref aria-describedby="jcm-tp-refh">'
-      + `<span class="a-help" id="jcm-tp-refh" data-tp-refh hidden>${esc(CHECK_HINT)}</span></div></div>`
-      + '<div class="jcm-tp-for">'
-      + (has
-        ? '<div class="jcm-tp-forh"><span class="a-flabel" id="jcm-tp-forl">What is this paying for? <span class="jcm-tp-forsub">(labor closes a work order that is at Ready to be Paid; commission clears the sign-off and leaves the work order alone)</span></span>'
-          + '<span class="jcm-tp-all"><button type="button" class="a-btn a-outline a-btn-sm" data-tp-all>Select all</button><button type="button" class="a-btn a-outline a-btn-sm" data-tp-clear>Clear</button></span></div>'
-        : '<div class="jcm-tp-none" data-tp-none>Nothing outstanding — no labor recorded or quoted on an open work order, and no commissions signed off. Sign one off on a job\'s <strong>Job Costing</strong> screen or in Accounting → Commissions. Payment will be recorded as general, unless you add a job below.</div>')
-      + `<div class="jcm-tp-jobs" role="group" aria-label="What this payment covers" data-tp-jobs${has ? '' : ' hidden'}>`
-      + (has ? `<div class="jcm-tp-lh">🔨 Labor — assigned work orders${owed <= 0.005 ? ' (nothing outstanding)' : ''}</div>${tpRows.map(rowHtml).join('')}` : '')
-      + '<div data-tp-extra></div></div>'
-      + '<div class="jcm-tp-add"><span class="jcm-tp-q"><span class="jcm-tp-qi" aria-hidden="true">🔍</span>'
-      + '<input type="search" class="a-input" data-tp-q placeholder="Another job: street, WO # or customer" title="Another job this payment covers. Leave it empty for money not tied to a job." role="combobox" aria-autocomplete="list" aria-controls="jcm-tp-list" aria-expanded="false" aria-label="Another job this payment covers" autocomplete="off"></span>'
-      + '<input class="a-input jcm-tp-desc" data-tp-desc placeholder="What for (optional)" aria-label="What for (optional)" autocomplete="off">'
-      + '<input type="number" class="a-input num jcm-tp-addamt" step="0.01" min="0" data-tp-addamt placeholder="0.00" aria-label="Amount for the added line">'
-      + '<button type="button" class="a-btn a-outline a-btn-sm" data-tp-add>+ Add line</button></div>'
-      + '<div class="jcm-tp-list" id="jcm-tp-list" role="listbox" aria-label="Matching jobs" data-tp-list hidden></div></div>'
-      + '<div class="a-row2"><div class="a-field"><label class="a-flabel" for="jcm-tp-payee">Pay to the order of</label>'
-      + `<input id="jcm-tp-payee" class="a-input" value="${esc(payee)}" placeholder="${esc(person.name)}" data-tp-payee aria-describedby="jcm-tp-payeeh" autocomplete="off">`
-      + '<span class="a-help" id="jcm-tp-payeeh">Printed on the check — change it if they are paid under a business name.</span></div>'
-      + '<div class="a-field"><label class="a-flabel" for="jcm-tp-memo">Memo</label><input id="jcm-tp-memo" class="a-input" maxlength="60" placeholder="Prints on the check (optional)" data-tp-memo aria-describedby="jcm-tp-memoh" autocomplete="off">'
-      + '<span class="a-help" id="jcm-tp-memoh">Can show through a window envelope — nothing private.</span></div></div>'
-      + '<div class="a-field"><label class="a-flabel" for="jcm-tp-notes">Notes</label><textarea id="jcm-tp-notes" class="a-input" rows="2" placeholder="Payment period, job reference, etc." data-tp-notes></textarea></div>'
-      + '</div>'
-      + '<div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Cancel</button>'
-      + '<button type="button" class="a-btn a-outline" data-soon="draft" title="Keep it to finish later — nothing is paid, no check number is used">📝 Save draft</button>'
-      + '<button type="button" class="a-btn a-outline" data-tp-print data-soon="printRecord" title="Record it, then open the check to print">🖨️ Record &amp; Print Check</button>'
-      + '<button type="button" class="a-btn a-primary" data-tp-save>💾 Record Payment</button></div>';
-    const box = openModal(html, { width: 640, focus: '[data-tp-amt]' });
-    const g = <T extends HTMLElement = HTMLElement>(sel: string): T => box.querySelector<T>(sel)!;
-    const amtIn = g<HTMLInputElement>('[data-tp-amt]');
-    const methodSel = g<HTMLSelectElement>('[data-tp-method]');
-    const refIn = g<HTMLInputElement>('[data-tp-ref]');
-    const qIn = g<HTMLInputElement>('[data-tp-q]');
-    const list = g('[data-tp-list]');
-    const descIn = g<HTMLInputElement>('[data-tp-desc]');
-    const addAmt = g<HTMLInputElement>('[data-tp-addamt]');
-
-    const updateTotals = (): void => {
-      let t = 0;
-      let n = 0;
-      box.querySelectorAll<HTMLElement>('[data-tp-row]').forEach((el) => {
-        const v = round2(parseFloat(el.querySelector<HTMLInputElement>('[data-tp-rowamt]')!.value) || 0);
-        if (el.querySelector<HTMLInputElement>('[data-tp-tick]')!.checked) { t += v; n++; }
-        const est = el.querySelector<HTMLElement>('.jcm-tp-est');
-        if (est) est.classList.toggle('is-off', Math.abs(v - Number(est.dataset.est)) > 0.005);
-      });
-      t = round2(t);
-      g('[data-tp-sel]').textContent = fmtMoney(t);
-      amtIn.value = t > 0 ? t.toFixed(2) : '';
-      amtIn.readOnly = n > 0;
-      amtIn.classList.toggle('is-ro', n > 0);
-      g('[data-tp-amth]').hidden = !(n > 0);
-    };
-    const methodChanged = (): void => {
-      const check = isCheckMethod(methodSel.value);
-      if (check && !refIn.value && suggested) { refIn.value = suggested; autoRef = suggested; }
-      else if (!check && autoRef && refIn.value === autoRef) refIn.value = '';
-      refIn.placeholder = check ? 'The number on the check' : 'Optional';
-      g('[data-tp-refh]').hidden = !(check && !!suggested);
-      g('[data-tp-print]').hidden = !check;
-    };
-
-    // The job picker (`_ppJobSearch`): the one job on this page, matched on street, WO # or customer.
-    let active = -1;
-    const closeList = (): void => { list.hidden = true; list.innerHTML = ''; qIn.setAttribute('aria-expanded', 'false'); qIn.removeAttribute('aria-activedescendant'); active = -1; };
-    const openList = (): void => {
-      const v = qIn.value.trim();
-      if (!v) { closeList(); return; }
-      const toks = v.toLowerCase().split(/\s+/).filter(Boolean);
-      const hay = `${d.address} ${d.wo} ${d.customer}`.toLowerCase();
-      if (job.status !== 'cancelled' && toks.every((t) => hay.includes(t))) {
-        active = 0;
-        list.innerHTML = ic(`<div role="option" id="jcm-tp-opt0" class="jcm-tp-opt is-active" aria-selected="true" data-tp-opt><span class="jcm-tp-head"><strong>📍 ${esc(d.address)}</strong><span class="jcm-mono">${esc(d.wo)}</span>${pill(job.status, ' jcm-pill9')}</span>`
-          + `<span class="jcm-tp-sub">${esc(d.customer)}${d.scheduledDate ? ' · Scheduled ' + fmtDate(d.scheduledDate) : ''}</span></div>`);
-        qIn.setAttribute('aria-activedescendant', 'jcm-tp-opt0');
-      } else {
-        active = -1;
-        list.innerHTML = `<div class="jcm-tp-nomatch" role="option" aria-disabled="true" aria-selected="false">No open job matches “${esc(v)}”. Try part of the street, the WO number or the customer's name.</div>`;
-        qIn.removeAttribute('aria-activedescendant');
-      }
-      list.hidden = false;
-      qIn.setAttribute('aria-expanded', 'true');
-    };
-    const choose = (): void => { qIn.value = `${d.address} · ${d.wo}`; picked = true; closeList(); addAmt.focus(); };
-    qIn.addEventListener('input', () => { picked = false; openList(); });
-    qIn.addEventListener('keydown', (e) => {
-      const open = !list.hidden;
-      if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); closeList(); return; }
-      if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) openList(); return; }
-      if (e.key === 'ArrowUp') { e.preventDefault(); return; }
-      if (e.key === 'Enter') { e.preventDefault(); if (open && active >= 0) choose(); }
+    openPayoutWindow({
+      openModal: (html, o) => openModal(html, o),
+      titleId: 'jcm-dlg-t',
+      ic,
+      pill: (st) => pill(st, ' jcm-pill9'),
+      toast: (msg, kind) => toast(msg, kind),
+      alertAsk,
+      confirmAsk,
+      soon: (key) => inApp(key),
+      person,
+      job: { number: job.number, address: d.address, customer: d.customer, status: job.status, scheduledDate: d.scheduledDate },
+      owed: estLaborOwed(book, person.id),
+      suggested: suggestedCheckNumber(book),
+      payee: mine.length ? (mine[mine.length - 1]!.payee || person.name) : person.name,
+      today: d.today,
+      rows: payoutLaborRows(book, person.id, opts).map((r) => ({ amount: r.amount, estText: r.estText, costIds: r.costIds, ticked: payoutRowTicked(r, opts), pre: r.preselected, note: r.note })),
+      closesJob: job.status === 'ready_to_be_paid' || opts.preselect,
+      checkTaken: (method, ref) => checkTakenConfirm(s.book, method, ref),
+      record: (spec) => {
+        const r = recordPersonPayment(s.book, { personId: person.id, personName: person.name, source: 'manual', today: d.today, ...spec });
+        if ('error' in r) return r.error;
+        commit(r.book, jcmFinance(d, s));
+        closeModal(true);
+        const msg = paymentRecordedToast(r);
+        toast(msg);
+        announce(`${msg}. ${jcmSummary(jcmFinance(d, s))}`);
+        return null;
+      },
     });
-    qIn.addEventListener('blur', () => { window.setTimeout(() => { if (document.activeElement !== qIn) closeList(); }, 180); });
-    list.addEventListener('mousedown', (e) => { if ((e.target as HTMLElement).closest('[data-tp-opt]')) { e.preventDefault(); choose(); } });
-
-    const addRow = (r: TpRow): void => {
-      tpRows.push(r);
-      g('[data-tp-extra]').insertAdjacentHTML('beforeend', ic(rowHtml(r)));
-    };
-    const addLine = (): void => {
-      const qv = qIn.value.trim();
-      const desc = descIn.value.trim();
-      const amt = round2(parseFloat(addAmt.value) || 0);
-      if (!picked && qv) { toast('Pick the job from the list — or clear the search box for money not tied to a job', 'error'); openList(); qIn.focus(); return; }
-      if (!(amt > 0)) { toast('Enter the amount for this line', 'error'); addAmt.focus(); return; }
-      if (picked) {
-        const listed = tpRows.find((r) => r.job);
-        const el = listed ? box.querySelector<HTMLElement>(`[data-tp-row="${listed.key}"]`) : null;
-        if (el) {
-          el.querySelector<HTMLInputElement>('[data-tp-tick]')!.checked = true;
-          el.querySelector<HTMLInputElement>('[data-tp-rowamt]')!.value = amt.toFixed(2);
-          toast('That job was already listed — it is ticked with this amount', 'info');
-        } else {
-          addRow({ key: 'x' + (++seq), kind: 'labor', job: true, amount: amt, estText: 'added', costIds: [], ticked: true, pre: false, removable: true, title: desc || 'Not tied to a job', extra: desc || 'Added to this payment', description: desc });
-        }
-      } else {
-        addRow({ key: 'x' + (++seq), kind: 'other', job: false, amount: amt, estText: '', costIds: [], ticked: true, pre: false, removable: true, title: desc || 'Not tied to a job', extra: 'Not tied to a job', description: desc || 'Payment' });
-      }
-      g('[data-tp-jobs]').hidden = false;
-      const none = box.querySelector<HTMLElement>('[data-tp-none]');
-      if (none) none.hidden = true;
-      qIn.value = ''; descIn.value = ''; addAmt.value = ''; picked = false;
-      updateTotals();
-      qIn.focus();
-    };
-    addAmt.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addLine(); } });
-
-    const save = async (): Promise<void> => {
-      const lines: CmPaySpecLine[] = [];
-      for (const r of tpRows) {
-        const el = box.querySelector<HTMLElement>(`[data-tp-row="${r.key}"]`);
-        if (!el || !el.querySelector<HTMLInputElement>('[data-tp-tick]')!.checked) continue;
-        const amount = round2(parseFloat(el.querySelector<HTMLInputElement>('[data-tp-rowamt]')!.value) || 0);
-        if (!(amount > 0)) continue;
-        if (r.kind === 'labor') lines.push({ kind: 'labor', amount, costIds: r.costIds, close: job.status === 'ready_to_be_paid' || opts.preselect, ...(r.description ? { description: r.description } : {}) });
-        else lines.push({ kind: 'other', amount, description: r.description || 'Payment' });
-      }
-      if (!lines.length) {
-        const amt = parseFloat(amtIn.value);
-        if (!(amt > 0)) { await alertAsk('Enter a valid amount'); amtIn.focus(); return; }
-        lines.push({ kind: 'other', amount: round2(amt), description: 'General payment' });
-      }
-      const method = methodSel.value;
-      const ref = refIn.value.trim();
-      const dup = checkTakenConfirm(s.book, method, ref);
-      if (dup && !(await confirmAsk(dup))) return;
-      const r = recordPersonPayment(s.book, {
-        personId: person.id, personName: person.name, date: g<HTMLInputElement>('[data-tp-date]').value || d.today, method, ref,
-        payee: g<HTMLInputElement>('[data-tp-payee]').value, memo: g<HTMLInputElement>('[data-tp-memo]').value, notes: g<HTMLTextAreaElement>('[data-tp-notes]').value,
-        source: 'manual', today: d.today, lines,
-      });
-      if ('error' in r) { toast(r.error, 'error'); return; }
-      commit(r.book, jcmFinance(d, s));
-      closeModal(true);
-      const msg = paymentRecordedToast(r);
-      toast(msg);
-      announce(`${msg}. ${jcmSummary(jcmFinance(d, s))}`);
-    };
-
-    box.addEventListener('change', (e) => {
-      const t = e.target as HTMLElement;
-      if (t.matches('[data-tp-tick]')) updateTotals();
-      else if (t.matches('[data-tp-method]')) methodChanged();
-    });
-    box.addEventListener('input', (e) => { if ((e.target as HTMLElement).matches('[data-tp-rowamt]')) updateTotals(); });
-    box.addEventListener('click', (e) => {
-      const t = e.target as HTMLElement;
-      if (t.closest('[data-tp-all]') || t.closest('[data-tp-clear]')) {
-        const on = !!t.closest('[data-tp-all]');
-        box.querySelectorAll<HTMLInputElement>('[data-tp-tick]').forEach((c) => { if (!c.disabled) c.checked = on; });
-        updateTotals();
-        return;
-      }
-      const rm = t.closest<HTMLElement>('[data-tp-remove]');
-      if (rm) {
-        const el = rm.closest<HTMLElement>('[data-tp-row]')!;
-        const i = tpRows.findIndex((r) => r.key === el.dataset.tpRow);
-        if (i >= 0) tpRows.splice(i, 1);
-        el.remove();
-        updateTotals();
-        qIn.focus();
-        return;
-      }
-      if (t.closest('[data-tp-add]')) { addLine(); return; }
-      if (t.closest('[data-tp-save]')) void save();
-    });
-    updateTotals();
-    methodChanged();
   }
 
   // ---- a payment (`openPersonPaymentModal`), its ✏️ Edit details, and Void ----
+  /** A recorded payment as its check would print (with the edit window's unsaved details, if any). */
+  function paymentCheck(p: CmPayment, edit: { date?: ISODate; ref?: string; payee?: string; memo?: string }): CheckInput {
+    return {
+      number: (edit.ref ?? p.checkNumber).trim(), payee: edit.payee ?? p.payee, personName: p.personName, amount: p.amount,
+      date: edit.date || p.payDate, memo: edit.memo ?? p.memo,
+      lines: p.lines.map((l) => ({ kind: l.kind, jobNumber: l.jobNumber, description: l.description, amount: l.amount })),
+    };
+  }
   function openPayment(id: string): void {
     const p = s.book.payments.find((x) => x.id === id);
     if (!p) return;
@@ -827,11 +641,12 @@ function initOne(root: HTMLElement): void {
       + `<table class="jcm-pp-t"><thead><tr><th scope="col">Job</th><th scope="col">For</th><th scope="col" class="r">Amount</th></tr></thead><tbody>${lines || '<tr><td colspan="3" class="jcm-gray">Nothing listed.</td></tr>'}</tbody></table>`
       + (p.memo ? `<p class="jcm-pp-memo"><strong>Memo:</strong> ${esc(p.memo)}</p>` : '')
       + (p.notes ? `<p class="jcm-pp-notes">${esc(p.notes)}</p>` : '')
-      + `<p class="jcm-pp-rec">Recorded ${fmtDate(p.createdAt)}</p></div>`
+      + `<p class="jcm-pp-rec">Recorded ${fmtDate(p.createdAt)}${d.user ? ` by ${esc(d.user)}` : ''}</p></div>`
       + '<div class="a-dlg-f">'
       + (isVoid ? '' : '<button type="button" class="a-btn a-danger jcm-mr-auto" data-pp-void title="The labor goes back to owed; the check number stays on file as void">Void</button>')
       + '<button type="button" class="a-btn a-outline" data-close>Close</button>'
       + (isVoid ? '' : '<button type="button" class="a-btn a-outline" data-pp-edit>✏️ Edit details</button>')
+      + (!isVoid && isCheck ? '<button type="button" class="a-btn a-outline" data-pp-preview title="See the check and its stubs — nothing is printed">👁 Preview check</button>' : '')
       + (!isVoid && isCheck ? '<button type="button" class="a-btn a-primary" data-soon="print">🖨️ Print check</button>' : '')
       + '</div>';
     const box = openModal(html, { width: 640, focus: '[data-close].a-btn' });
@@ -839,6 +654,7 @@ function initOne(root: HTMLElement): void {
       const t = e.target as HTMLElement;
       if (t.closest('[data-pp-job]')) { closeModal(true, titleEl()); return; }
       if (t.closest('[data-pp-edit]')) { openPaymentEdit(p.id); return; }
+      if (t.closest('[data-pp-preview]')) { showCheckPreview(box, paymentCheck(p, {}), 'jcm-dlg-t', t.closest<HTMLElement>('[data-pp-preview]'), ic); return; }
       if (t.closest('[data-pp-void]')) void doVoid(p);
     });
   }
@@ -868,12 +684,15 @@ function initOne(root: HTMLElement): void {
       + `<div class="a-field"><label class="a-flabel" for="jcm-pe-payee">Pay to the order of</label><input id="jcm-pe-payee" class="a-input" value="${esc(p.payee)}" placeholder="${esc(p.personName)}" data-pe-payee autocomplete="off"></div></div>`
       + `<div class="a-field"><label class="a-flabel" for="jcm-pe-memo">Memo</label><input id="jcm-pe-memo" class="a-input" maxlength="60" value="${esc(p.memo)}" placeholder="Prints on the check" data-pe-memo autocomplete="off"></div>`
       + `<div class="a-field"><label class="a-flabel" for="jcm-pe-notes">Notes</label><textarea id="jcm-pe-notes" class="a-input" rows="2" data-pe-notes>${esc(p.notes)}</textarea></div>`
-      + '</div><div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-pe-cancel>Cancel</button><button type="button" class="a-btn a-primary" data-pe-save>Save Changes</button></div>';
+      + '</div><div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-pe-cancel>Cancel</button><button type="button" class="a-btn a-outline" data-pe-preview title="See the check with these details — nothing is saved"' + (isCheck ? '' : ' hidden') + '>👁 Preview check</button><button type="button" class="a-btn a-primary" data-pe-save>Save Changes</button></div>';
     const box = openModal(html, { width: 480, focus: '[data-pe-date]' });
     const v = (sel: string): string => box.querySelector<HTMLInputElement>(sel)!.value;
+    const prevBtn = box.querySelector<HTMLElement>('[data-pe-preview]')!;
+    box.querySelector('[data-pe-method]')!.addEventListener('change', () => { prevBtn.hidden = !isCheckMethod(v('[data-pe-method]')); });
     box.addEventListener('click', async (e) => {
       const t = e.target as HTMLElement;
       if (t.closest('[data-pe-cancel]')) { openPayment(p.id); return; }
+      if (t.closest('[data-pe-preview]')) { showCheckPreview(box, paymentCheck(p, { date: v('[data-pe-date]') as ISODate, ref: v('[data-pe-ref]'), payee: v('[data-pe-payee]'), memo: v('[data-pe-memo]') }), 'jcm-dlg-t', prevBtn, ic); return; }
       if (!t.closest('[data-pe-save]')) return;
       const method = v('[data-pe-method]');
       const ref = v('[data-pe-ref]');

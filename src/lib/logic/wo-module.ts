@@ -312,16 +312,47 @@ export function womTasks(d: WomData, s: WomState): { pending: { i: number; title
 
 // ------------------------------------------------------------ the bell --
 
-export interface WomNotice { kind: 'job-today'; id: string }
+export type WomNoticeKind = 'job-overdue' | 'job-needs-schedule' | 'job-today' | 'job-scheduled';
+export interface WomNotice {
+  kind: WomNoticeKind;
+  id: string;
+  /** The bell row's title, as the app writes it. */
+  title: string;
+  /** The bell row's second line. */
+  sub: string;
+  /** Short words for the bell's label ("1 new — Upcoming job"). */
+  label: string;
+}
+
+/** How far ahead the bell lists a scheduled job (the app's default look-ahead for "job-scheduled"). */
+export const WOM_NOTICE_LEAD_DAYS = 7;
 
 /**
- * The bell's notice for this job (`_buildNotifications`, jobs part): Scheduled and starting today
- * → "Job today: <address>". Null otherwise, or once dismissed.
+ * The bell's notice for this job (`_buildNotifications`, jobs part, as ported in the phone app):
+ * Scheduled with the start already past → "Job overdue: <address>"; Ready to Schedule →
+ * "Schedule: <address>"; Scheduled and starting today → "Job today: <address>"; starting within
+ * the next 7 days → "<address> — in N days" (an upcoming job). Null otherwise, or once dismissed.
  */
-export function womNotice(s: WomState): WomNotice | null {
-  if (s.status !== 'scheduled' || !s.start || s.start !== s.today) return null;
-  const id = `job-today-${s.start}`;
-  return id === s.noticeDismissed ? null : { kind: 'job-today', id };
+export function womNotice(d: WomData, s: WomState): WomNotice | null {
+  const addr = d.site.address;
+  const sp = `${d.customer.name} · ${d.wo} · `;
+  const crew = d.installers.find((p) => p.id === s.crew)?.name || '⚠ no crew assigned';
+  let n: WomNotice | null = null;
+  if (s.status === 'scheduled' && s.start && s.start < s.today) {
+    const days = daysBetween(s.start, s.today);
+    n = { kind: 'job-overdue', id: `job-overdue-${s.start}`, title: `Job overdue: ${addr}`, sub: `${sp}scheduled ${days} day${days === 1 ? '' : 's'} ago — not yet complete`, label: 'Job overdue' };
+  } else if (s.status === 'ready_to_schedule') {
+    n = { kind: 'job-needs-schedule', id: 'job-needs-schedule', title: `Schedule: ${addr}`, sub: `${sp}materials ready`, label: 'Schedule this job' };
+  } else if (s.status === 'scheduled' && s.start && s.start === s.today) {
+    n = { kind: 'job-today', id: `job-today-${s.start}`, title: `Job today: ${addr}`, sub: `${sp}${crew}`, label: 'Job today' };
+  } else if ((['order_materials', 'materials_ordered', 'scheduled', 'in_progress'] as WoStatus[]).includes(s.status) && s.start && s.start > s.today) {
+    const days = daysBetween(s.today, s.start);
+    if (days <= WOM_NOTICE_LEAD_DAYS) {
+      const due = days === 1 ? 'tomorrow' : `in ${days} days`;
+      n = { kind: 'job-scheduled', id: `job-scheduled-${s.start}-${s.today}`, title: `${addr} — ${due}`, sub: `${sp}${crew}`, label: 'Upcoming job' };
+    }
+  }
+  return n && n.id !== s.noticeDismissed ? n : null;
 }
 
 // -------------------------------------------------------- the demo clock --
@@ -365,8 +396,8 @@ export function womGoTo(d: WomData, s: WomState, date: ISODate, opts: { quietDel
   }
   const swept = womSweep(d, s);
   if (swept) out.push(swept);
-  const n = womNotice(s);
-  if (n) out.push(`${fmtWeekdayShort(s.today)} is install day: FloorLogic put a "Job today" notice in the 🔔 bell`);
+  const n = womNotice(d, s);
+  if (n?.kind === 'job-today') out.push(`${fmtWeekdayShort(s.today)} is install day: FloorLogic put a "Job today" notice in the 🔔 bell`);
   return out;
 }
 
@@ -441,6 +472,20 @@ export function womReceive(d: WomData, s: WomState, i: number): WomStep {
   const inv = womItem(s);
   const notes = r.held ? [`${womUnits(r.held, inv.uom || '')} of ${inv.productName ?? d.materials[i]!.item} held for ${d.wo}: Allocated ${r.held}, On Hand unchanged (stock that arrives for a job is held, not free)`] : [];
   return { ok: true, toast: `✓ ${po.jpo} marked received${r.createdItem ? ' · inventory item created' : ''}`, notes };
+}
+
+/**
+ * The site's task line while the job waits for install dates. The app's Schedule Install window
+ * opens empty ("No install dates yet.", "— Unassigned —"), so the story's dates are offered here,
+ * outside the app window: any valid dates work and the story follows them. '' when not scheduling.
+ */
+export function womScheduleHint(d: WomData, s: WomState): string {
+  if (s.status !== 'ready_to_schedule' || s.start) return '';
+  const who = d.installers.find((p) => p.id === d.storyInstaller)?.name ?? '';
+  if (d.dates.installStart >= s.today) {
+    return `Try it: press 📅 Schedule Install. In the story the install is ${fmtWeekdayShort(d.dates.installStart)} – ${fmtWeekdayShort(d.dates.installEnd)}${who ? ` with ${who}` : ''}; pick those or any dates from ${fmtWeekdayShort(s.today)} on.`;
+  }
+  return `Try it: press 📅 Schedule Install and pick any install dates${who ? ` and an installer (${who} in the story)` : ''}.`;
 }
 
 /** The schedule window's Save (`saveScheduleJob`). */
