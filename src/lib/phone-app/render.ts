@@ -9,6 +9,7 @@ import {
   TODAY, activeLeads, crewName, data, esc, getCustomer, ic, iconSprite, initials, streetOf,
   fmtSurveyWindow, toast, go, type Row,
 } from './html';
+import { createHash } from 'node:crypto';
 import { phoneWorld } from '../../data/phone-app/world';
 import type { Screen, Screens, Sheet, Sheets, TabKey } from './types';
 import { clientHint, clientScreens } from './screens-clients';
@@ -311,6 +312,12 @@ function spriteFor(html: string): string {
 }
 
 /** The phone as the page first draws it: the Calendar, its header and the tabs. */
+/** A short hash of the screens file, put on its URL (screens.json?v=…), so a browser or CDN that
+ *  kept an older build's file can never hand it to this build's page. */
+export function payloadVersion(): string {
+  return createHash('sha256').update(JSON.stringify(phonePayload())).digest('hex').slice(0, 12);
+}
+
 export function phoneShell(): { header: string; main: string; tabs: string; sprite: string } {
   const p = phonePayload();
   const s = p.screens.calendar;

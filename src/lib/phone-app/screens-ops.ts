@@ -243,7 +243,7 @@ function stockListHtml(f: string, cat: string, stocked: Style[]): string {
   const list = stocked.filter((s) => !cat || s.category === cat).filter(STOCK_PASS[f] || STOCK_PASS.all)
     .sort((a, b) => iuCmp(a.name, b.name) || iuCmp(a.vendor, b.vendor));
   const cats = stockCats(stocked);
-  const catSel = cats.length > 1 ? '<label class="m-stk-cat"><span class="m-sr">Category</span><select data-pick>' + opt('', 'All categories', !cat, invKey(f, '')) +
+  const catSel = cats.length > 1 ? '<label class="m-stk-cat"><span class="m-sr">Category</span><select name="category" data-pick>' + opt('', 'All categories', !cat, invKey(f, '')) +
     cats.map((c) => opt(c, c, c === cat, invKey(f, c))).join('') + '</select></label>' : '';
   let low = 0, out = 0;
   list.forEach((s) => { low += (s.stk as Stk).low; out += (s.stk as Stk).out; });

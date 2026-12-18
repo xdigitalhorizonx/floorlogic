@@ -230,7 +230,7 @@ export function kv(label: string, value: unknown, opts: { always?: boolean; html
 }
 /** A search box; the island filters the rows of `list` as you type. */
 export function searchBox(list: string, placeholder: string): string {
-  return '<label class="m-search">' + ic('search') + '<input type="search" enterkeyhint="search" autocomplete="off" placeholder="' + esc(placeholder) + '" aria-label="' + esc(placeholder) + '" data-search="' + esc(list) + '" value=""></label>';
+  return '<label class="m-search">' + ic('search') + '<input type="search" name="search" enterkeyhint="search" autocomplete="off" placeholder="' + esc(placeholder) + '" aria-label="' + esc(placeholder) + '" data-search="' + esc(list) + '" value=""></label>';
 }
 /** The app's segs(): a filter row. Picking one shows that pre-drawn list. */
 export function segs(list: string, current: string, items: Array<{ k: string; label: string; n?: number | null }>): string {
@@ -591,7 +591,7 @@ export function notesSection(kind: string, r: Row): string {
     const text = obj ? [(n as Row).title, (n as Row).text].filter(Boolean).join(': ') : n;
     return '<li><p>' + esc(text) + '</p><small class="note-byline">' + esc(obj ? noteByline(n as Row) : '') + '</small></li>';
   }).join('') + '</ul>' : '';
-  return section('Notes', '<div class="m-card"><div class="m-note-add"><textarea rows="1" placeholder="Add a note…" aria-label="Add a note"></textarea><button type="button" class="m-btn primary sm"' + toast('In the app Add saves the note on this ' + kind + ', with your name and the time.') + '>Add</button></div>' +
+  return section('Notes', '<div class="m-card"><div class="m-note-add"><textarea name="note" rows="1" placeholder="Add a note…" aria-label="Add a note"></textarea><button type="button" class="m-btn primary sm"' + toast('In the app Add saves the note on this ' + kind + ', with your name and the time.') + '>Add</button></div>' +
     '<div class="m-nr-add"><span class="nr-draft"><button type="button" class="nr-add"' + toast('In the app this sends the note to a teammate as a reminder, with a due date.') + ' title="Remind someone about this note, or give it to someone">⏰ Remind / assign</button></span></div>' + list + '</div>', { count: rows.length || null });
 }
 /** The app's filesSection() for a record with no files (the sample shop has none). */

@@ -6,11 +6,13 @@
 // its Calendar, and src/islands/phone-app.ts runs every other screen when the section comes near.
 // Anything that would save, send or call says what it does in the app instead.
 import { icon } from '../../lib/board/card-html';
-import { phoneShell } from '../../lib/phone-app/render';
+import { payloadVersion, phoneShell } from '../../lib/phone-app/render';
+import { CAPTION } from '../../lib/phone-app/chrome';
 import '../../styles/phone-app.css';
 import '../../styles/phone-app-site.css';
 
 const phone = phoneShell();
+const screensUrl = '/phone-app/screens.json?v=' + payloadVersion();
 const left = [
   { ic: 'mobile' as const, title: 'FloorLogic on your phone', body: 'Leads, customers and the full quote builder, plus work orders, invoices and stock. Add it to your home screen.', note: 'For every rep, no app store' },
   { ic: 'sparkles' as const, title: 'Caspar', body: 'Talk the job through, or snap a photo of your paper quote sheet. Caspar fills in the quote builder for you to check and send.', note: 'On the phone and in the office' },
@@ -39,9 +41,10 @@ const right = [
         ))}
       </ul>
       <figure class="road-phone reveal">
+        <a class="road-skip" href="#road-after-phone">Skip past the phone</a>
         <div class="road-device">
           <div class="pa-screen">
-            <div class="pa" data-pa="/phone-app/screens.json" inert>
+            <div class="pa" data-pa={screensUrl} inert>
               <Fragment set:html={phone.sprite} />
               <header class="m-hd" id="m-hd"><Fragment set:html={phone.header} /></header>
               <div class="m-main" id="m-main" tabindex="-1"><Fragment set:html={phone.main} /></div>
@@ -53,9 +56,11 @@ const right = [
             </div>
           </div>
         </div>
-        <figcaption>The phone app, with sample data. Tap around.</figcaption>
+        {/* "Tap around." only once the phone answers taps (the island fills it in); if its
+            screens can't load it says so, and with scripts off it says what they would do. */}
+        <figcaption>{CAPTION.still} <span data-pa-cap></span><noscript>{CAPTION.noscript}</noscript></figcaption>
       </figure>
-      <ul class="road-col">
+      <ul class="road-col" id="road-after-phone" tabindex="-1">
         {right.map((f, i) => (
           <li class="road-tile reveal" style={`--d:${(i + 2) * 70}ms`}>
             <span class="road-ic" aria-hidden="true"><Fragment set:html={icon(f.ic)} /></span>
@@ -79,22 +84,29 @@ const right = [
   .road-col { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
   .road-tile { background: #fff; border-radius: var(--r-card); padding: 22px 22px 20px; box-shadow: 0 0 0 1px rgba(2,49,91,.07), var(--shadow-1); transition-delay: var(--d); }
   .road-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--ice-200); color: var(--navy-700); font-size: 20px; margin-bottom: 14px; }
-  .road-tile h3 { font-size: var(--fs-h3); margin-bottom: 8px; }
+  .road-tile h3 { font-size: var(--fs-h3); margin-bottom: 8px; text-wrap: balance; }
   .road-tile p { color: var(--grey-700); line-height: 1.55; }
   .road-tile .road-note { margin-top: 10px; font-size: var(--fs-micro); font-weight: 700; letter-spacing: .04em; color: var(--navy-700); }
-  .road-phone { margin: 0; display: grid; justify-items: center; gap: 14px; }
+  .road-phone { position: relative; margin: 0; display: grid; justify-items: center; gap: 14px; }
+  .road-col:focus { outline: none; }
+  /* Keyboard users can jump the phone's many stops; the link shows only when it has focus. */
+  .road-skip { position: absolute; left: -9999px; top: 0; z-index: 7; background: var(--navy-900); color: #fff; padding: 10px 16px; border-radius: var(--r-ui); font-weight: 700; }
+  .road-skip:focus { left: 50%; transform: translateX(-50%); }
   /* The phone's screen: true size (the app laid out at 360 px), never scaled. It keeps to the
      height of the window so all of it is in view at once. */
   .road-device {
     --pa-w: 360px;
-    --pa-h: min(740px, max(560px, calc(100svh - 140px)));
+    /* Never taller than the window under the 73 px masthead (with the frame and a little air),
+       so a short laptop or a phone on its side still shows the whole phone. */
+    --pa-h: min(740px, max(260px, min(560px, calc(100svh - 105px)), calc(100svh - 140px)));
     padding: 10px; border-radius: 46px; background: linear-gradient(180deg, #2c3441, #121821);
     box-shadow: 0 40px 80px -36px rgba(2,49,91,.55), 0 0 0 1px rgba(255,255,255,.06) inset;
   }
   /* Darker grey than the old caption: it sits in the phone's shadow, where grey-600 was 3.7:1. */
   .road-phone figcaption { font-size: var(--fs-small); color: var(--grey-700); text-align: center; }
   @media (max-width: 980px) {
-    .road-grid { grid-template-columns: 1fr 1fr; }
+    /* Tiles of different lengths side by side: each starts at the top of its row. */
+    .road-grid { grid-template-columns: 1fr 1fr; align-items: start; }
     .road-phone { grid-column: 1 / -1; order: -1; }
   }
   @media (max-width: 600px) {
@@ -102,12 +114,17 @@ const right = [
     /* Phone first and as wide as the page: the frame runs to 2 px from each edge, so a 360 px
        phone shows the app 344 px wide (the app itself at most 360). */
     .road-phone { margin-inline: calc(-1 * var(--gutter)); }
-    .road-device { --pa-w: 100%; --pa-h: min(700px, max(480px, calc(100svh - 150px))); box-sizing: border-box; width: calc(100% - 4px); max-width: 372px; padding: 6px; border-radius: 44px; }
+    .road-device { --pa-w: 100%; --pa-h: min(700px, max(260px, min(480px, calc(100svh - 97px)), calc(100svh - 150px))); box-sizing: border-box; width: calc(100% - 4px); max-width: 372px; padding: 6px; border-radius: 44px; }
     .pa-screen { border-radius: 38px; }
   }
 </style>
 
 <script>
   import { whenNear } from '../../lib/when-near';
-  whenNear('[data-pa]', () => import('../../islands/phone-app').then((m) => m.initPhoneApp()));
+  import { CAPTION } from '../../lib/phone-app/chrome';
+  // If the phone's own code can't load, the caption says the phone is still.
+  whenNear('[data-pa]', () => import('../../islands/phone-app').then((m) => m.initPhoneApp()).catch(() => {
+    const cap = document.querySelector('[data-pa]')?.closest('figure')?.querySelector('[data-pa-cap]');
+    if (cap) cap.textContent = CAPTION.failed;
+  }));
 </script>

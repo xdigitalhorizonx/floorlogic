@@ -32,3 +32,41 @@ export const CAPTION = {
   failed: 'The rest of its screens did not load, so it shows the Calendar only.',
   noscript: 'Turn on JavaScript to tap around it.',
 } as const;
+
+/** Why a fetched /phone-app/screens.json can't run the phone ('' when it can). The island swaps
+ *  nothing in until this says yes, so a stale, cut-off or wrong file leaves the still Calendar. */
+export function payloadProblem(x: unknown): string {
+  const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+  const str = (v: unknown) => typeof v === 'string';
+  if (!obj(x)) return 'not an object';
+  if (!str(x.today) || !/^\d{4}-\d{2}-\d{2}$/.test(x.today as string)) return 'no today';
+  for (const k of ['caspar', 'check', 'close', 'sprite']) if (!str(x[k])) return 'no ' + k;
+  for (const k of ['screens', 'sheets', 'menus', 'tabs', 'calendar']) if (!obj(x[k])) return 'no ' + k;
+  const screens = x.screens as Record<string, unknown>, tabs = x.tabs as Record<string, unknown>;
+  if (!screens.calendar) return 'no calendar screen';
+  for (const [key, s] of Object.entries(screens)) {
+    if (!obj(s) || !str(s.h) || !str(s.m) || !str(s.n) || !str(s.t)) return 'screen ' + key + ' is not whole';
+    if (!str(tabs[s.t as string])) return 'screen ' + key + ' has no tab row';
+  }
+  for (const [key, s] of Object.entries(x.sheets as Record<string, unknown>)) if (!obj(s) || !str(s.body)) return 'sheet ' + key + ' is not whole';
+  for (const [key, m] of Object.entries(x.menus as Record<string, unknown>)) {
+    if (!obj(m) || !str(m.title) || !Array.isArray(m.items) || !m.items.every((it) => obj(it) && str(it.route) && str(it.html))) return 'menu ' + key + ' is not whole';
+  }
+  return '';
+}
+
+/** A mouse wheel over a row of filter chips that scrolls sideways: where the row's scrollLeft goes
+ *  (null when the row can't move that way, so the wheel scrolls the page as usual). Only a wheel
+ *  that turns up and down counts; a sideways one (a trackpad) the browser already handles. */
+export function sidewaysWheel(left: number, max: number, dx: number, dy: number): number | null {
+  if (max <= 1 || Math.abs(dy) <= Math.abs(dx)) return null;
+  const to = Math.max(0, Math.min(max, left + dy));
+  return Math.abs(to - left) < 0.5 ? null : to;
+}
+
+/** What the live region says for the day picked in the calendar: the day as the agenda heading
+ *  shows it, then what is on it ("Friday, Dec 18 · 2 items"), or the empty day's own words. */
+export function dayAnnouncement(day: string, n: number | null, empty = ''): string {
+  const d = day.trim(), rest = n != null && n > 0 ? n + ' item' + (n === 1 ? '' : 's') : empty.trim();
+  return d && rest ? d + ' · ' + rest : d || rest;
+}
