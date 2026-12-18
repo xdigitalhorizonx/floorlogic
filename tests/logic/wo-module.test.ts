@@ -199,10 +199,79 @@ describe('Run the install — the state machine', () => {
     expect(M.womTaskDue('2026-12-22', '2026-12-17').status).toBe('scheduled');
     expect(M.womTaskDue('2026-12-19', '2026-12-20').status).toBe('overdue');
     const t = M.womTasks(d, s);
-    expect(t.pending.map((x) => x.title.split(' — ')[0])).toEqual(['Confirm Measurements', 'Order Materials', 'Schedule Job', 'Create Work Order']);
-    expect(text(renderWomTasks(d, s))).toContain('4 pending · 0 done');
+    // The demo opens right after "Create WO & Invoice": that task's work is done.
+    expect(t.pending.map((x) => x.title.split(' — ')[0])).toEqual(['Confirm Measurements', 'Order Materials', 'Schedule Job']);
+    expect(t.done.map((x) => x.title.split(' — ')[0])).toEqual(['Create Work Order']);
+    expect(text(renderWomTasks(d, s))).toContain('3 pending · 1 done');
     s.tasksDone[0] = true;
-    expect(M.womTasks(d, s).done.map((x) => x.i)).toEqual([0]);
+    expect(M.womTasks(d, s).done.map((x) => x.i)).toEqual([0, 2]);
+  });
+
+  it('ticks off a task when its work is done; a finished task never reads OVERDUE', () => {
+    const s = M.womInitialState(d);
+    M.womGoTo(d, s, chain.dates.ordered);
+    const o = M.womOrder(d, s, s.pos.map((_p, i) => M.womFreshPO(d, i, s.today)), [0]);
+    expect(o.ok && o.notes.join(' ')).toContain('Job task ticked off: Order Materials');
+    const sc = M.womSchedule(d, s, { start: chain.dates.installStart, end: chain.dates.installEnd, crew: d.storyInstaller });
+    expect(sc.ok && sc.notes.join(' ')).toContain('Job task ticked off: Schedule Job');
+    M.womGoTo(d, s, chain.dates.received, { quietDelivery: true });
+    M.womReceive(d, s, 0);
+    M.womGoTo(d, s, chain.dates.installEnd);
+    expect(M.womComplete(d, s).ok).toBe(true);
+    const html = renderWomTasks(d, s);
+    // Only Confirm Measurements is still open (nothing in the demo does it): overdue, as in the app.
+    expect(M.womTasks(d, s).pending.map((x) => x.title.split(' — ')[0])).toEqual(['Confirm Measurements']);
+    expect((html.match(/OVERDUE/g) || []).length).toBe(1);
+    expect(text(html)).toContain('1 pending · 3 done');
+    for (const name of ['Order Materials', 'Schedule Job', 'Create Work Order']) {
+      const li = html.split('<li').find((x) => x.includes(name)) ?? '';
+      expect(li).not.toContain('OVERDUE');
+    }
+  });
+
+  it('asks before completing a job whose materials are not in', () => {
+    const s = M.womInitialState(d);
+    expect(M.womCompleteWarning(d, s)).toBe(`Materials for ${d.materials[0]!.item} (never ordered) haven't been received yet. Mark the job complete anyway?`);
+    M.womGoTo(d, s, chain.dates.ordered);
+    M.womOrder(d, s, s.pos.map((_p, i) => M.womFreshPO(d, i, s.today)), [0]);
+    expect(M.womCompleteWarning(d, s)).toBe(`Materials on ${chain.numbers.po} haven't been received yet. Mark the job complete anyway?`);
+    M.womGoTo(d, s, chain.dates.received, { quietDelivery: true });
+    M.womReceive(d, s, 0);
+    expect(M.womCompleteWarning(d, s)).toBeNull();
+  });
+
+  it('refuses a payment over the open balance and keeps it; up to the balance works as before', () => {
+    const s = M.womInitialState(d);
+    M.womGoTo(d, s, chain.dates.balance);
+    const bal = M.womBalance(d, s);
+    expect(bal).toBeGreaterThan(0);
+    const over = M.womRecordPayment(d, s, { amount: 2000, method: 'Check', date: s.today });
+    expect(over).toEqual({ ok: false, toast: `That's more than the ${fmtMoney(bal)} balance.`, toastKind: 'warning' });
+    expect(M.womBalance(d, s)).toBe(bal);
+    expect(M.womOverpayRefusal(d, s, bal + 0.01)).not.toBeNull();
+    expect(M.womOverpayRefusal(d, s, bal)).toBeNull();
+    expect(M.womRecordPayment(d, s, { amount: bal, method: 'Check', date: s.today }).ok).toBe(true);
+    expect(M.womBalance(d, s)).toBe(0);
+    expect(M.womOverpayRefusal(d, s, 1)).toBe(`${d.invoice.number} is paid in full — there is nothing left to pay.`);
+  });
+
+  it('closes the Installer box and + Add Installer once the work order is Paid or Cancelled', () => {
+    const s = M.womInitialState(d);
+    expect(renderWomPaper(d, s)).toContain('+ Add Installer');
+    expect(renderWomPaper(d, s)).toContain('data-wom-inst');
+    for (const st of ['paid', 'cancelled'] as const) {
+      s.status = st;
+      expect(M.womInstallerLocked(s)).toBe(true);
+      expect(renderWomPaper(d, s)).not.toContain('+ Add Installer');
+      expect(renderWomPaper(d, s)).not.toContain('data-wom-inst');
+    }
+  });
+
+  it('heads the invoice window "Final Invoice" once Final is ticked', () => {
+    const s = M.womInitialState(d);
+    expect(M.womInvoiceTitle(s)).toBe('Invoice');
+    M.womToggleFinal(d, s);
+    expect(M.womInvoiceTitle(s)).toBe('Final Invoice');
   });
 
   it('formats dates like the app inputs and units with its plural rule', () => {

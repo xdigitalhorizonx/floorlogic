@@ -26,7 +26,7 @@ import {
 import type { WoStatus, ISODate } from '../lib/logic';
 import {
   womInitialState, womFreshPO, womPrimary, womStock, womChip, womLineFate, womBalance, womPaid, womInvoiceStatus, womTakePayDue,
-  womDueNote, womScheduleHint, womTakePayAmount, womTaskDue, womTasks, womNotice, womGoTo, womNextStop, womOrder, womReceive, womSchedule, womStart,
+  womDueNote, womInstallerLocked, womScheduleHint, womCompleteWarning, womOverpayRefusal, womTasksAtStart, womInvoiceTitle, womTakePayAmount, womTaskDue, womTasks, womNotice, womGoTo, womNextStop, womOrder, womReceive, womSchedule, womStart,
   womComplete, womNoticeSchedule, womNoticeUrgency, womNoticeWhen, womToggleFinal, womRecordPayment, womPayout, womMarkPaid, womTotalsCard, womRowPricing, womStepDay, womUsDate, womUnits,
   womItem,
 } from '../lib/logic/wo-module';
@@ -176,9 +176,9 @@ export function renderWomFields(d: WomData, s: WomState): string {
   return `<dt>Issued</dt><dd>${roBox(womUsDate(d.issued), ' wom-in-d is-b')}</dd>
     <dt>Start</dt><dd>${date(s.start, 'mm/dd/yyyy', '', 'First day on site — moving it keeps the same number of days')}</dd>
     <dt>End</dt><dd>${date(s.end, 'mm/dd/yyyy', s.start ? '' : ' is-off', s.start ? 'Last day on site' : 'Pick a start date first')}</dd>
-    <dt>Installer</dt><dd>${s.status === 'paid' || s.status === 'cancelled'
+    <dt>Installer</dt><dd>${womInstallerLocked(s)
       ? `<span class="wom-in wom-in-sel${crew ? '' : ' is-ph'}" data-wom-ro>${crew ? `${esc(crew.name)} · ${esc(crew.trade ?? 'Installer')}` : 'Select...'}</span>`
-      : `<button type="button" class="wom-in wom-in-sel${crew ? '' : ' is-ph'}" data-wom-inst aria-label="Installer: ${crew ? esc(crew.name) : 'none'} — change">${crew ? `${esc(crew.name)} · ${esc(crew.trade ?? 'Installer')}` : 'Select...'}</button>`}<button type="button" class="wom-addinst" data-wom-honest="addInst" title="Split this job into a second work order for another installer">+ Add Installer</button></dd>
+      : `<button type="button" class="wom-in wom-in-sel${crew ? '' : ' is-ph'}" data-wom-inst aria-label="Installer: ${crew ? esc(crew.name) : 'none'} — change">${crew ? `${esc(crew.name)} · ${esc(crew.trade ?? 'Installer')}` : 'Select...'}</button><button type="button" class="wom-addinst" data-wom-honest="addInst" title="Split this job into a second work order for another installer">+ Add Installer</button>`}</dd>
     <dt>Sales Rep</dt><dd><span class="wom-in wom-in-sel" data-wom-ro>${esc(d.rep.name)}</span></dd>
     <dt>Sales Rep 2</dt><dd><span class="wom-in wom-in-sel" data-wom-ro>— None —</span></dd>`;
 }
@@ -381,6 +381,7 @@ function initOne(root: HTMLElement): void {
 
   // ---- render: the status-driven bits only, so typing in the notes is never lost ----
   let notes: string[] = [];
+  const tasksAtStart = womTasksAtStart(d);
   const slotHTML = new WeakMap<Element, string>();
   const setHTML = (el: Element, html: string) => { if (slotHTML.get(el) === html) return; el.innerHTML = html; slotHTML.set(el, html); };
   function render(): void {
@@ -407,7 +408,7 @@ function initOne(root: HTMLElement): void {
       const want = womScheduleHint(d, s) || taskText;
       if (task.textContent !== want) task.textContent = want;
     }
-    reset.hidden = s.status === d.start && s.today === d.dates.approved && !s.tasksDone.some(Boolean);
+    reset.hidden = s.status === d.start && s.today === d.dates.approved && s.tasksDone.every((v, i) => v === tasksAtStart[i]);
     syncScroll();
   }
   /** The page scrolls inside the frame on wide screens: then (only) it is a keyboard stop. */
@@ -710,8 +711,12 @@ function initOne(root: HTMLElement): void {
   // ------------------------------------------------- Invoice + Take Payment --
   function invPill(): string {
     const st = womInvoiceStatus(d, s);
-    return `<span class="a-pill ${st === 'paid' ? 'a-green' : st === 'deposit' ? 'a-amber' : 'a-gray'}">${st === 'paid' ? 'Paid' : st === 'deposit' ? 'Deposit' : 'Unpaid'}</span>`;
+    // The app's stored payment status: "Deposit" = a deposit is paid and a balance is still open.
+    const tip = st === 'paid' ? 'Paid in full' : st === 'deposit' ? 'Payment status: deposit paid, balance still open' : 'Payment status: nothing paid yet';
+    return `<span class="a-pill ${st === 'paid' ? 'a-green' : st === 'deposit' ? 'a-amber' : 'a-gray'}" title="${tip}">${st === 'paid' ? 'Paid' : st === 'deposit' ? 'Deposit' : 'Unpaid'}</span>`;
   }
+  /** The window's heading follows the ☐ / ☑ Final Invoice switch: "Invoice IN-5981" or "Final Invoice IN-5981". */
+  const invTitle = (): string => `🧾 ${womInvoiceTitle(s)} ${esc(d.invoice.number)} <span data-iv-pill>${invPill()}</span>`;
   function openInvoice(): void {
     const draw = () => {
       const bal = womBalance(d, s);
@@ -725,7 +730,7 @@ function initOne(root: HTMLElement): void {
         <div class="wom-pays"><h5>💳 Payments</h5>${pays}</div>`;
     };
     const box = openModal(
-      dlgHead('wom-iv-h', `🧾 Invoice ${esc(d.invoice.number)} <span data-iv-pill>${invPill()}</span>`)
+      dlgHead('wom-iv-h', invTitle())
       + `<div class="a-dlg-b"><p class="wom-sub">${esc(d.customer.name)} · ${esc(d.invoice.paymentTerms)} · the invoice for ${esc(d.wo)}</p><div data-iv-body>${draw()}</div></div>`
       + `<div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Close</button>${canTakePayment(womBalance(d, s)) ? '<button type="button" class="a-btn a-success" data-iv-take>💰 Take Payment</button>' : '<span class="wom-paidtext">✅ Paid in Full</span>'}</div>`,
       { labelledBy: 'wom-iv-h', width: 560, focus: '[data-iv-take]' },
@@ -735,6 +740,7 @@ function initOne(root: HTMLElement): void {
       if (!t) return;
       if (t.matches('[data-iv-final]')) {
         const r = womToggleFinal(d, s);
+        box.querySelector('#wom-iv-h')!.innerHTML = withAppIcons(invTitle());
         box.querySelector('[data-iv-body]')!.innerHTML = withAppIcons(draw());
         say(r.toast, 'success');
         box.querySelector<HTMLElement>('[data-iv-final]')?.focus({ preventScroll: true });
@@ -759,7 +765,7 @@ function initOne(root: HTMLElement): void {
       + `<div class="a-dlg-b"><div class="wom-tpdue"><div><strong>Due now: ${fmtMoney(due.dueNow)}</strong> · Balance ${fmtMoney(bal)}</div><small>${esc(womDueNote(d, due))}</small>${due.split ? `<div class="wom-tpq"><button type="button" class="a-btn a-btn-sm a-outline" data-tp-set="${due.dueNow.toFixed(2)}">Due now</button><button type="button" class="a-btn a-btn-sm a-outline" data-tp-set="${bal.toFixed(2)}">Full balance</button></div>` : ''}</div>
         <div class="a-tabs" role="tablist" aria-label="How the payment is taken"><button type="button" class="a-tab" role="tab" id="wom-tab-rec" aria-selected="true" aria-controls="wom-pane-rec" data-tp-tab="rec">📝 Record Payment</button><button type="button" class="a-tab" role="tab" id="wom-tab-card" aria-selected="false" aria-controls="wom-pane-card" data-tp-tab="card" tabindex="-1">💳 Charge Card</button></div>
         <div id="wom-pane-rec" role="tabpanel" aria-labelledby="wom-tab-rec" class="wom-pane">
-          <div class="a-field"><label for="wom-tp-amt">Amount</label><input class="a-input num" id="wom-tp-amt" type="number" step="0.01" min="0" inputmode="decimal" value="${amt.toFixed(2)}"></div>
+          <div class="a-field"><label for="wom-tp-amt">Amount</label><input class="a-input num" id="wom-tp-amt" type="number" step="0.01" min="0" max="${bal.toFixed(2)}" inputmode="decimal" value="${amt.toFixed(2)}" aria-describedby="wom-tp-err"><p class="wom-tp-err" id="wom-tp-err" role="alert" hidden></p></div>
           <div class="a-field"><label for="wom-tp-method">Method</label><select class="a-select" id="wom-tp-method">${methods}</select></div>
           <div class="a-field" data-tp-chk hidden><label for="wom-tp-chk">Check #</label><input class="a-input" id="wom-tp-chk" type="text" placeholder="e.g. 1042" autocomplete="off"></div>
           <div class="a-field"><label for="wom-tp-date">Date</label><input class="a-input" id="wom-tp-date" type="date" value="${s.today}"></div>
@@ -776,6 +782,9 @@ function initOne(root: HTMLElement): void {
     const method = box.querySelector<HTMLSelectElement>('#wom-tp-method')!;
     const amtEl = box.querySelector<HTMLInputElement>('#wom-tp-amt')!;
     const saveBtn = box.querySelector<HTMLButtonElement>('[data-tp-save]')!;
+    const errEl = box.querySelector<HTMLElement>('#wom-tp-err')!;
+    amtEl.addEventListener('input', () => { if (!errEl.hidden) { errEl.hidden = true; errEl.textContent = ''; amtEl.removeAttribute('aria-invalid'); } });
+    amtEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveBtn.click(); } });
     method.addEventListener('change', () => { box.querySelector<HTMLElement>('[data-tp-chk]')!.hidden = method.value !== 'Check'; });
     const tabs = Array.from(box.querySelectorAll<HTMLButtonElement>('[data-tp-tab]'));
     const setTab = (k: string, focus = false) => {
@@ -803,6 +812,8 @@ function initOne(root: HTMLElement): void {
       if (!t.matches('[data-tp-save]')) return;
       const a = paymentAmount(amtEl.value);
       if (a === null) { say(ENTER_VALID_AMOUNT, 'warning'); return; }
+      const over = womOverpayRefusal(d, s, a);
+      if (over) { errEl.textContent = over; errEl.hidden = false; amtEl.setAttribute('aria-invalid', 'true'); amtEl.focus(); amtEl.select(); return; }
       const chk = box.querySelector<HTMLInputElement>('#wom-tp-chk')!.value.trim();
       const pay: WomPayment = { amount: a, method: method.value, date: (box.querySelector<HTMLInputElement>('#wom-tp-date')!.value || s.today) as ISODate };
       if (pay.method === 'Check' && chk) pay.checkNumber = chk;
@@ -810,6 +821,24 @@ function initOne(root: HTMLElement): void {
       if (!r.ok) { say(r.toast, r.toastKind); return; }
       closeModal(false);
       finish(r, ` Invoice ${d.invoice.number}: ${womInvoiceStatus(d, s)}, balance ${fmtMoney(womBalance(d, s))}.`);
+      focusNext();
+    });
+  }
+
+  /** ✅ Mark Job Complete — asks first when the materials are not in, in the same window as the no-installer question. */
+  function completeJob(): void {
+    const warn = womCompleteWarning(d, s);
+    if (!warn) { finish(womComplete(d, s)); focusNext(); return; }
+    const box = openModal(
+      dlgHead('wom-cf-h', `Mark ${esc(d.wo)} complete?`)
+      + `<div class="a-dlg-b"><p>${esc(warn)}</p><p class="wom-muted">OK → mark it complete anyway<br>Cancel → go back and receive the materials first</p></div>`
+      + '<div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Cancel</button><button type="button" class="a-btn a-primary" data-cf-ok>OK</button></div>',
+      { labelledBy: 'wom-cf-h', alert: true, focus: '[data-close]' },
+    );
+    box.addEventListener('click', (e) => {
+      if (!(e.target as HTMLElement).closest('[data-cf-ok]')) return;
+      closeModal(false);
+      finish(womComplete(d, s));
       focusNext();
     });
   }
@@ -927,7 +956,7 @@ function initOne(root: HTMLElement): void {
       const t = (e.target as HTMLElement).closest('button');
       if (!t) return;
       if (t.matches('[data-nd-start]')) { closeModal(false); finish(womStart(d, s)); focusNext(); }
-      else if (t.matches('[data-nd-done]')) { closeModal(false); finish(womComplete(d, s)); focusNext(); }
+      else if (t.matches('[data-nd-done]')) { closeModal(false); completeJob(); }
       else if (t.matches('[data-nd-set]')) {
         const r = womNoticeSchedule(d, s, (startEl?.value ?? '') as ISODate | '', (endEl?.value ?? '') as ISODate | '');
         if (!r.ok) { say(r.toast, r.toastKind); return; }
@@ -985,7 +1014,7 @@ function initOne(root: HTMLElement): void {
     switch (b.dataset.action) {
       case 'orderMaterials': stepTo('order'); openOrderMaterials(); break;
       case 'schedule': stepTo('schedule'); openSchedule(); break;
-      case 'complete': stepTo('complete'); finish(womComplete(d, s)); focusNext(); break;
+      case 'complete': stepTo('complete'); completeJob(); break;
       case 'viewFinalInvoice': openInvoice(); break;
       case 'markPaid': openPayout(); break;
     }

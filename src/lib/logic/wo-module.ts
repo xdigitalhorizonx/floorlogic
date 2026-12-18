@@ -206,7 +206,7 @@ export function womInitialState(d: WomData): WomState {
     payments: [],
     finalInvoice: false,
     completedAt: '',
-    tasksDone: d.tasks.map(() => false),
+    tasksDone: womTasksAtStart(d),
     noticeDismissed: '',
     note: '',
   };
@@ -230,6 +230,12 @@ export const womPaid = (s: WomState): number => round2(s.payments.reduce((a, p) 
 export const womInvoiceStatus = (d: WomData, s: WomState): InvoiceStatus => invoiceStatus(d.invoice.total, s.payments);
 /** What the invoice screen shows as the balance (its own total, tax unrounded) — never below 0. */
 export const womBalance = (d: WomData, s: WomState): number => Math.max(0, round2(d.invoice.screenTotal - womPaid(s)));
+
+/**
+ * A Paid or Cancelled work order is closed: its Installer box reads only, and "+ Add Installer"
+ * (splitting the job into a second work order) is not offered either.
+ */
+export const womInstallerLocked = (s: Pick<WomState, 'status'>): boolean => s.status === 'paid' || s.status === 'cancelled';
 
 /** The one status-driven control in the header for the current state. */
 export function womPrimary(d: WomData, s: WomState): WoPrimary {
@@ -301,6 +307,31 @@ export function womTaskDue(due: ISODate, today: ISODate): { status: WomTaskStatu
   return { status, label: `${day} at 11:59 PM` };
 }
 
+/** The template a job task came from: its title is "<template name> — <WO> — <customer>". */
+const taskIndex = (d: Pick<WomData, 'tasks'>, name: string): number => d.tasks.findIndex((t) => t.title.split(' — ')[0] === name);
+
+/**
+ * The tasks already done when the demo opens: it opens right after "🔨 Create WO & Invoice", so the
+ * work order the "Create Work Order" task asks for exists — that one is ticked off, the rest are open.
+ */
+export function womTasksAtStart(d: Pick<WomData, 'tasks'>): boolean[] {
+  const made = taskIndex(d, 'Create Work Order');
+  return d.tasks.map((_t, i) => i === made);
+}
+
+/**
+ * Tick off the job task whose work a step just did, as the person doing it would ("Order
+ * Materials" once every line is ordered, "Schedule Job" once the install dates are saved). The app
+ * never ticks a task by itself; a task nobody ticked stays open and reads OVERDUE once its day has
+ * passed, as there. Returns the line for the strip, or '' when there is nothing to tick.
+ */
+export function womTickTask(d: Pick<WomData, 'tasks'>, s: Pick<WomState, 'tasksDone'>, name: string): string {
+  const i = taskIndex(d, name);
+  if (i < 0 || s.tasksDone[i]) return '';
+  s.tasksDone[i] = true;
+  return `✅ Job task ticked off: ${d.tasks[i]!.title} — that work is done`;
+}
+
 /** Pending tasks by due date (renderJobDetail sorts them), each with its index into `d.tasks`. */
 export function womTasks(d: WomData, s: WomState): { pending: { i: number; title: string; due: ISODate }[]; done: { i: number; title: string }[] } {
   const all = d.tasks.map((t, i) => ({ i, title: t.title, due: t.due }));
@@ -360,8 +391,9 @@ export function womNoticeSchedule(d: WomData, s: WomState, start: ISODate | '', 
   s.start = start;
   s.end = end as ISODate;
   if (s.status === 'ready_to_schedule') womSetStatus(s, 'scheduled');
+  const ticked = womTickTask(d, s, 'Schedule Job');
   const swept = womSweep(d, s);
-  return { ok: true, toast: `📅 ${d.wo} scheduled for ${installRangeLabel(start, span.days)}`, notes: swept ? [swept] : [] };
+  return { ok: true, toast: `📅 ${d.wo} scheduled for ${installRangeLabel(start, span.days)}`, notes: [ticked, swept].filter(Boolean) };
 }
 
 /** How far ahead the bell lists a scheduled job (the app's default look-ahead for "job-scheduled"). */
@@ -497,7 +529,8 @@ export function womOrder(d: WomData, s: WomState, win: WomPO[], picked: number[]
   const r = orderMaterials(s.status, d.wo, linesAfter, s.start || null, picked.length);
   if (!r.ok) return r;
   womSetStatus(s, r.status);
-  return { ok: true, toast: r.toast, notes: [] };
+  const ticked = s.pos.every((p, i) => p.ordered || !!womRow(s, i).allocatedFromInventory) ? womTickTask(d, s, 'Order Materials') : '';
+  return { ok: true, toast: r.toast, notes: ticked ? [ticked] : [] };
 }
 
 /**
@@ -539,15 +572,34 @@ export function womSchedule(d: WomData, s: WomState, input: { start: ISODate | '
   s.crew = input.crew;
   s.noticeDismissed = '';
   womSetStatus(s, r.status);
+  const ticked = womTickTask(d, s, 'Schedule Job');
   // An install that has already ended (past dates picked) is swept at once, as the app's next pass would.
   const swept = womSweep(d, s);
-  return { ok: true, toast: r.toast, notes: swept ? [swept] : [] };
+  return { ok: true, toast: r.toast, notes: [ticked, swept].filter(Boolean) };
 }
 
 /** "▶️ Mark In Progress" on the Job today notice (`_ndMarkJobStarted`). */
 export function womStart(d: WomData, s: WomState): WomStep {
   womSetStatus(s, woTransition(s.status, { type: 'start' }));
   return { ok: true, toast: startedToast(d.wo), notes: [] };
+}
+
+/**
+ * Asked before "✅ Mark Job Complete" when a line's materials are not in: ordered but the PO not
+ * marked received, or never ordered and not held from stock. The app completes without a word; the
+ * demo asks first (OK completes anyway, Cancel leaves the job as it is). Null when everything is in.
+ */
+export function womCompleteWarning(d: WomData, s: WomState): string | null {
+  const out: string[] = [];
+  d.materials.forEach((m, i) => {
+    if (womRow(s, i).allocatedFromInventory) return;
+    const po = s.pos[i];
+    if (po?.ordered) { if (!po.received) out.push(`on ${po.jpo || po.poNumber}`); }
+    else out.push(`for ${m.item} (never ordered)`);
+  });
+  if (!out.length) return null;
+  const list = out.length === 1 ? out[0]! : `${out.slice(0, -1).join(', ')} and ${out[out.length - 1]!}`;
+  return `Materials ${list} haven't been received yet. Mark the job complete anyway?`;
 }
 
 /** "✅ Mark Job Complete" (`completeJob`): stock used; Final Invoice, or Ready to be Paid if paid. */
@@ -557,6 +609,9 @@ export function womComplete(d: WomData, s: WomState): WomStep {
   s.completedAt = s.today;
   return { ok: true, toast: completeToast(d.wo, next), notes: used.length ? [usedLine(used)] : [] };
 }
+
+/** The invoice window's heading word: "Final Invoice" once ☑ Final Invoice is on, else "Invoice". */
+export const womInvoiceTitle = (s: Pick<WomState, 'finalInvoice'>): string => (s.finalInvoice ? 'Final Invoice' : 'Invoice');
 
 /** "☐ / ☑ Final Invoice" on the invoice (`toggleFinalInvoice`). */
 export function womToggleFinal(d: WomData, s: WomState): WomStep {
@@ -571,11 +626,23 @@ export function womToggleFinal(d: WomData, s: WomState): WomStep {
 }
 
 /**
+ * On this site Record Payment takes no more than the open balance: a bigger amount is refused with
+ * the reason, and the window stays open. Null when the amount is fine.
+ */
+export function womOverpayRefusal(d: WomData, s: WomState, amount: number): string | null {
+  const bal = womBalance(d, s);
+  if (bal <= 0.005) return `${d.invoice.number} is paid in full — there is nothing left to pay.`;
+  return round2(amount) > bal + 0.005 ? `That's more than the ${fmtMoney(bal)} balance.` : null;
+}
+
+/**
  * Take Payment → Record Payment (`recordPayment`): paid in full moves a job waiting at Final
  * Invoice to Ready to be Paid by itself.
  */
 export function womRecordPayment(d: WomData, s: WomState, pay: WomPayment): WomStep {
   if (!(round2(pay.amount) > 0)) return { ok: false, toast: 'Enter valid amount', toastKind: 'warning' };
+  const over = womOverpayRefusal(d, s, pay.amount);
+  if (over) return { ok: false, toast: over, toastKind: 'warning' };
   s.payments.push({ ...pay, amount: round2(pay.amount) });
   if (womInvoiceStatus(d, s) === 'paid') {
     const next = woTransition(s.status, { type: 'invoicePaid' });
