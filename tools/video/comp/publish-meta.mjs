@@ -25,6 +25,7 @@ cues.forEach((c, i) => {
   if (i && c.start < cues[i - 1].end - 1e-6) problems.push(`cue ${i + 1} overlaps cue ${i}`);
   const all = [c.text, c.describe, c.count].join(' ');
   for (const re of BANNED_IN_FILM) if (re.test(all)) problems.push(`cue ${i + 1} has banned text ${re}`);
+  if (/\bundefined\b|\bNaN\b|\bnull\b|\[object Object\]/.test(all)) problems.push(`cue ${i + 1} has a missing value: ${all}`);
 });
 if (meta.duration < 30 || meta.duration > 60) problems.push(`duration ${meta.duration}s is outside 30-60 s`);
 if (problems.length) { console.error('META PROBLEMS:\n  ' + problems.join('\n  ')); process.exit(1); }

@@ -66,6 +66,7 @@
   const aSched = act('leads', 'Schedule survey'), aDay = act('leads', 'Survey day'), aD17 = act('leads', /^Survey day: /), aFrom = act('leads', 'From', 'click'), aTo = act('leads', 'To', 'click'), aSave = act('leads', 'Save survey');
   const tyFrom = act('leads', 'From', 'type'), tyTo = act('leads', 'To', 'type');
   const c0 = need(lb.onScreen, ['counts'], 'leads/board').counts, c1 = need(lmv.onScreen, ['counts', 'survey'], 'leads/moved').counts;
+  const svChip = lmv.onScreen.survey;                                       // the card's survey line after Save
   const koTop = Math.max(...lb.keepOut.map((k) => k.y + k.h));
   // wide: the whole board, its top edge just under the stats line
   const WB = (() => { const y0 = koTop + 10, z = H / (css.h - y0), b = lb.focus.board; return at(b.x + b.w / 2 - W / 2 / z, y0, z); })();
@@ -74,7 +75,7 @@
   guard('leads wide', L, [lb, lmv], [WB]); guard('leads close', L, [lmod, lcal, lday, lfrom, lto, lmv], [MZ]);
   guard('leads in', L, [lb, lmod], [WB, MZ]); guard('leads out', L, [lmv], [MZ, WB]);
   const cap1 = new Caption({ num: '01', label: 'Leads', date: day(SC.leads.day), text: 'Pick a survey date —<br>the lead moves itself',
-    describe: `On the Leads pipeline board, new lead ${lead.name} is in the New column. Schedule survey: ${longDay(Y.survey.date)}, from ${tyFrom.text} to ${tyTo.text}. Saved, the app moves the card to Site Survey Scheduled (${c1.survey}) — New ${c0.new} → ${c1.new}, Site Survey Scheduled ${c0['site survey scheduled']} → ${c1['site survey scheduled']}.` });
+    describe: `On the Leads pipeline board, new lead ${lead.name} is in the New column. Schedule survey: ${longDay(Y.survey.date)}, from ${tyFrom.text} to ${tyTo.text}. Saved, the app moves the card to Site Survey Scheduled (${svChip}) — New ${c0.new} → ${c1.new}, Site Survey Scheduled ${c0['site survey scheduled']} → ${c1['site survey scheduled']}.` });
   let n1 = 0; const typed1 = [];
   const c1click = (t, a, still, fade) => { t = L.click(t, a); n1 += 1; cap1.count(t, ctr({ click: n1, typed: typed1 })); if (still) L.still(t + 0.03, still, fade == null ? 0.12 : fade); return t; };
   L.still(T1, lb, 0);
