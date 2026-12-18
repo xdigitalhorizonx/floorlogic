@@ -19,8 +19,12 @@
  *                    'withTax'    355eda6: (grand incl. tax − cost) / grand (62.3% · $1,807.79).
  *   sectionSubtotal  'preTax'     a section's subtotal is pre-tax; tax shows once, in the totals.
  *                    'withTax'    355eda6: a per-section Sales Tax row and a subtotal with tax.
+ *
+ * The same switches drive the "Quote a job" module (bottom of this file) and the Work order,
+ * Invoice and Job costing tabs, so flipping one changes every screen that shows that number.
  */
-import { num, round2 } from './money';
+import { fmtMoney, num, round2 } from './money';
+import type { QuoteLabor, QuoteSectionTotal, QuoteTotals } from './quote-totals';
 
 export interface MoneyRules {
   dueNowTotal: 'stored' | 'recomputed';
@@ -103,4 +107,66 @@ export function sectionTotals(materials: number, labor: number, tax: number, rul
   return rules.sectionSubtotal === 'preTax'
     ? { subtotal: materials + labor, salesTaxRow: null }
     : { subtotal: materials + labor + tax, salesTaxRow: tax };
+}
+
+// ------------------------------------------------------------ the quote builder --
+// QT-5981 under MONEY_RULES: margin 61.0% · $1,714.12 (tax is not profit); "→ $1,450.97 due
+// upfront"; IN-5981 DUE NOW $1,450.97 with $1,450.96 remaining; "Materials & Labor Subtotal"
+// $2,808.26 (pre-tax) with no per-section Sales Tax row.
+
+/** A labor line's quantity in the quote builder: `laborBillQty` under the given rules. */
+export function fixedLaborQty(l: Pick<QuoteLabor, 'quantity'>, rules: MoneyRules = MONEY_RULES): number {
+  return laborBillQty(l.quantity, rules);
+}
+
+/** The rule set computeQuoteTotals / approveQuote take, for the given money rules. */
+export function laborRuleFor(rules: MoneyRules = MONEY_RULES): { laborQty: (l: Pick<QuoteLabor, 'quantity'>) => number } {
+  return { laborQty: (l) => fixedLaborQty(l, rules) };
+}
+
+/** The labor rule under MONEY_RULES (what the site draws). */
+export const FIXED_LABOR_RULE = laborRuleFor(MONEY_RULES);
+
+/** A labor line's money in the quote builder. */
+export function fixedLaborLineTotal(l: Pick<QuoteLabor, 'quantity' | 'retailPrice'>, rules: MoneyRules = MONEY_RULES): number {
+  return fixedLaborQty(l, rules) * num(l.retailPrice);
+}
+
+/** The builder's Margin row (`docMargin` on the quote's unrounded figures). */
+export function builderMargin(t: Pick<QuoteTotals, 'raw' | 'cost'>, rules: MoneyRules = MONEY_RULES): { profit: number; pct: number } {
+  const m = docMargin(t.raw.subtotal, t.raw.tax, t.cost.total, rules);
+  return { profit: m.profit, pct: m.pct };
+}
+
+/** "61.0% · $1,714.12" */
+export function builderMarginText(t: Pick<QuoteTotals, 'raw' | 'cost'>, rules: MoneyRules = MONEY_RULES): string {
+  return docMarginLine(docMargin(t.raw.subtotal, t.raw.tax, t.cost.total, rules), fmtMoney);
+}
+
+/**
+ * One rounding rule for the deposit, everywhere: the grand total is rounded to the cent first,
+ * the deposit is pct of that, to the cent, and the rest is what remains.
+ * QT-5981: $2,901.92696 → $2,901.93 → $1,450.97 now, $1,450.96 on completion.
+ * `pct` is taken as typed (`+v || 0`), as the builder's Down Payment box stores it.
+ */
+export function depositSplit(total: number, pct: unknown): { total: number; pct: number; deposit: number; remaining: number } {
+  const t = round2(num(total));
+  const p = num(pct);
+  const deposit = round2((t * p) / 100);
+  return { total: t, pct: p, deposit, remaining: round2(t - deposit) };
+}
+
+/** The builder's Down Payment line: "→ $1,450.97 due upfront". */
+export function downPaymentDueLine(total: number, pct: unknown): string {
+  return '→ ' + fmtMoney(depositSplit(total, pct).deposit) + ' due upfront';
+}
+
+/** The total a new invoice's "Due Now" is figured from: its grand total, to the cent. */
+export function invoiceDueBasis(inv: { raw: { total: number } }): number {
+  return round2(inv.raw.total);
+}
+
+/** A section's "<Title> Subtotal" row in the builder (`sectionTotals`; pre-tax under MONEY_RULES). */
+export function sectionSubtotalPreTax(sec: Pick<QuoteSectionTotal, 'materials' | 'labor' | 'tax'>, rules: MoneyRules = MONEY_RULES): number {
+  return sectionTotals(sec.materials, sec.labor, sec.tax, rules).subtotal;
 }

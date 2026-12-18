@@ -218,7 +218,7 @@ export interface QuoteTotals extends QuoteFigures {
   sections: QuoteSectionTotal[];
   /** Builder's "if everything is added" total: counted + every optional section, with tax (main L13602), rounded. */
   totalIfAll: number;
-  /** Site margin: (subtotal − cost) ÷ subtotal. Tax is NOT revenue (also the fixed app's rule — quote-fixed.ts). */
+  /** Site margin: (subtotal − cost) ÷ subtotal. Tax is NOT revenue (the fixed app's rule — money-rules.ts `builderMargin`). */
   margin: { profit: number; pct: number };
   /**
    * APP QUIRK: the quote builder's Margin row (`_computeTotalsData`, main L27324) divides by the
@@ -231,7 +231,7 @@ export interface QuoteTotals extends QuoteFigures {
 /** Totals for a quote as the customer currently has it picked. */
 /**
  * How a labor line's quantity reads. Default: the app's `laborQty` (blank or 0 bills as 1).
- * quote-fixed.ts passes the fixed app's rule (`FIXED_LABOR_RULE`).
+ * money-rules.ts passes the rule MONEY_RULES picks (`FIXED_LABOR_RULE`).
  */
 export interface LaborRule {
   laborQty?: (l: Pick<QuoteLabor, 'quantity'>) => number;

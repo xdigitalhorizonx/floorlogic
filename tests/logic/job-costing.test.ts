@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bucketDelta, CARD_FEE, commissionOwed, groupStatus, isCardPayment, isPrivateField, JC_SCOPES, jobCostAmount, jobCostBucket, jobCostingMetrics, jobFinance,
-  jobPaidInFull, paymentFee, poTotal, PRIVACY_MODE, PRIVATE_FIELDS, rollupJobCosts, varianceView, type CostLine,
+  jobPaidInFull, MONEY_RULES_355EDA6, paymentFee, poTotal, PRIVACY_MODE, PRIVATE_FIELDS, rollupJobCosts, varianceView, type CostLine,
 } from '../../src/lib/logic';
 
 describe('card fees', () => {
@@ -55,6 +55,12 @@ const labors: CostLine[] = [
 ];
 
 describe('job finance', () => {
+  it('labor quantity follows MONEY_RULES: typed 0 costs $0, blank counts 1; 355eda6 counted 0 as 1', () => {
+    const lab = (quantity: number | ''): CostLine[] => [{ quantity, companyCost: 50, retailPrice: 80 }];
+    expect(jobFinance({ materials: [], labors: lab(0) }).laborQuoted).toBe(0);
+    expect(jobFinance({ materials: [], labors: lab('') }).laborQuoted).toBe(50);
+    expect(jobFinance({ materials: [], labors: lab(0), rules: MONEY_RULES_355EDA6 }).laborQuoted).toBe(50);
+  });
   it('estimate buckets come from the work order', () => {
     const f = jobFinance({ materials, labors });
     expect(f.matQuoted).toBeCloseTo(915.12 * 2.95 + 180 * 0.94, 9);

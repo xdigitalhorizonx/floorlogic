@@ -22,8 +22,9 @@
 //             header's "Create WO & Invoice" (L20708) asks (confirmConvertApprovedQuote L19934), then
 //             approveQuote (L19982) makes WO-5981 + IN-5981 — numbered from the quote number.
 //
-// Every number comes from src/lib/logic. The quote's money follows the FIXED app (quote-fixed.ts —
-// provisional until the app's 2026-12 money fix ships): margin without tax, one deposit rounding
+// Every number comes from src/lib/logic. The quote's money follows MONEY_RULES (money-rules.ts —
+// the fixed app, provisional until the app's 2026-12 money fix ships; the same switches drive the
+// Work order, Invoice and Job costing tabs): margin without tax, one deposit rounding
 // rule, a pre-tax section subtotal, a labor line typed 0 bills $0. Fictional sample data; nothing
 // leaves the browser.
 import gsap from 'gsap';
@@ -240,7 +241,7 @@ export function quoteTotals(seed: QmSeed, s: QmState): QuoteTotals {
   return computeQuoteTotals({ sections: [{ title: s.doc.title, kind: 'required', materials, labors }], taxRate: seed.quote.taxRate, taxExempt: seed.quote.taxExempt }, undefined, FIXED_LABOR_RULE);
 }
 
-/** "→ $1,450.97 due upfront" — the fixed app's one rounding rule (depositSplit, quote-fixed.ts). */
+/** "→ $1,450.97 due upfront" — the fixed app's one rounding rule (depositSplit, money-rules.ts). */
 export function downPaymentLine(t: QuoteTotals, pct: number): string {
   return downPaymentDueLine(t.raw.total, pct);
 }
@@ -1003,7 +1004,7 @@ export function sayFor(key: string, seed: QmSeed, s: QmState): string {
   const d = s.doc;
   switch (k) {
     case 'back': return `In the app, Back returns to the Quotes list — ${n} stays here in this demo.`;
-    case 'customer': return isCustomer(s) ? 'In the app this opens Chuck Miller’s customer card.' : `In the app this opens ${seed.lead.name}’s lead card (${seed.lead.number}).`;
+    case 'customer': return isCustomer(s) ? `In the app this opens ${seed.lead.name}’s customer card.` : `In the app this opens ${seed.lead.name}’s lead card (${seed.lead.number}).`;
     case 'eye': return `In the app this lists ${n}’s sends, link views and PDFs.`;
     case 'version': return `In the app this lists ${n}’s ${seed.quote.versionsCount} saved versions to look back at.`;
     case 'share': return `Sharing is off in this demo — in the app Share sends ${n} by email or text, previews the PDF or copies the customer link.`;
@@ -1013,7 +1014,7 @@ export function sayFor(key: string, seed: QmSeed, s: QmState): string {
     case 'rep': return `In the app this picks the sales rep from your team — ${seed.quote.salesRep} stays on this sample.`;
     case 'rep2': return 'In the app this picks a second sales rep from your team — none is set on this sample.';
     case 'terms-pick': return `In the app this picks the payment terms — this sample keeps “${seed.quote.paymentTerms}”.`;
-    case 'view': return isCustomer(s) ? 'In the app this opens Chuck Miller’s full customer record.' : `In the app this opens ${seed.lead.name}’s lead record.`;
+    case 'view': return isCustomer(s) ? `In the app this opens ${seed.lead.name}’s full customer record.` : `In the app this opens ${seed.lead.name}’s lead record.`;
     case 'change': return 'In the app this picks a different customer or lead for this quote.';
     case 'property': return 'In the app this picks a different property of this customer.';
     case 'bundle-all': return 'In the app this sorts every line into a Materials and a Labor bundle — this quote is already bundled.';

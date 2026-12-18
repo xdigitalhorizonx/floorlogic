@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   approveQuote, builderMarginText, depositSplit, downPaymentDueLine, dueNowView, FIXED_LABOR_RULE, fixedLaborLineTotal, fixedLaborQty, fmtMoney,
-  invoiceDueBasis, materialQtyFromInput, qtyExtra, sectionSubtotalPreTax, type QuoteLabor, type QuoteMaterial,
+  invoiceDueBasis, materialQtyFromInput, MONEY_RULES, MONEY_RULES_355EDA6, qtyExtra, shopTimeMs, sectionSubtotalPreTax, type QuoteLabor, type QuoteMaterial,
 } from '../../src/lib/logic';
 import {
   applyPrice, applyQty, applyTotal, customerTerms, downPaymentLine, initialState, lockedBannerText, mapTextRuns, phoneDates, quoteIcons, quoteTotals,
   renderSlots, richTagAction, safeRichStyle, sayFor, syncBundleCols, toggleCol, undoTitle, undoWhat, validUntilOffer, type QmState,
 } from '../../src/islands/quote-demo';
 import { quoteSeed as seed, QT5981_NUMBER, QT5981_REP, QT5981_STREET, QT5981_TODAY } from '../../src/data/modules/quote';
-import { shop } from '../../src/data/sample-data';
+import { chain, CHAIN_ADDRESS, CHAIN_REP, DEMO_TODAY, shop } from '../../src/data/sample-data';
 
 // QT-5981 as the app computes it (offline render of landmark-flooring-app 355eda6, 2026-12-17): Grand
 // Total $2,901.93, Sales Tax $93.67; approval makes WO-5981 (1 material, 3 labor) and IN-5981 (subtotal
 // 2808.26, tax 93.67, total 2901.9300000000003, due 2027-01-17). The money rules follow the FIXED app
-// (src/lib/logic/quote-fixed.ts, provisional until that fix ships): one deposit rounding rule
+// (MONEY_RULES in src/lib/logic/money-rules.ts, provisional until that fix ships): one deposit rounding rule
 // ($1,450.97 now, $1,450.96 on completion), margin without tax, a pre-tax section subtotal, a labor
 // line typed 0 bills $0.
 
@@ -401,5 +401,24 @@ describe('the customer page', () => {
     const s = fresh();
     s.doc.materials.find((m) => m.item === 'Labor')!.bundleCols!.footer = true;
     expect(renderSlots(seed, s)['p-sec']).toContain('Labor: $1,575.80');
+  });
+});
+
+describe('wiring: one source for the story, one switch for the money', () => {
+  it('the quote module reads the chain from sample-data', () => {
+    expect(QT5981_STREET).toBe(CHAIN_ADDRESS.split(',')[0]);
+    expect(QT5981_REP).toBe(CHAIN_REP.name);
+    expect(QT5981_NUMBER).toBe(chain.quote.number);
+    expect(QT5981_TODAY).toBe(DEMO_TODAY);
+    expect(seed.approveDay).toBe(DEMO_TODAY);
+    expect(new Date(seed.nowMs).toISOString().slice(0, 10)).toBe(DEMO_TODAY);
+    expect(seed.nowMs).toBe(shopTimeMs(chain.times.converted));
+  });
+  it('MONEY_RULES_355EDA6 puts the quote builder back as well: 62.3% margin, 0 bills 1, a with-tax section subtotal', () => {
+    const t = quoteTotals(seed, fresh());
+    expect(builderMarginText(t, MONEY_RULES_355EDA6)).toBe('62.3% · $1,807.79');
+    expect(builderMarginText(t, MONEY_RULES)).toBe('61.0% · $1,714.12');
+    expect(fixedLaborQty({ quantity: 0 }, MONEY_RULES_355EDA6)).toBe(1);
+    expect(fmtMoney(sectionSubtotalPreTax(t.sections[0]!, MONEY_RULES_355EDA6))).toBe('$2,901.93');
   });
 });

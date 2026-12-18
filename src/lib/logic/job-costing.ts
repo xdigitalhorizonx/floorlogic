@@ -11,6 +11,8 @@
  * Privacy Mode.
  *
  * Changed since the August app:
+ * - a labor line's quantity follows MONEY_RULES.laborZeroQty (money-rules.ts): typed 0 costs $0,
+ *   a BLANK quantity still counts 1 (a flat-rate line), as in the quote builder;
  * - a PO costs the job its goods PLUS its estimated freight (`poTotal`);
  * - a bill (payable) tied to a CANCELLED PO counts on its own — while the PO
  *   is live the bill mirrors it and is left out, so nothing counts twice;
@@ -27,6 +29,7 @@
  */
 import { fmtDate } from './dates';
 import { fmtMoney, num, round2 } from './money';
+import { laborBillQty, type MoneyRules } from './money-rules';
 
 // ------------------------------------------------------------- card fees --
 
@@ -190,6 +193,8 @@ export interface JobFinanceInput {
   /** Work order's own tax figures, used only before an invoice exists. */
   woTax?: number;
   woSubtotal?: number;
+  /** Money rules for the labor quantity (default MONEY_RULES: typed 0 costs $0, blank counts 1). */
+  rules?: MoneyRules;
   taxRate?: number;
   cardFee?: CardFeeRate;
 }
@@ -250,7 +255,9 @@ export function jobFinance(input: JobFinanceInput): JobFinance {
     retail += q * num(m.retailPrice);
   }
   for (const l of input.labors) {
-    const q = num(l.quantity) || 1;
+    // Fixed app (MONEY_RULES.laborZeroQty): a labor line typed 0 costs $0; blank still counts 1.
+    // 355eda6 read `num(l.quantity) || 1` here (0 counted as 1).
+    const q = laborBillQty(l.quantity, input.rules);
     laborCost += q * num(l.companyCost);
     retail += q * num(l.retailPrice);
   }
