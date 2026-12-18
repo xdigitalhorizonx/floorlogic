@@ -176,7 +176,9 @@ export function renderWomFields(d: WomData, s: WomState): string {
   return `<dt>Issued</dt><dd>${roBox(womUsDate(d.issued), ' wom-in-d is-b')}</dd>
     <dt>Start</dt><dd>${date(s.start, 'mm/dd/yyyy', '', 'First day on site — moving it keeps the same number of days')}</dd>
     <dt>End</dt><dd>${date(s.end, 'mm/dd/yyyy', s.start ? '' : ' is-off', s.start ? 'Last day on site' : 'Pick a start date first')}</dd>
-    <dt>Installer</dt><dd><span class="wom-in wom-in-sel${crew ? '' : ' is-ph'}" data-wom-ro="when">${crew ? `${esc(crew.name)} · ${esc(crew.trade ?? 'Installer')}` : 'Select...'}</span><button type="button" class="wom-addinst" data-wom-honest="addInst" title="Split this job into a second work order for another installer">+ Add Installer</button></dd>
+    <dt>Installer</dt><dd>${s.status === 'paid' || s.status === 'cancelled'
+      ? `<span class="wom-in wom-in-sel${crew ? '' : ' is-ph'}" data-wom-ro>${crew ? `${esc(crew.name)} · ${esc(crew.trade ?? 'Installer')}` : 'Select...'}</span>`
+      : `<button type="button" class="wom-in wom-in-sel${crew ? '' : ' is-ph'}" data-wom-inst aria-label="Installer: ${crew ? esc(crew.name) : 'none'} — change">${crew ? `${esc(crew.name)} · ${esc(crew.trade ?? 'Installer')}` : 'Select...'}</button>`}<button type="button" class="wom-addinst" data-wom-honest="addInst" title="Split this job into a second work order for another installer">+ Add Installer</button></dd>
     <dt>Sales Rep</dt><dd><span class="wom-in wom-in-sel" data-wom-ro>${esc(d.rep.name)}</span></dd>
     <dt>Sales Rep 2</dt><dd><span class="wom-in wom-in-sel" data-wom-ro>— None —</span></dd>`;
 }
@@ -944,6 +946,7 @@ function initOne(root: HTMLElement): void {
     if (!b || !root.contains(b)) return;
     if (b.matches('[data-wom-honest]')) { say(HONEST[b.dataset.womHonest!] ?? HONEST.ro!); return; }
     if (b.matches('[data-wom-ro]')) { say(HONEST[b.dataset.womRo || 'ro'] ?? HONEST.ro!); return; }
+    if (b.matches('[data-wom-inst]')) { openSchedule(); return; }
     if (b.matches('[data-wom-info]')) { const [k, i] = b.dataset.womInfo!.split(':'); openInfo(k as 'mat' | 'lab', Number(i)); return; }
     if (b.matches('[data-wom-pos]')) { openOrderMaterials(); return; }
     if (b.matches('[data-wom-bell]')) { bellPanel(); return; }
