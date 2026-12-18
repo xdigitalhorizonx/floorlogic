@@ -114,6 +114,21 @@ export function ivmInitialState(d: IvmData): IvmState {
 
 /** The demo clock's "today": the issue day + the invoice's age. */
 export const ivmToday = (d: IvmData, s: IvmState): ISODate => addDays(d.createdAt, s.age);
+/** A step of the story the demo clock follows: the deposit by card, marked Final, the balance by check. */
+export type IvmStep = 'deposit' | 'final' | 'balance';
+/** The clock for a step: its story day (`days`, days after the invoice was made), never back. */
+export const ivmStepAge = (d: IvmData, s: IvmState, step: IvmStep): number => Math.max(s.age, Math.min(IVM_MAX_AGE, d.days[step]));
+/** The payment that comes next in the story: the deposit first, then the balance. */
+export const ivmPayStep = (s: IvmState): IvmStep => (s.payments.length ? 'balance' : 'deposit');
+/**
+ * Take Payment refuses what would take the balance below $0 (paying more than is owed), so the
+ * screen never shows a negative balance. Null = fine.
+ */
+export function ivmOverpayRefusal(d: IvmData, s: IvmState, amount: number): string | null {
+  const bal = Math.max(0, ivmBalNow(d, s));
+  if (bal <= 0.005) return `${d.number} is paid in full — there is nothing left to pay.`;
+  return amount > bal + 0.005 ? `That is more than the ${fmtMoney(bal)} balance on ${d.number}.` : null;
+}
 /** Noon UTC on that day (the dataset's `demoNowMs`), so the maths never depends on the viewer's zone. */
 export const ivmNowMs = (d: IvmData, s: IvmState): number => Date.parse(`${ivmToday(d, s)}T12:00:00Z`);
 export const ivmPaid = (s: IvmState): number => round2(s.payments.reduce((a, p) => a + (Number(p.amount) || 0), 0));
@@ -187,8 +202,9 @@ export function ivmBreakdown(d: IvmData, s: IvmState): IvmBreakRow[] {
   const sub = d.materials + d.labor;
   const tax = d.materials * d.taxRate;
   const grand = sub + tax;
-  const paid = s.payments.reduce((a, p) => a + (Number(p.amount) || 0), 0);
-  const bal = grand - paid;
+  const paid = ivmPaid(s);
+  // Rounded to the cent, never below zero: paid in full reads "Balance Due $0.00", not "$-0.00".
+  const bal = Math.max(0, round2(grand - paid));
   const due = ivmDue(d, s);
   // money-rules.ts `margin`: (subtotal − cost) / subtotal in the fixed app; 355eda6 added the tax.
   const margin = docMargin(sub, tax, d.materialsCost + d.laborCost);

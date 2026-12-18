@@ -21,7 +21,7 @@ import gsap from 'gsap';
 import {
   WO_LABELS, MANAGE_POS, ORDER_MATERIALS_INFO, RECORD_PAYMENT_METHODS, ENTER_VALID_AMOUNT, JOB_STATUS_COLOR_NAMES, showsManagePOs,
   installRangeHint, endFollowingStart, installSpan, poFieldSavedToast, cartonHint, laborLineCost, materialLineCost, canTakePayment,
-  paymentTypeLabel, fmtMoney, fmtDate, fmtWeekdayShort, addDays, round2, laborBillQty,
+  paymentTypeLabel, fmtMoney, fmtDate, fmtWeekdayShort, addDays, round2, laborBillQty, paymentAmount, CARD_CHARGE_NOTE,
 } from '../lib/logic';
 import type { WoStatus, ISODate } from '../lib/logic';
 import {
@@ -78,7 +78,7 @@ export const HONEST: Readonly<Record<string, string>> = {
   draft: 'In FloorLogic, Save draft keeps the payment to finish later — nothing is paid.',
   print: 'In FloorLogic, this records the payment and opens the check to print.',
   addPay: 'In FloorLogic, + Add line adds an amount for another job, or one that is not for a job, like a bonus.',
-  card: 'Cards are charged through the shop’s own Stripe account in FloorLogic; this sample cannot charge one.',
+  card: CARD_CHARGE_NOTE,
 };
 
 const PINYON_LOGO = '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" focusable="false"><rect x="18.2" y="25" width="3.6" height="9" rx="1.4" fill="#7a5a3a"/><path d="M20 3.5c5.4 4.8 10.2 9.6 10.2 15.3 0 4-2.9 6.7-6.6 6.7h-7.2c-3.7 0-6.6-2.7-6.6-6.7C9.8 13.1 14.6 8.3 20 3.5z" fill="#3f6b4f"/><path d="M20 12.2c3.9 3.4 7 6.6 7 10.3 0 2.6-1.9 4.3-4.3 4.3h-5.4c-2.4 0-4.3-1.7-4.3-4.3 0-3.7 3.1-6.9 7-10.3z" fill="#5a8a68"/><path d="M5 36.5h30" stroke="#c4a87c" stroke-width="2.2" stroke-linecap="round"/></svg>';
@@ -776,10 +776,10 @@ function initOne(root: HTMLElement): void {
       if (t.matches('[data-tp-set]')) { amtEl.value = t.dataset.tpSet!; amtEl.focus(); return; }
       if (t.matches('[data-tp-tab]')) { setTab(t.dataset.tpTab!); return; }
       if (!t.matches('[data-tp-save]')) return;
-      const a = Number(amtEl.value);
-      if (!a || a <= 0) { say(ENTER_VALID_AMOUNT, 'warning'); return; }
+      const a = paymentAmount(amtEl.value);
+      if (a === null) { say(ENTER_VALID_AMOUNT, 'warning'); return; }
       const chk = box.querySelector<HTMLInputElement>('#wom-tp-chk')!.value.trim();
-      const pay: WomPayment = { amount: round2(a), method: method.value, date: (box.querySelector<HTMLInputElement>('#wom-tp-date')!.value || s.today) as ISODate };
+      const pay: WomPayment = { amount: a, method: method.value, date: (box.querySelector<HTMLInputElement>('#wom-tp-date')!.value || s.today) as ISODate };
       if (pay.method === 'Check' && chk) pay.checkNumber = chk;
       const r = womRecordPayment(d, s, pay);
       if (!r.ok) { say(r.toast, r.toastKind); return; }

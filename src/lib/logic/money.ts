@@ -27,7 +27,9 @@ export function round2(n: number): number {
  * decimals. Negative values keep the app's "$-1,234.50" shape.
  */
 export function fmtMoney(n: unknown): string {
-  return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Under half a cent either way is zero, never "$-0.00".
+  const v = Number(n || 0);
+  return '$' + (Math.abs(v) < 0.005 ? 0 : v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /**

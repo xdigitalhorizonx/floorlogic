@@ -11,10 +11,10 @@
  * is charged and nothing is saved or sent: the phone's card form is the app's, minus Stripe.
  */
 import gsap from 'gsap';
-import { fmtMoney, fmtDate, fmtNum, fmtWeekdayShort, canTakePayment, paymentTypeLabel, paymentCardLine, paymentRecordedToast, RECORD_PAYMENT_METHODS, ENTER_VALID_AMOUNT, round2 } from '../lib/logic';
+import { fmtMoney, fmtDate, fmtNum, fmtWeekdayShort, canTakePayment, paymentTypeLabel, paymentCardLine, paymentRecordedToast, RECORD_PAYMENT_METHODS, ENTER_VALID_AMOUNT, round2, paymentAmount, CARD_CHARGE_NOTE } from '../lib/logic';
 import type { ISODate } from '../lib/logic';
 import {
-  IVM_MAX_AGE, ivmInitialState, ivmToday, ivmPaid, ivmBalNow, ivmStatus, ivmStatusLabel, ivmPillClass, ivmDirty, ivmHeadDue, ivmBreakdown,
+  IVM_MAX_AGE, ivmStepAge, ivmPayStep, ivmOverpayRefusal, ivmInitialState, ivmToday, ivmPaid, ivmBalNow, ivmStatus, ivmStatusLabel, ivmPillClass, ivmDirty, ivmHeadDue, ivmBreakdown,
   ivmPaperDue, ivmUpfront, ivmTermPreview, ivmTakeView, ivmSetDueNow, ivmDueNowToast, ivmDue, ivmPhonePay, ivmPhoneTotals, ivmPhoneReps,
   ivmPayMethod, ivmTaskDue, ivmPhoneText, finalToast, cardToast, cardTitle, savedToast, DUE_NOW_EMPTY, DUE_NOW_FINAL_TOAST,
   type IvmData, type IvmState, type IvmPay,
@@ -366,11 +366,21 @@ function initOne(root: HTMLElement): void {
     return `Invoice screen: ${v.cap} ${v.amount}, ${v.sub}. `;
   };
 
+  /** Move the demo clock to a step's story day (never back); returns words for the announcement. */
+  function toStepDay(step: 'deposit' | 'final' | 'balance'): string {
+    const age = ivmStepAge(d, s, step);
+    if (age === s.age) return '';
+    const from = ivmToday(d, s);
+    s.age = age;
+    return `Demo clock moved ${fmtWeekdayShort(from)} → ${fmtWeekdayShort(ivmToday(d, s))}. `;
+  }
+
   // ---- header ----
   finalBtn.addEventListener('click', () => {
+    const moved = s.final ? '' : toStepDay('final');
     s.final = !s.final;
     const msg = finalToast(d.number, s.final);
-    changed(`${msg}. `);
+    changed(`${moved}${msg}. `);
     toast(msg);
   });
   cardBtn.addEventListener('click', () => {
@@ -469,16 +479,24 @@ function initOne(root: HTMLElement): void {
 
   // ---- the customer pays the deposit (or the balance) by card on the live invoice ----
   function payByCard(): void {
+    if (ivmPhonePay(d, s).kind !== 'card' || phase !== 'ready') return;
+    // The customer pays on the story's day for this payment (the deposit Fri, the balance Mon).
+    const moved = toStepDay(ivmPayStep(s));
+    if (moved) { render(); announce(moved); }
     const v = ivmPhonePay(d, s);
-    if (v.kind !== 'card' || phase !== 'ready') return;
+    if (v.kind !== 'card') return;
     phase = 'processing';
     renderPhone();
     pPay.querySelector<HTMLElement>('[data-ivm-paybox]')?.focus({ preventScroll: true });
     announce('Processing the card payment…');
     payTimer = window.setTimeout(() => {
       // The charge is the server's (the stored total); the webhook writes the payment row.
+      // Re-read what is owed now: never charge past the balance (Take Payment is held while this runs).
+      const now = ivmPhonePay(d, s);
+      const charge = now.kind === 'card' ? Math.min(v.charge, Math.max(0, ivmBalNow(d, s))) : 0;
+      if (!(charge > 0)) { phase = 'ready'; changed('Nothing is due on the live invoice any more — the card was not charged. '); return; }
       const before = { ...s, payments: [...s.payments] };
-      const pay: IvmPay = { amount: v.charge, method: d.card.method, date: ivmToday(d, s), cardBrand: d.card.brand, cardLast4: d.card.last4 };
+      const pay: IvmPay = { amount: round2(charge), method: d.card.method, date: ivmToday(d, s), cardBrand: d.card.brand, cardLast4: d.card.last4 };
       s.payments.push(pay);
       paidAmt = pay.amount;
       phoneState = before;
@@ -525,30 +543,50 @@ function initOne(root: HTMLElement): void {
   }
 
   function openTakePayment(): void {
+    // The step's story day first (the deposit Fri Dec 18; the balance by check Mon Dec 28).
+    const moved = toStepDay(ivmPayStep(s));
+    if (moved) { render(); announce(moved); }
     const v = ivmTakeView(d, s);
     const methods = RECORD_PAYMENT_METHODS.map((m) => `<option>${m}</option>`).join('');
     const box = openDlg(`
       <div class="a-dlg-h"><h4 id="ivm-tp-h">💰 Take Payment — ${esc(d.number)}</h4><button type="button" class="a-x" data-close aria-label="Close">✕</button></div>
       <div class="a-dlg-b">
         <div class="ivm-tp-strip"><div class="ivm-tp-strip-t"><div><strong>Due now: <span class="num" data-tp-due>${fmtMoney(v.dueNow)}</span></strong> <span class="ivm-tp-dot">·</span> Balance <span class="num">${fmtMoney(v.bal)}</span></div><div class="ivm-tp-note">${esc(v.note)}</div></div>${v.split ? `<div class="ivm-tp-quick"><button type="button" class="a-btn a-outline a-btn-sm" data-tp-set="${v.dueNow}">Due now</button><button type="button" class="a-btn a-outline a-btn-sm" data-tp-set="${v.bal}">Full balance</button></div>` : ''}</div>
-        <div class="a-tabs ivm-tp-tabs"><span class="a-tab ivm-tp-tab">📝 Record Payment</span></div>
-        <div class="a-field"><label for="ivm-tp-amt">Amount</label><input class="a-input num" id="ivm-tp-amt" type="number" step="0.01" inputmode="decimal" value="${v.amount.toFixed(2)}"></div>
+        <div class="a-tabs ivm-tp-tabs" role="tablist" aria-label="How the payment is taken"><button type="button" class="a-tab ivm-tp-tab" role="tab" id="ivm-tab-rec" aria-selected="true" aria-controls="ivm-pane-rec" data-tp-tab="rec">📝 Record Payment</button><button type="button" class="a-tab ivm-tp-tab" role="tab" id="ivm-tab-card" aria-selected="false" aria-controls="ivm-pane-card" data-tp-tab="card" tabindex="-1">💳 Charge Card</button></div>
+        <div id="ivm-pane-rec" role="tabpanel" aria-labelledby="ivm-tab-rec" class="ivm-tp-pane">
+        <div class="a-field"><label for="ivm-tp-amt">Amount</label><input class="a-input num" id="ivm-tp-amt" type="number" step="0.01" min="0" inputmode="decimal" value="${v.amount.toFixed(2)}"></div>
         <div class="a-field"><label for="ivm-tp-method">Method</label><select class="a-select" id="ivm-tp-method">${methods}</select></div>
         <div class="a-field" data-tp-chk hidden><label for="ivm-tp-chk">Check #</label><input class="a-input" id="ivm-tp-chk" type="text" placeholder="e.g. 1042" autocomplete="off"></div>
         <div class="a-field"><label for="ivm-tp-date">Date</label><input class="a-input" id="ivm-tp-date" type="date" value="${ivmToday(d, s)}"></div>
+        </div>
+        <div id="ivm-pane-card" role="tabpanel" aria-labelledby="ivm-tab-card" class="ivm-tp-pane" hidden><div class="ivm-tp-cardbox"><span class="a-label">Card</span><p>${esc(CARD_CHARGE_NOTE)}</p></div></div>
       </div>
       <div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Cancel</button><button type="button" class="a-btn a-primary" data-tp-save>Record Payment</button></div>`, 'ivm-tp-h', '560px');
     const amtIn = box.querySelector<HTMLInputElement>('#ivm-tp-amt')!;
     const method = box.querySelector<HTMLSelectElement>('#ivm-tp-method')!;
     const chkRow = box.querySelector<HTMLElement>('[data-tp-chk]')!;
+    const saveBtn = box.querySelector<HTMLButtonElement>('[data-tp-save]')!;
     amtIn.focus({ preventScroll: true });
     amtIn.select();
     // payToggleCheckNo: the Check # field shows only for a check.
     method.addEventListener('change', () => { chkRow.hidden = method.value !== 'Check'; });
+    const tabs = Array.from(box.querySelectorAll<HTMLButtonElement>('[data-tp-tab]'));
+    const setTab = (k: string, focus = false): void => {
+      tabs.forEach((t) => { const on = t.dataset.tpTab === k; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
+      box.querySelector<HTMLElement>('#ivm-pane-rec')!.hidden = k !== 'rec';
+      box.querySelector<HTMLElement>('#ivm-pane-card')!.hidden = k !== 'card';
+      saveBtn.innerHTML = withAppIcons(k === 'rec' ? 'Record Payment' : '💳 Charge Card');
+      saveBtn.disabled = k !== 'rec';
+    };
+    box.querySelector('[role="tablist"]')!.addEventListener('keydown', (e) => {
+      const k = (e as KeyboardEvent).key;
+      if (k === 'ArrowRight' || k === 'ArrowLeft') { e.preventDefault(); const cur = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'); setTab(tabs[(cur + 1) % 2]!.dataset.tpTab!, true); }
+    });
     box.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
       if (!b) return;
       if (b.matches('[data-close]')) { closeModal(); return; }
+      if (b.matches('[data-tp-tab]')) { setTab(b.dataset.tpTab!); return; }
       if (b.matches('[data-tp-set]')) {
         // _takePaySetAmt: rounded, never below zero.
         amtIn.value = Math.max(0, round2(Number(b.dataset.tpSet))).toFixed(2);
@@ -556,9 +594,14 @@ function initOne(root: HTMLElement): void {
         return;
       }
       if (!b.matches('[data-tp-save]')) return;
-      // recordPayment: +value; nothing or ≤ 0 is refused.
-      const amt = Number(amtIn.value);
-      if (!amt || amt <= 0) { toast(ENTER_VALID_AMOUNT, 'warning'); announce(ENTER_VALID_AMOUNT); amtIn.focus(); return; }
+      const warn = (msg: string): void => { toast(msg, 'warning'); announce(msg); amtIn.focus(); };
+      // A card payment still going through on the live invoice: wait for it, then the balance is re-read.
+      if (phase === 'processing') { warn('A card payment is going through on the live invoice — wait a moment, then try again.'); return; }
+      // recordPayment: rounded to the cent first; nothing or ≤ 0 is refused.
+      const amt = paymentAmount(amtIn.value);
+      if (amt === null) { warn(ENTER_VALID_AMOUNT); return; }
+      const over = ivmOverpayRefusal(d, s, amt);
+      if (over) { warn(over); return; }
       const chk = box.querySelector<HTMLInputElement>('#ivm-tp-chk')!.value.trim();
       const day = box.querySelector<HTMLInputElement>('#ivm-tp-date')!.value as ISODate;
       const pay: IvmPay = { amount: amt, method: method.value, date: day || ivmToday(d, s) };
@@ -574,7 +617,7 @@ function initOne(root: HTMLElement): void {
       const hd = ivmHeadDue(d, s);
       announce(`${msg}. ${ivmStatusLabel(st)}: ${hd.cap} ${hd.amount}, ${hd.sub}. ${ivmPhoneText(d, phoneOf())}`);
     });
-    amtIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); box.querySelector<HTMLButtonElement>('[data-tp-save]')!.click(); } });
+    amtIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveBtn.click(); } });
   }
 
   function openDueNow(): void {

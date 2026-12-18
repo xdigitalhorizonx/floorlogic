@@ -534,7 +534,7 @@ export function womToggleFinal(d: WomData, s: WomState): WomStep {
  * Invoice to Ready to be Paid by itself.
  */
 export function womRecordPayment(d: WomData, s: WomState, pay: WomPayment): WomStep {
-  if (!(pay.amount > 0)) return { ok: false, toast: 'Enter valid amount', toastKind: 'warning' };
+  if (!(round2(pay.amount) > 0)) return { ok: false, toast: 'Enter valid amount', toastKind: 'warning' };
   s.payments.push({ ...pay, amount: round2(pay.amount) });
   if (womInvoiceStatus(d, s) === 'paid') {
     const next = woTransition(s.status, { type: 'invoicePaid' });

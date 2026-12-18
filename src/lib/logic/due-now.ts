@@ -158,6 +158,19 @@ export function paymentRecordedToast(amount: number, invoiceNumber: string): str
 /** `recordPayment`'s refusal for a blank or non-positive amount (an alert in the app). */
 export const ENTER_VALID_AMOUNT = 'Enter valid amount';
 
+/**
+ * Take Payment's amount: rounded to the cent first, then anything not above zero is refused (null).
+ * The October app (`recordPayment`) tested the raw value and stored it unrounded, so 0.004 was
+ * recorded as a $0.00 payment; the site rounds first, as the work order's Take Payment does.
+ */
+export function paymentAmount(raw: unknown): number | null {
+  const a = Math.round(Number(raw) * 100) / 100;
+  return Number.isFinite(a) && a > 0 ? a : null;
+}
+
+/** The Charge Card tab: cards go through the shop's own Stripe account inside FloorLogic. */
+export const CARD_CHARGE_NOTE = 'Cards are charged through the shop’s own Stripe account in FloorLogic; this sample cannot charge one.';
+
 // ------------------------------------------------------- payment labels --
 
 /** Card brands as the app names them (`CARD_BRANDS`, q L584 / `_CARD_BRANDS` main L29192). */

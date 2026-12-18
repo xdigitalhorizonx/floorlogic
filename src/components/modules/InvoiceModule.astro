@@ -683,8 +683,10 @@ const officeHtml = `
   .ivm-tp-note { margin-top: 2px; color: #4b5563; font-size: 11.5px; }
   .ivm-tp-quick { display: inline-flex; gap: 6px; }
   .ivm-tp-tabs { margin-bottom: 14px; }
-  /* One method here (Charge Card needs Stripe in the app), so it is a label with the active tab's look, not a tab control. */
-  .ivm .ivm-tp-tab { color: var(--app-primary); border-bottom-color: var(--app-primary); cursor: default; }
+  /* Record Payment / Charge Card, as the work order's Take Payment (the card tab says why it cannot charge here). */
+  .ivm-tp-pane { display: grid; gap: 12px; }
+  .ivm-tp-cardbox { display: grid; gap: 6px; padding: 12px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #fafbfc; }
+  .ivm-tp-cardbox p { margin: 0; font-size: 13px; line-height: 1.5; color: #4b5563; }
   .ivm-dn-line { margin: 0 0 12px; color: #374151; font-size: 13px; line-height: 1.5; }
   .ivm-dn-help { margin: 6px 0 0; color: #4b5563; font-size: 12.5px; line-height: 1.5; }
   .ivm-dn-err { margin: 8px 0 0; color: var(--ivm-red); font-size: 12.5px; }
