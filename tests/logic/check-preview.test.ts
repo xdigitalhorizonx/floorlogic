@@ -53,6 +53,13 @@ describe('👁 Preview check — the payout to Ruben Ortiz', () => {
     expect(() => sheetParts([{ payee: '', amount: 0 }])).toThrow('Check #1 in this run: no payee name; Check #1 in this run: the amount must be more than zero.');
   });
 
+  it('keeps the memo line clear of the MICR band (the bottom 5/8 in, from 2.875 in)', () => {
+    const page = render([{ checkNumber: '2215', date: '2026-12-29', payee: 'Ruben Ortiz', amount: 690, memo: 'December install', lines: [] }]);
+    const top = Number(/data-f="memo" style="left:[\d.]+in;top:([\d.]+)in/.exec(page)![1]);
+    // One 11 pt line, 1.2 line height: its box ends above the band.
+    expect(top + (11 * 1.2) / 72).toBeLessThan(2.875);
+  });
+
   it('says what the app says about a missing or reused number, and what is still needed', () => {
     expect(checkPane({ ...input, number: '' }, { unsaved: true, onFile: false }).notes).toEqual([NO_NUMBER_NOTE]);
     const dup = checkPane(input, { unsaved: true, onFile: false, taken: { amount: 450, personName: 'Ruben Ortiz', payDate: '2026-11-20', status: 'paid' } });

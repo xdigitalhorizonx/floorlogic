@@ -30,11 +30,11 @@ function stockSvg(): string {
   return '<svg viewBox="0 0 850 1100" aria-hidden="true" focusable="false">'
     + '<defs><pattern id="pw-ck-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v9" stroke="#0d9488" stroke-width="1.4" stroke-opacity=".22"/></pattern></defs>'
     + '<rect x="0" y="287.5" width="850" height="62.5" fill="url(#pw-ck-hatch)"/>'
-    + '<g fill="none" stroke="#0d9488" stroke-opacity=".8" stroke-width="1.1"><path d="M695 105H815M88 152H668M45 187H762M65 287H462M488 274H815"/><rect x="690" y="127" width="128" height="29" rx="2"/></g>'
+    + '<g fill="none" stroke="#0d9488" stroke-opacity=".8" stroke-width="1.1"><path d="M695 105H815M88 152H668M45 187H762M65 282H462M488 274H815"/><rect x="690" y="127" width="128" height="29" rx="2"/></g>'
     + '<path d="M0 287.5H850" stroke="#0d9488" stroke-opacity=".55" stroke-dasharray="4 3"/>'
     + '<g><rect x="90" y="200" width="320" height="80" rx="8" fill="none" stroke="#0d9488" stroke-opacity=".5" stroke-dasharray="6 4"/><g fill="#0f766e" fill-opacity=".75" font-family="Arial,Helvetica,sans-serif" font-size="7" font-weight="700" letter-spacing=".5">' + t(402, 275, 'ENVELOPE WINDOW', 'end') + '</g></g>'
     + '<g fill="#0f766e" font-family="Arial,Helvetica,sans-serif" font-size="8" font-weight="700" letter-spacing=".4">'
-    + t(689, 104, 'DATE', 'end') + t(84, 140, 'PAY TO THE', 'end') + t(84, 151, 'ORDER OF', 'end') + t(767, 186, 'DOLLARS') + t(62, 286, 'MEMO', 'end')
+    + t(689, 104, 'DATE', 'end') + t(84, 140, 'PAY TO THE', 'end') + t(84, 151, 'ORDER OF', 'end') + t(767, 186, 'DOLLARS') + t(62, 281, 'MEMO', 'end')
     + '<text x="677" y="153" font-size="15">$</text>'
     + '<text x="651" y="284" text-anchor="middle" font-size="6.5">AUTHORIZED SIGNATURE</text>'
     + '<text x="425" y="324" text-anchor="middle" font-size="8.5" fill-opacity=".85">MICR LINE: THE BANK\'S NUMBERS ARE ALREADY PRINTED HERE. KEEP CLEAR.</text>'

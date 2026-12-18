@@ -56,7 +56,9 @@ const DEFAULTS: CheckLayout = {
     amount: { x: 7.0, y: 1.33 },
     words: { x: 0.5, y: 1.68 },
     address: { x: 1.0, y: 2.05 },
-    memo: { x: 0.8, y: 2.7 },
+    // The memo sits a little above the stock's MEMO rule so its line, descenders included, ends
+    // clear of the MICR band (the bottom 5/8 in, from 2.875 in) and below a four-line mailing block.
+    memo: { x: 0.8, y: 2.66 },
   },
   stubs: [{ top: 3.5, height: 3.5 }, { top: 7.0, height: 3.5 }],
   stubPadX: 0.5, stubPadTop: 0.4,
