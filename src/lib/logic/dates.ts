@@ -91,3 +91,12 @@ export function fmtWeekdayShort(iso: ISODate | null | undefined): string {
   const wd = new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay();
   return `${WEEKDAYS[wd]}, ${MONTHS[p[1] - 1]} ${p[2]}`;
 }
+
+/**
+ * A shop wall-clock time ('2026-12-17T12:23', no zone — `chain.times`) as a phone's status bar
+ * shows it: "12:23", 12-hour with no AM/PM. '' when there is no time in it.
+ */
+export function statusBarTime(local: string | null | undefined): string {
+  const m = /T(\d{2}):(\d{2})/.exec(local || '');
+  return m ? `${Number(m[1]) % 12 || 12}:${m[2]}` : '';
+}

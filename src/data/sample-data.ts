@@ -4,7 +4,9 @@
  * ONE dataset for every site module and the demo video. Everything here is
  * invented: the shop, the people (555 phone numbers, .test emails), the
  * products (no real brands) and the prices. Leads carry a city only — never a
- * street address.
+ * street address. The one exception is the Chuck Miller story (QT-5981, at the
+ * end): the owner chose to keep its street address, phone and rep exactly as on
+ * the real quote (CHAIN_ADDRESS, CHAIN_REP — each in one place).
  *
  * Leads LD-051…LD-060 mirror the FloorLogic demo seed
  * (floorlogicdemo/scripts/demo-seed.mjs L171-180: names, project types,
@@ -22,20 +24,48 @@ import {
   cartonHint,
   computeDueNow,
   computeQuoteTotals,
+  convertApprovedQuoteDialog,
+  CREATE_WO_INVOICE,
+  CUSTOMER_APPROVED_TOAST,
   daysBetween,
   DEFAULT_PAYMENT_TERMS,
   DEFAULT_TAX,
+  docMargin,
+  docNumberSuffix,
+  documentValidUntil,
+  dueNowTotal,
+  fmtDate,
+  fmtMoney,
   quoteDeposit,
   depositLabel,
   dueNowView,
   getTaxRateFromAddress,
   invoiceStatus,
   jobFinance,
+  sectionTotals,
+  laborLineCost,
+  materialLineCost,
+  nextJobCostNumber,
+  nextJobPONumber,
   nextQuoteNumber,
+  orderMaterials,
+  orderMaterialsLineDefaults,
   paymentFee,
+  PaymentTerms,
+  receivePO,
   round2,
+  saveSchedule,
   sqYdFromLength,
+  startedToast,
+  stockAvailable,
   varianceView,
+  withoutBundleRows,
+  woAllocateFromInventory,
+  woCardTaxRate,
+  woCardTotals,
+  woCostTotals,
+  woFlattenLines,
+  woStockForStage,
   woTransition,
   WO_LABELS,
   type DocCounters,
@@ -48,6 +78,8 @@ import {
   type QuoteMaterial,
   type QuoteSection,
   type QuoteSelection,
+  type StockBook,
+  type StockItem,
   type WoEvent,
   type WoStatus,
 } from '../lib/logic';
@@ -57,7 +89,7 @@ export type { Lead, LeadType } from '../lib/logic';
 // ------------------------------------------------------------------ clock --
 
 /** The "today" every sample date hangs off. */
-export const DEMO_TODAY: ISODate = '2026-10-14';
+export const DEMO_TODAY: ISODate = '2026-12-17';
 
 /** DEMO_TODAY + `offset` days. */
 export function demoDate(offset: number): ISODate {
@@ -77,6 +109,8 @@ export const shop = {
   city: 'Reno, NV 89502',
   phone: '(775) 555-0140',
   email: 'office@pinyon.test',
+  website: 'pinyon.test',
+  license: 'NV #0074221',
 } as const;
 
 export interface Rep {
@@ -88,9 +122,17 @@ export interface Rep {
   commissionRate: number;
 }
 
+/**
+ * Owner's decision (2026-12-17): QT-5981's rep stays "Jeff Bozos", added as a sample rep like the
+ * others — his initials, email and 8% commission are sample values. His commission is what
+ * "Know the profit" shows.
+ */
+export const CHAIN_REP: Rep = { id: 'ct-rep-3', name: 'Jeff Bozos', initials: 'JB', email: 'jeff@pinyon.test', commissionRate: 8 };
+
 export const reps: Rep[] = [
   { id: 'ct-rep-1', name: 'Dale Whitaker', initials: 'DW', email: 'dale@pinyon.test', commissionRate: 8 },
   { id: 'ct-rep-2', name: 'Marisol Vega', initials: 'MV', email: 'marisol@pinyon.test', commissionRate: 8 },
+  CHAIN_REP,
 ];
 
 export interface Installer {
@@ -111,6 +153,8 @@ export interface Product {
   tier?: 'good' | 'better' | 'best';
   matNum: string;
   name: string;
+  /** The style / color column, when the catalog keeps it apart from the name ("Sand Mountain"). */
+  style?: string;
   category: string;
   vendor: string;
   /** How it is bought: Carton, Roll, SqYd, Linear Ft. */
@@ -158,6 +202,12 @@ export const products: Product[] = [
   {
     id: 'p-base-325', matNum: 'ACC-BASE325', name: 'Primed MDF Base 3¼ in', category: 'Trim/Transition',
     vendor: 'Basin Floor Supply', purchaseUOM: 'Linear Ft', costUOM: 'Linear Ft', coverage: 0, companyCost: 0.94, retailPrice: 1.85,
+  },
+  // QT-5981's floor (the Chuck Miller story): name, style, number, category, carton, cost and price
+  // are the real quote's; the vendor is a sample one.
+  {
+    id: 'p-lvp-greatbasin', matNum: 'MAT-0008', name: 'Great Basin', style: 'Sand Mountain', category: 'LVP',
+    vendor: 'Basin Floor Supply', purchaseUOM: 'Carton', costUOM: 'SqFt', coverage: 33.4, companyCost: 1.21, retailPrice: 3.69,
   },
 ];
 
@@ -522,4 +572,454 @@ export const thread = {
   workOrder,
   invoice,
   jobCosts,
+};
+
+// =============================================== the Chuck Miller story (QT-5981) ===
+//
+// The story "Run the install", "Get paid" and "Know the profit" tell — the app as it is in
+// December 2026 (landmark-flooring-app 355eda6). QT-5981 is a real quote the owner made for this
+// (fake customer, fake costs): every line, price, cost, bundle, tax rate, term and note below is
+// copied from it; every total is derived through src/lib/logic. Later dates are offsets from
+// DEMO_TODAY on the story clock below (CHAIN_DAYS) — weekdays only, no install over Christmas.
+//
+// Owner's decisions (2026-12-17): the street address and the rep stay exactly as on the real
+// quote — CHAIN_ADDRESS and CHAIN_REP (above, in `reps`), each in one place.
+
+/** Owner's decision: QT-5981's street address, kept exactly. The ONLY street address in this dataset. */
+export const CHAIN_ADDRESS = '2085 East William Street, Carson City, Nevada 89701';
+
+/** The quote number; the work order and invoice numbers follow from it (`approveQuote`). */
+const CHAIN_QUOTE_NUMBER = 'QT-5981';
+
+/**
+ * The story clock: offsets from DEMO_TODAY (Thu Dec 17, 2026). Lead's decision (2026-12-17): no
+ * install over Christmas, nothing on a weekend.
+ *   Thu Dec 17 (0)   Chuck approves on his phone; the office converts the same day (CHAIN_TIMES).
+ *   Fri Dec 18 (1)   deposit paid online; materials ordered; install scheduled (that day is ours).
+ *   Mon Dec 21 (4)   PO received.
+ *   Tue Dec 22 – Wed Dec 23 (5–6)   install, Ruben Ortiz; the office marks IN-5981 Final on the last day.
+ *   Thu Dec 24 (7)   overnight, the app moves WO-5981 to Final Invoice by itself (stock used).
+ *   Mon Dec 28 (11)  balance paid by check #2318 → Ready to be Paid.
+ *   Tue Dec 29 (12)  Ruben's payout (check 2215) and the commission sign-off.
+ */
+const CHAIN_DAYS = {
+  approved: 0, deposit: 1, ordered: 1, scheduled: 1, received: 4,
+  installStart: 5, installEnd: 6, markedFinal: 6, completed: 7, balance: 11, payout: 12,
+} as const;
+
+/**
+ * QT-5981's times on the story's first day, shop time (Carson City), as wall-clock ISO with no
+ * zone — one source for the quote, phone and desk modules: sent 9:05 AM, viewed 11:32 AM, approved
+ * on Chuck's phone 11:40 AM, converted by the office 12:05 PM; the phone's clock reads 12:23 PM.
+ */
+const CHAIN_TIMES: Record<'sent' | 'viewed' | 'approved' | 'converted' | 'phoneClock', string> = {
+  sent: `${D(CHAIN_DAYS.approved)}T09:05`,
+  viewed: `${D(CHAIN_DAYS.approved)}T11:32`,
+  approved: `${D(CHAIN_DAYS.approved)}T11:40`,
+  converted: `${D(CHAIN_DAYS.approved)}T12:05`,
+  phoneClock: `${D(CHAIN_DAYS.approved)}T12:23`,
+};
+
+const chainTax = getTaxRateFromAddress(CHAIN_ADDRESS) ?? DEFAULT_TAX;
+const ruben = installers.find((i) => i.id === 'ct-ins-1')!;
+const greatBasin = product('p-lvp-greatbasin');
+
+/** LD-101 — a lead that became a customer the day QT-5981 was approved (never on the board above). */
+const chainLead = {
+  id: 'ld-101',
+  number: 'LD-101',
+  name: 'Chuck Miller',
+  type: 'Retail' as LeadType,
+  phone: '(775) 123-1234',
+  /** The real quote's lead email is a stranger's address; the site shows this one. */
+  email: 'chuckmiller@example.test',
+  address: CHAIN_ADDRESS,
+  address2: '',
+  salesRepId: CHAIN_REP.id,
+};
+
+/** The quote's site (`siteAddressTitle`, `siteContact`, `siteAddress`). */
+const chainSite = { label: 'Residence', contact: 'Chuck Miller', address: CHAIN_ADDRESS, address2: '' };
+/**
+ * The saved site (property) the app's conversion creates for Chuck: named "Home", his primary one —
+ * the WO's property note ("Also saved to Home property") and the phone's "Home · Primary". The
+ * quote's own site title stays "Residence" (chainSite.label).
+ */
+const chainProperty = { name: 'Home', primary: true } as const;
+
+/** A row as the app stores it on a quote or invoice: bundle header rows included. */
+export interface ChainMaterialRow {
+  item: string;
+  style: string;
+  matNum: string;
+  category: string;
+  quantity: number;
+  companyCost: number;
+  retailPrice: number;
+  coverageUOM: string;
+  purchaseUOM: string;
+  coveragePerUOM: number;
+  costUOM?: string;
+  bundleId: string;
+  isBundle?: boolean;
+  areas?: string;
+  _order: number;
+}
+export interface ChainLaborRow {
+  name: string;
+  description: string;
+  uom: string;
+  quantity: number;
+  companyCost: number;
+  retailPrice: number;
+  bundleId: string;
+  isBundle?: boolean;
+  areas?: string;
+  _order: number;
+}
+
+const AREAS = 'living room & bathroom';
+const bundleHeader = (item: string, bundleId: string, order: number): ChainMaterialRow => ({
+  item, style: '', matNum: '', category: '', quantity: 0, companyCost: 0, retailPrice: 0, coverageUOM: '', purchaseUOM: '', coveragePerUOM: 0,
+  bundleId, isBundle: true, areas: AREAS, _order: order,
+});
+/** QT-5981's one section, "Materials & Labor": the Materials and Labor bundles, as the app holds them. */
+const chainRows: { materials: ChainMaterialRow[]; labors: ChainLaborRow[] } = {
+  materials: [
+    {
+      item: greatBasin.name, style: greatBasin.style ?? '', matNum: greatBasin.matNum, category: greatBasin.category, quantity: 334,
+      companyCost: greatBasin.companyCost, retailPrice: greatBasin.retailPrice, coverageUOM: 'SqFt', purchaseUOM: greatBasin.purchaseUOM,
+      coveragePerUOM: greatBasin.coverage, bundleId: 'bndl-materials', _order: 5,
+    },
+    bundleHeader('Materials', 'bndl-materials', 4),
+    bundleHeader('Labor', 'bndl-labor', 6),
+  ],
+  labors: [
+    { name: 'LVP installation', description: '', uom: 'SqFt', quantity: 320, companyCost: 1.5, retailPrice: 3.69, bundleId: 'bndl-labor', _order: 7 },
+    { name: 'Remove and reinstall toilet', description: '', uom: 'Each', quantity: 1, companyCost: 50, retailPrice: 75, bundleId: 'bndl-labor', _order: 8 },
+    { name: 'Tear out and dump floating floor', description: '', uom: 'SqFt', quantity: 320, companyCost: 0.5, retailPrice: 1, bundleId: 'bndl-labor', _order: 9 },
+  ],
+};
+
+// Money never counts a bundle header row: the site's quote maths get the plain rows.
+const chainSection: QuoteSection = {
+  title: 'Materials & Labor',
+  kind: 'required',
+  materials: withoutBundleRows(chainRows.materials).map((m) => ({
+    name: m.item, style: m.style, matNum: m.matNum, quantity: m.quantity, retailPrice: m.retailPrice, companyCost: m.companyCost,
+    purchaseUOM: m.purchaseUOM, coverageUOM: m.coverageUOM, coveragePerUOM: m.coveragePerUOM,
+  })),
+  labors: withoutBundleRows(chainRows.labors).map((l) => ({ name: l.name, uom: l.uom, quantity: l.quantity, retailPrice: l.retailPrice, companyCost: l.companyCost })),
+};
+const CHAIN_TERMS = DEFAULT_PAYMENT_TERMS[5]; // '50% Deposit / 50% on Completion'
+const CHAIN_PCT = 50;
+const chainMoney = { sections: [chainSection], taxRate: chainTax.rate, taxExempt: false };
+
+const chainQuote = {
+  id: 'qt-5981',
+  number: CHAIN_QUOTE_NUMBER,
+  leadId: chainLead.id,
+  customerName: chainLead.name,
+  salesRepId: CHAIN_REP.id,
+  projectType: 'Material and Labor',
+  site: chainSite,
+  /** The doc name the builder shows under its header — the address. */
+  docName: CHAIN_ADDRESS,
+  status: 'approved' as const,
+  history: [
+    { status: 'draft' as const, date: D(0) },
+    { status: 'approved' as const, date: D(CHAIN_DAYS.approved) },
+  ],
+  createdAt: D(0),
+  approvedAt: D(CHAIN_DAYS.approved),
+  /** Valid 30 days (`documentValidUntil`): 01/16/2027. */
+  expirationDate: documentValidUntil({ createdAt: D(0) }, false),
+  taxRate: chainTax.rate,
+  taxCounty: chainTax.label,
+  taxExempt: false,
+  paymentTerms: CHAIN_TERMS,
+  downPaymentPct: CHAIN_PCT,
+  jobNotes: 'Customer to move furniture prior to installation.',
+  sectionTitle: chainSection.title,
+  rows: chainRows,
+  section: chainSection,
+  totals: computeQuoteTotals(chainMoney),
+};
+
+// The customer taps "✓ Approve Quote" on the live quote; the office then clicks "🔨 Create WO &
+// Invoice" the same day. A required section has no picks: every line goes over.
+const chainApproval = approveQuote(
+  { number: chainQuote.number, sections: [chainSection], taxRate: chainTax.rate, taxExempt: false, paymentTerms: CHAIN_TERMS, downPaymentPct: CHAIN_PCT },
+  null,
+  counters,
+  D(CHAIN_DAYS.approved),
+);
+const chainConvertDialog = convertApprovedQuoteDialog(chainQuote.number, chainLead.name, true);
+
+// ---- the work order: the app flattens the bundles and stamps their areas on each line ----
+const chainWoLines = woFlattenLines(chainRows.materials, chainRows.labors);
+
+/** Pinyon stocks Great Basin, none on hand (the stock item the PO lands on). */
+const chainStockItem = (): StockItem => ({
+  id: 'iv-mat-0008', matNum: greatBasin.matNum, productName: greatBasin.name, vendor: greatBasin.vendor, uom: greatBasin.purchaseUOM,
+  coverage: greatBasin.coverage, coverageUOM: 'SqFt', onHand: 0, allocated: 0, available: 0,
+});
+
+// The PO and job-cost numbers carry on from the dataset's last ones (the QT-330 thread's).
+const chainPONo = nextJobPONumber(Math.max(...pos.map((p) => docNumberSuffix(p.number))));
+const chainOrder = orderMaterialsLineDefaults(chainApproval.workOrder.number, 0, D(CHAIN_DAYS.ordered));
+const chainMat = chainWoLines.materials[0]!;
+const chainPO = {
+  id: chainPONo.number.toLowerCase(),
+  number: chainPONo.number,
+  poNumber: chainOrder.poNumber,
+  jobId: 'wo-5981',
+  jobNumber: chainApproval.workOrder.number,
+  vendor: greatBasin.vendor,
+  productName: greatBasin.name,
+  style: greatBasin.style ?? '',
+  matNum: greatBasin.matNum,
+  // The Order Materials window orders the line's quantity in its coverage unit, at its cost.
+  uom: chainMat.coverageUOM,
+  qty: chainMat.quantity,
+  cost: chainMat.companyCost,
+  totalCost: round2(materialLineCost({ quantity: chainMat.quantity, companyCost: chainMat.companyCost })),
+  freight: 0,
+  status: 'received' as const,
+  orderDate: chainOrder.orderDate,
+  estimatedDelivery: chainOrder.estimatedDelivery,
+  orderedAt: D(CHAIN_DAYS.ordered),
+  receivedAt: D(CHAIN_DAYS.received),
+};
+
+// Every stage, through the app's own rules: order → schedule → PO in → start → complete → paid.
+const chainStatusAt = (s: WoStatus) => WO_LABELS[s];
+const chainOrdered = orderMaterials('order_materials', chainApproval.workOrder.number, [{ ...chainMat, poCreated: true }], null, 1);
+if (!chainOrdered.ok) throw new Error('sample-data: QT-5981 order failed');
+const chainOrderedStatus = chainOrdered.status;
+const chainSchedule = saveSchedule(chainOrdered.status, chainApproval.workOrder.number, {
+  start: D(CHAIN_DAYS.installStart), end: D(CHAIN_DAYS.installEnd), installerId: ruben.id, installerName: ruben.name,
+});
+if (!chainSchedule.ok) throw new Error('sample-data: QT-5981 schedule failed');
+const chainScheduledStatus = chainSchedule.status;
+const chainStarted = woTransition(chainSchedule.status, { type: 'start' });
+const chainCompleted = woTransition(chainStarted, { type: 'complete', anyInvoicePaid: false });
+const chainReady = woTransition(chainCompleted, { type: 'invoicePaid' });
+const chainPaidOut = woTransition(chainReady, { type: 'markPaid' });
+
+/** Stock that follows the stage (`_jpoReceive`, `_woStockForStage`), snapshot after each step. */
+function chainStockStory() {
+  const book: StockBook = {
+    inventory: [chainStockItem()],
+    jobs: [{ id: 'wo-5981', number: chainApproval.workOrder.number, status: 'order_materials', materials: [{ ...chainMat }] }],
+  };
+  const job = book.jobs[0]!;
+  const row = job.materials[0]!;
+  const snap = (at: string, date: ISODate) => {
+    const inv = book.inventory[0]!;
+    return { at, date, status: job.status, onHand: inv.onHand, allocated: inv.allocated, available: stockAvailable(inv), row: { ...row } };
+  };
+  woAllocateFromInventory(book, job); // nothing on hand: nothing held at creation
+  const steps = [snap('Work order created', D(CHAIN_DAYS.approved))];
+  row.poCreated = true; row.poNumber = chainPO.poNumber;
+  job.status = chainOrderedStatus;
+  steps.push(snap('Materials ordered', D(CHAIN_DAYS.ordered)));
+  job.status = chainScheduledStatus; // scheduled on Fri D+1, before the PO comes in on Mon
+  receivePO(book, { jobId: job.id, matNum: chainPO.matNum, poNumber: chainPO.poNumber, qty: chainPO.qty }, D(CHAIN_DAYS.received));
+  steps.push(snap(`PO ${chainPO.poNumber} received`, D(CHAIN_DAYS.received)));
+  const from = chainStarted;
+  job.status = chainCompleted;
+  const used = woStockForStage(book, job, from, D(CHAIN_DAYS.completed)).used;
+  steps.push(snap('Install complete', D(CHAIN_DAYS.completed)));
+  return { steps, used, item: book.inventory[0]!, row };
+}
+const chainStock = chainStockStory();
+
+const chainWorkOrder = {
+  id: 'wo-5981',
+  number: chainApproval.workOrder.number,
+  quoteId: chainQuote.id,
+  invoiceId: 'in-5981',
+  customerName: chainLead.name,
+  site: chainSite,
+  docName: chainQuote.docName,
+  salesRepId: CHAIN_REP.id,
+  installerId: ruben.id,
+  scheduledDate: D(CHAIN_DAYS.installStart),
+  scheduledEndDate: D(CHAIN_DAYS.installEnd),
+  createdAt: chainApproval.workOrder.createdAt,
+  jobNotes: chainQuote.jobNotes,
+  /** Plain lines with their bundle's areas ("living room & bathroom"). */
+  materials: chainWoLines.materials,
+  labors: chainWoLines.labors,
+  status: chainPaidOut,
+  history: [
+    { status: 'order_materials' as WoStatus, label: chainStatusAt('order_materials'), date: D(CHAIN_DAYS.approved), note: chainApproval.toast },
+    { status: chainOrdered.status, label: chainStatusAt(chainOrdered.status), date: D(CHAIN_DAYS.ordered), note: chainOrdered.toast },
+    { status: chainSchedule.status, label: chainStatusAt(chainSchedule.status), date: D(CHAIN_DAYS.scheduled), note: chainSchedule.toast },
+    { status: chainStarted, label: chainStatusAt(chainStarted), date: D(CHAIN_DAYS.installStart), note: startedToast(chainApproval.workOrder.number) },
+    { status: chainCompleted, label: chainStatusAt(chainCompleted), date: D(CHAIN_DAYS.completed), note: 'Install ended — moved to Final Invoice' },
+    { status: chainReady, label: chainStatusAt(chainReady), date: D(CHAIN_DAYS.balance), note: 'Balance paid by check' },
+    { status: chainPaidOut, label: chainStatusAt(chainPaidOut), date: D(CHAIN_DAYS.payout), note: `${ruben.name} paid out` },
+  ],
+  stock: chainStock,
+  /** The page's cost-basis totals: materials + labor + materials × the invoice's 7.6% (GRAND TOTAL $1,124.85). */
+  costTotals: woCostTotals(chainWoLines.materials, chainWoLines.labors, { taxRate: chainApproval.invoice.taxRate }),
+  /**
+   * The totals box on the paper (money-rules.ts `woCardTax`): the fixed app uses the header's tax,
+   * so it matches the header ($1,124.85, "Tax (7.6%)"); 355eda6 showed "Tax (0%)", $1,094.14. The job
+   * keeps no tax rate of its own (`jobRate` unset), as in the app.
+   */
+  cardTotals: woCardTotals(chainWoLines.materials, chainWoLines.labors, { linkedRate: chainApproval.invoice.taxRate, jobRate: null }),
+  /**
+   * Its margin line (money-rules.ts `margin`): (subtotal − cost) / subtotal — 61.0% · $1,714.12. The
+   * tax passed is the box's own (retail materials × the box's rate), so the 355eda6 switch reproduces
+   * that app's box too: the job's unset rate → tax 0 → also 61.0% · $1,714.12.
+   */
+  margin: docMargin(
+    chainApproval.invoice.raw.subtotal,
+    chainApproval.invoice.raw.materials * woCardTaxRate(chainApproval.invoice.taxRate, null),
+    woCostTotals(chainWoLines.materials, chainWoLines.labors).subtotal,
+  ),
+};
+
+// ---- the invoice: deposit by card on the live invoice, balance by check ----
+const chainInv = chainApproval.invoice;
+/** The invoice as the app stores it: sub + round2(tax) = 2,901.9300000000003. */
+const chainInvRecord = {
+  total: chainInv.raw.total, paymentTerms: chainInv.paymentTerms, downPaymentPct: chainInv.downPaymentPct, createdAt: chainInv.createdAt,
+};
+// The card charge is what the server asks of the STORED total (api/public-invoice-intent.js):
+const chainDepositDue = PaymentTerms.forInvoice({ ...chainInvRecord, payments: [] }, demoNowMs(D(CHAIN_DAYS.deposit)));
+const CHAIN_CARD = 'Credit Card (Online)';
+const chainDeposit: Payment & { cardBrand: string; cardLast4: string } = {
+  amount: chainDepositDue.dueNow, method: CHAIN_CARD, date: D(CHAIN_DAYS.deposit), note: 'Deposit — paid on the live invoice',
+  cardBrand: 'visa', cardLast4: '4242',
+};
+// Marked Final the last install day; the balance is the whole remainder, paid by check.
+const chainFinalDue = PaymentTerms.forInvoice({ ...chainInvRecord, payments: [chainDeposit], finalInvoice: true }, demoNowMs(D(CHAIN_DAYS.balance)));
+const chainBalance: Payment & { checkNumber: string } = {
+  amount: chainFinalDue.dueNow, method: 'Check', date: D(CHAIN_DAYS.balance), checkNumber: '2318', note: 'Check #2318 — balance',
+};
+const chainPayments = [chainDeposit, chainBalance];
+
+/**
+ * The total the invoice screens work due now from (money-rules.ts `dueNowTotal`). The fixed app
+ * uses the stored total everywhere — the invoice detail, the customer's page, the invoices list
+ * and the card charge all ask $1,450.97 ("remaining $1,450.96"). 355eda6's screens re-added the
+ * lines with the tax unrounded (2,808.26 + 1,232.46 × 7.6% = 2,901.92696) and showed $1,450.96.
+ */
+const chainRecomputedTotal = chainInv.raw.subtotal + chainInv.raw.materials * chainInv.taxRate;
+const chainScreenTotal = dueNowTotal(chainInv.raw.total, chainRecomputedTotal);
+const chainDueAt = (paid: Payment[], finalInvoice: boolean, at: ISODate) => {
+  const inv = { ...chainInvRecord, payments: paid, finalInvoice };
+  const screen = PaymentTerms.forInvoice(inv, demoNowMs(at), { total: chainScreenTotal });
+  const stored = PaymentTerms.forInvoice(inv, demoNowMs(at));
+  return { at, screen, stored, screenNote: PaymentTerms.note(screen, fmtMoney, fmtDate, inv.paymentTerms), storedNote: PaymentTerms.note(stored, fmtMoney, fmtDate, inv.paymentTerms), status: invoiceStatus(chainInv.total, paid) };
+};
+
+const chainInvoice = {
+  id: 'in-5981',
+  ...chainInv,
+  jobId: chainWorkOrder.id,
+  quoteId: chainQuote.id,
+  customerName: chainLead.name,
+  site: chainSite,
+  docName: chainQuote.docName,
+  salesRepId: CHAIN_REP.id,
+  taxCounty: chainTax.label,
+  jobNotes: chainQuote.jobNotes,
+  /** The invoice keeps the quote's bundle rows. */
+  rows: chainRows,
+  sectionTitle: chainSection.title,
+  /** The total due now is worked from on screen (money-rules.ts `dueNowTotal`): the stored one in the fixed app. */
+  screenTotal: chainScreenTotal,
+  /** 355eda6's screen total — the lines re-added with the tax unrounded (2,901.92696). */
+  recomputedTotal: chainRecomputedTotal,
+  /** The "Materials & Labor" section's printed totals (money-rules.ts `sectionSubtotal`): pre-tax $2,808.26, no Sales Tax row. */
+  sectionTotals: sectionTotals(chainQuote.totals.materials, chainQuote.totals.labor, chainInv.tax),
+  /** Margin (money-rules.ts `margin`): (subtotal − cost) / subtotal — 61.0% · $1,714.12. */
+  margin: docMargin(chainInv.subtotal, chainInv.tax, chainQuote.totals.cost.total),
+  finalInvoice: true,
+  finalMarkedAt: D(CHAIN_DAYS.markedFinal),
+  cardPayOff: false,
+  payments: chainPayments,
+  status: invoiceStatus(chainInv.total, chainPayments),
+  /** What it asks for at each point in the story — on the invoice screen and against the stored total. */
+  dueNow: {
+    created: chainDueAt([], false, D(CHAIN_DAYS.approved)),
+    depositPaid: chainDueAt([chainDeposit], false, D(CHAIN_DAYS.deposit)),
+    markedFinal: chainDueAt([chainDeposit], true, D(CHAIN_DAYS.markedFinal)),
+    paidInFull: chainDueAt(chainPayments, true, D(CHAIN_DAYS.balance)),
+  },
+};
+
+// ---- job costing: the PO, the card fee, Ruben's payout, Jeff's commission ----
+const chainJobCostNo = nextJobCostNumber(costEntries.map((e) => e.number));
+const chainLaborOwed = chainWoLines.labors.reduce((a, l) => a + laborLineCost(l), 0);
+const chainPayout: JobCostEntry & { date: ISODate; paidDate: ISODate; contractorId: string; contractorName: string; method: string; checkNumber: string; personPayment: string } = {
+  number: chainJobCostNo, kind: 'contractor', category: 'Labor', description: `Labor — ${ruben.name}`, amount: round2(chainLaborOwed), paid: true,
+  date: D(CHAIN_DAYS.payout), paidDate: D(CHAIN_DAYS.payout), contractorId: ruben.id, contractorName: ruben.name, method: 'Check', checkNumber: '2215', personPayment: 'PAY-0001',
+};
+const chainFinanceOf = (costs: JobCostEntry[], payments: Payment[]) => jobFinance({
+  materials: chainWoLines.materials,
+  labors: chainWoLines.labors,
+  invoices: [{ subtotal: chainInvoice.subtotal, tax: chainInvoice.tax, total: chainInvoice.total, payments, status: invoiceStatus(chainInvoice.total, payments) }],
+  pos: [chainPO],
+  costs,
+  reps: [{ name: CHAIN_REP.name, rate: CHAIN_REP.commissionRate }],
+});
+const chainFinance = chainFinanceOf([chainPayout], chainPayments);
+const chainJobCosts = {
+  workOrderId: chainWorkOrder.id,
+  pos: [chainPO],
+  /**
+   * The last check on file before the payout — the reference run's JC-007 (Ruben Ortiz, Oct 9); not
+   * in STORY.md. The app suggests one past the highest check on file (`_ppNextCheckNumber`), which
+   * is how the payout got check 2215 (tests/logic/costing-module.test.ts holds the two together).
+   */
+  checksOnFile: ['2214'],
+  /** Before the payout (the morning of D+12) and after it. */
+  beforePayout: chainFinanceOf([], chainPayments),
+  entries: [chainPayout],
+  finance: chainFinance,
+  variance: varianceView(chainFinance.actual, chainFinance.estimate),
+  depositFee: paymentFee(chainDeposit),
+  laborOwed: round2(chainLaborOwed),
+};
+
+/**
+ * The Chuck Miller story end to end: LD-101 → QT-5981 (bundles Materials + Labor, Carson City
+ * County 7.6%, 50% deposit) → Chuck approves on his phone → the office creates WO-5981 and IN-5981
+ * → deposit by card → order (PO WO-5981-1) → schedule Ruben Ortiz → PO in (stock held) → install →
+ * Final (stock used) → balance by check → Ready to be Paid → Ruben paid out → job costing with
+ * Jeff Bozos's commission.
+ */
+export const chain = {
+  days: CHAIN_DAYS,
+  times: CHAIN_TIMES,
+  dates: Object.fromEntries(Object.entries(CHAIN_DAYS).map(([k, v]) => [k, D(v)])) as Record<keyof typeof CHAIN_DAYS, ISODate>,
+  numbers: {
+    lead: chainLead.number, quote: chainQuote.number, workOrder: chainWorkOrder.number, invoice: chainInvoice.number,
+    po: chainPO.number, poNumber: chainPO.poNumber, jobCost: chainPayout.number!, personPayment: chainPayout.personPayment,
+  },
+  address: CHAIN_ADDRESS,
+  rep: CHAIN_REP,
+  installer: ruben,
+  product: greatBasin,
+  stockItem: chainStockItem,
+  lead: chainLead,
+  site: chainSite,
+  property: chainProperty,
+  quote: chainQuote,
+  approval: {
+    date: D(CHAIN_DAYS.approved),
+    customerToast: CUSTOMER_APPROVED_TOAST,
+    convertButton: CREATE_WO_INVOICE,
+    convertDialog: chainConvertDialog,
+    toast: chainApproval.toast,
+  },
+  workOrder: chainWorkOrder,
+  invoice: chainInvoice,
+  jobCosts: chainJobCosts,
 };
