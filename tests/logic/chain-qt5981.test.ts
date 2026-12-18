@@ -2,16 +2,18 @@
  * The Chuck Miller story (QT-5981 → WO-5981 / IN-5981 → job costing), checked against what the
  * real app (landmark-flooring-app 355eda6) did with the same quote, offline: the numbers below
  * come from that run (golden-qt5981.json — the app's own screens, toasts and stored rows).
- * When the golden file is on this machine, the last block re-reads it and compares.
+ * The last block re-reads the committed golden values (tests/fixtures/golden-qt5981.json) and compares.
  */
 import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CHAIN_ADDRESS, CHAIN_REP, chain, counters, demoDate, DEMO_TODAY, installers, leads, products, reps, shop } from '../../src/data/sample-data';
 import {
   coverageUnits, docMargin, docMarginLine, dueNowTotal, fmtMoney, fmtWeekdayShort, isCardPayment, MONEY_RULES_355EDA6, PaymentTerms, sectionTotals, woCardTotals,
 } from '../../src/lib/logic';
 
-const GOLDEN = 'C:/Users/Landmark/AppData/Local/Temp/claude/29abb69cf93759cc/d597fd48-77ff-4168-956e-996f00e022e7/scratchpad/qt5981/golden/golden-qt5981.json';
+// The golden values, committed with the tests (tests/fixtures/golden-qt5981.json — see its _about).
+const GOLDEN = fileURLToPath(new URL('../fixtures/golden-qt5981.json', import.meta.url));
 
 describe('the owner\'s decisions, each in one place', () => {
   it('the street address and the rep are QT-5981\'s', () => {
@@ -241,8 +243,9 @@ describe('job costing: estimate vs actual, Jeff\'s commission', () => {
   });
 });
 
-describe.runIf(existsSync(GOLDEN))('against the golden file itself', () => {
-  const g = existsSync(GOLDEN) ? JSON.parse(readFileSync(GOLDEN, 'utf8')) : null;
+describe('against the golden file itself', () => {
+  it('is committed with the tests', () => { expect(existsSync(GOLDEN)).toBe(true); });
+  const g = JSON.parse(readFileSync(GOLDEN, 'utf8'));
   it('office result, due now, work-order totals', () => {
     const o = g.summary.afterApproval.office;
     expect(o.result.job).toEqual({ number: chain.workOrder.number, status: 'order_materials' });

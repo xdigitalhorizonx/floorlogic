@@ -282,3 +282,14 @@ describe('Run the install — the bell and the schedule window', () => {
     expect(s.status).toBe('final_invoice');
   });
 });
+
+describe('Run the install — every row button names its line', () => {
+  it('four rows, four different "Row tools: <item>" buttons', () => {
+    const html = renderWomPaper(d, M.womInitialState(d));
+    const labels = [...html.matchAll(/aria-label="(Row tools[^"]*)"/g)].map((m) => m[1]);
+    expect(labels).toHaveLength(d.materials.length + d.labors.length);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels[0]).toBe(`Row tools: ${d.materials[0]!.item}`);
+    expect(html).not.toContain('aria-label="Row tools"');
+  });
+});

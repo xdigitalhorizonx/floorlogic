@@ -187,7 +187,8 @@ export function renderWomStatus(_d: WomData, s: WomState): string {
 }
 
 const pdfPill = (on: boolean, label: string) => `<button type="button" class="wom-pdf${on ? ' is-on' : ''}" data-wom-honest="pdf" title="${on ? 'Visible in PDF — click to hide' : 'Hidden from the work order PDF — click to show'}">${on ? '👁 in PDF' : `🚫 ${label}`}</button>`;
-const railPill = '<span class="wom-rail"><button type="button" class="wom-rail-t" data-wom-honest="rail" title="Row tools" aria-label="Row tools">⋮</button><button type="button" class="wom-rail-p" data-wom-honest="pdf" title="Visible in PDF — click to hide">👁 in PDF</button></span>';
+/** A row's ⋮ tools and PDF eye; each names its own line, so four rows are four different buttons. */
+const railPill = (item: string): string => `<span class="wom-rail"><button type="button" class="wom-rail-t" data-wom-honest="rail" title="Row tools" aria-label="Row tools: ${esc(item)}">⋮</button><button type="button" class="wom-rail-p" data-wom-honest="pdf" title="Visible in PDF — click to hide" aria-label="Visible in PDF: ${esc(item)} — click to hide">👁 in PDF</button></span>`;
 
 function linesHead(first: string): string {
   return `<thead><tr>
@@ -222,7 +223,7 @@ export function renderWomPaper(d: WomData, s: WomState): string {
   const mats = d.materials.map((m, i) => {
     const h = cartonHint({ quantity: m.quantity, coveragePerUOM: m.coveragePerUOM, purchaseUOM: m.purchaseUOM, costUOM: m.coverageUOM, coverageUOM: m.coverageUOM });
     return `<tr class="wom-row">
-      <td class="wom-c-item" data-l="Item">${railPill}${roBox(esc(m.item), ' wom-in-name is-mat')}
+      <td class="wom-c-item" data-l="Item">${railPill(m.item)}${roBox(esc(m.item), ' wom-in-name is-mat')}
         <div class="wom-infoline" data-wom-matinfo="${i}">${renderWomMatInfo(d, s, i)}</div>
         <div class="wom-areas"><span class="wom-pin" aria-hidden="true">📍</span>${roBox(esc(m.areas), ' wom-in-area')}</div>
         <div class="wom-chipline" data-wom-matchip="${i}">${renderWomMatChip(d, s, i)}</div></td>
@@ -233,7 +234,7 @@ export function renderWomPaper(d: WomData, s: WomState): string {
     </tr>`;
   }).join('');
   const labs = d.labors.map((l, i) => `<tr class="wom-row">
-      <td class="wom-c-item" data-l="Labor item">${railPill}${roBox(esc(l.name), ' wom-in-name is-lab')}
+      <td class="wom-c-item" data-l="Labor item">${railPill(l.name)}${roBox(esc(l.name), ' wom-in-name is-lab')}
         <div class="wom-infoline"><button type="button" class="wom-info" data-wom-info="lab:${i}" title="Click for full labor details">ⓘ Labor Info</button></div>
         <div class="wom-areas"><span class="wom-pin" aria-hidden="true">📍</span>${roBox(esc(l.areas), ' wom-in-area')}</div></td>
       <td class="wom-c-desc" data-l="Description">${roBox(l.description ? esc(l.description) : 'Details...', l.description ? '' : ' is-ph')}</td>

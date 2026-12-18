@@ -9,7 +9,9 @@ import {
 
 const { DEMO_TODAY, demoDate, shop, reps, installers, leads, incomingLeads, counters, products, labor, thread } = sample;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SEED = 'C:/dev/floorlogicdemo/scripts/demo-seed.mjs';
+// demo-seed.mjs lives in the separate demo repo, not here: SEED_LEADS below is its transcription.
+// Point FLOORLOGIC_DEMO_SEED at a checkout of it to compare against the file itself.
+const SEED = process.env.FLOORLOGIC_DEMO_SEED || '';
 
 // The demo seed's ten leads (demo-seed.mjs L171-180).
 const SEED_LEADS = [
@@ -81,7 +83,7 @@ describe('leads mirror the demo seed', () => {
     expect(leads.map((l) => [l.number, l.name, l.projectType, l.status, l.estimatedValue, l.source, l.salesRepId])).toEqual(SEED_LEADS.map((r) => [...r]));
   });
 
-  it.runIf(existsSync(SEED))('…and agree with demo-seed.mjs itself', () => {
+  it.runIf(!!SEED && existsSync(SEED))('…and agree with demo-seed.mjs itself (needs FLOORLOGIC_DEMO_SEED)', () => {
     const seed = readFileSync(SEED, 'utf8');
     const rows = [...seed.matchAll(/lead\('ld-\d+', '(LD-\d+)', '([^']+)', '\([^)]+\) [^']+', '[^']*', '([^']+)', '([a-z_]+)', (\d+), '([^']+)', '(ct-rep-\d)'/g)]
       .map((m) => [m[1], m[2], m[3], m[4], Number(m[5]), m[6], m[7]]);
