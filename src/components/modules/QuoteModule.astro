@@ -1,19 +1,24 @@
 ---
-// Flagship try-it module: build QT-330 in today's quote builder, the customer approves it on their
-// phone, then the office turns the approval into WO-330 + IN-330 (a customer approving online no
-// longer creates them — the October app). Markup is server-rendered from the same functions the
-// island uses (src/islands/quote-demo.ts), so the page shows the real starting state with no JS.
-// Sample data only (src/data/modules/quote.ts ← src/data/sample-data.ts); no network.
-import { fmtDate, taxRatePill } from '../../lib/logic';
-import { initialState, renderSlots } from '../../islands/quote-demo';
+// Flagship try-it module: QT-5981 in today's quote builder, the customer approves it on their phone,
+// then the office turns the approval into WO-5981 + IN-5981 (a customer approving online creates
+// nothing by itself — the current app). Markup is server-rendered from the same functions the island
+// uses (src/islands/quote-demo.ts), so the page shows the real starting state with no JS.
+// Sample data only (src/data/modules/quote.ts); no network.
+import { taxRatePill } from '../../lib/logic';
+import { initialState, quoteIcons, renderSlots } from '../../islands/quote-demo';
 import { quoteSeed as seed } from '../../data/modules/quote';
 import { appRailHtml, iconSvg, withAppIcons } from '../../data/modules/app-icons';
 
 const state = initialState(seed);
 const slot = renderSlots(seed, state);
 const seedJson = JSON.stringify(seed).replace(/</g, '\\u003c');
-const sections = seed.quote.sections;
-const taxPct = taxRatePill(seed.quote.taxRate, seed.quote.taxExempt);
+const q = seed.quote;
+const lead = seed.lead;
+const shop = seed.shop;
+const caret = iconSvg('caret-down-sm');
+// The shop's logo on the paper and the customer page (the app prints the shop's own logo image).
+const LOGO = '<svg class="pin-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 40" role="img" aria-label="Pinyon Flooring Co."><rect x="18.2" y="25" width="3.6" height="9" rx="1.4" fill="#7a5a3a"/><path d="M20 3.5c5.4 4.8 10.2 9.6 10.2 15.3 0 4-2.9 6.7-6.6 6.7h-7.2c-3.7 0-6.6-2.7-6.6-6.7C9.8 13.1 14.6 8.3 20 3.5z" fill="#3f6b4f"/><path d="M20 12.2c3.9 3.4 7 6.6 7 10.3 0 2.6-1.9 4.3-4.3 4.3h-5.4c-2.4 0-4.3-1.7-4.3-4.3 0-3.7 3.1-6.9 7-10.3z" fill="#5a8a68"/><path d="M5 36.5h30" stroke="#c4a87c" stroke-width="2.2" stroke-linecap="round"/><text x="44" y="22" font-family="Georgia, \'Times New Roman\', serif" font-weight="800" font-size="21" fill="#24382c">Pinyon</text><text x="45" y="34" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="8.5" letter-spacing="1.36" fill="#6b5a44">FLOORING CO.</text></svg>';
+const HL = [['#FEF08A', 'Yellow'], ['#BBF7D0', 'Green'], ['#BAE6FD', 'Blue'], ['#FBCFE8', 'Pink'], ['#FED7AA', 'Orange']];
 ---
 <article class="mod qm" aria-labelledby="qm-title" data-qm>
   <header class="mod-head">
@@ -21,80 +26,150 @@ const taxPct = taxRatePill(seed.quote.taxRate, seed.quote.taxExempt);
       <span class="mod-kicker">Quote a job</span>
       <h3 id="qm-title">Quote it here. They approve it on their phone.</h3>
     </div>
-    <p class="mod-task" data-task>Try it: pick a floor, add the stairs, then tap Approve on the phone.</p>
+    <p class="mod-task" data-task>Try it: change the square feet, then tap Approve on the phone.</p>
   </header>
 
   <div class="qm-stage">
     <!-- ================= Builder (the app) ================= -->
     <div class="qm-b">
-      <div class="app qm-app" data-privacy="off" data-qm-app role="region" aria-label={`FloorLogic quote builder, quote ${seed.quote.number} (sample data)`}>
+      <div class="app qm-app" data-privacy="off" data-qm-app role="region" aria-label={`FloorLogic quote builder, quote ${q.number} (sample data)`}>
         <div class="app-frame qm-frame">
           <div class="app-rail" aria-hidden="true" set:html={appRailHtml('quotes')} />
-          <div class="app-main" data-qm-main>
-            <div class="app-top qm-top">
-              <div class="qm-top-main">
-                <div class="qm-top-l">
-                  <span class="qm-top-title" set:html={withAppIcons('📝 Quote')} />
-                  <span class="qm-top-num">{seed.quote.number}</span>
-                  <span class="qm-top-status" data-slot="b-status" set:html={slot['b-status']} />
+          <div class="app-main qb-builder" data-qb>
+            <div class="qb-header-bar">
+              <div class="qbh-r1">
+                <span class="qbh-side" aria-hidden="true"></span>
+                <div class="qbh-title">
+                  <div class="qbh-tl"><span class="qbh-q" set:html={withAppIcons('📝 Quote')} /><span class="qbh-num">{q.number}</span><span class="qbh-st" data-slot="b-status" set:html={slot['b-status']} /></div>
+                  <button type="button" class="hdr-version-btn" data-say="version" set:html={withAppIcons(`📋 Current Version<span class="caret">${caret}</span>`)} />
                 </div>
-                <div class="qm-top-meta">
-                  <span class="qm-cust" title={seed.customer.name}><span class="qm-cust-av" aria-hidden="true">{seed.customer.initials}</span><span class="qm-cust-name">{seed.customer.name}</span></span>
-                  <span class="qm-viewed" title="The customer has the quote link open" set:html={withAppIcons('👁 Viewed 1×')} />
-                  <span class="qm-act" data-slot="b-action" set:html={slot['b-action']} />
+                <span class="qbh-side qbh-side-r"><button type="button" class="a-privbtn" data-privacy-btn aria-pressed="false" aria-label="Privacy mode" title="Privacy Mode — hides company cost, margins, and profit from view (handy when a customer is looking over your shoulder)" set:html={iconSvg('eye')} /></span>
+              </div>
+              <div class="qbh-r2">
+                <div class="qbh-left">
+                  <button type="button" class="qbh-back" data-say="back" set:html={withAppIcons('← Back')} />
+                  <button type="button" class="hdr-cust-card" data-say="customer" title={`Open ${lead.name}`}><span class="hdr-cust-avatar" aria-hidden="true">{lead.initials}</span><span class="hdr-cust-text"><span class="hdr-cust-name">{lead.name}</span></span></button>
+                  <span class="qbh-eye" data-slot="b-eye" set:html={slot['b-eye']} />
+                </div>
+                <div class="qbh-right">
+                  <button type="button" class="hdr-share-btn" data-say="share" title="Share this quote" set:html={withAppIcons(`📤 Share<span class="caret">${caret}</span>`)} />
+                  <button type="button" class="qb-btn qb-btn-primary" data-say="save" set:html={withAppIcons('💾 Save')} />
+                  <button type="button" class="qb-btn qb-btn-outline hdr-settings-btn" data-say="settings" title="Settings" aria-label="Settings"><svg class="gear" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                  <button type="button" class="hdr-totals-btn" data-gt aria-expanded="false" aria-controls="qm-pop" title="Hover or click to see the breakdown" data-slot="b-gt" set:html={slot['b-gt']} />
                 </div>
               </div>
-              <div class="qm-top-r">
-                <button type="button" class="a-privbtn" data-privacy-btn aria-pressed="false" aria-label="Privacy mode" title="Privacy Mode — hides company cost, margins, and profit from view (handy when a customer is looking over your shoulder)" set:html={iconSvg('eye')} />
-                <div class="qm-gt" data-slot="b-gt" set:html={slot['b-gt']} />
+              <div class="qbh-r3">
+                <span class="hdr-undo" role="group" aria-label="Undo and redo" data-slot="b-undo" set:html={slot['b-undo']} />
+                <input class="doc-name-inp" id="qm-docname" data-docname value={q.docName} placeholder="+ Name this job — e.g. Crest Drive, Kitchen &amp; Bath" aria-label="Job name" title="The job’s name — here, its address" />
+                <button type="button" class="hdr-caspar-btn" data-caspar data-say="caspar" title="Work on this quote with Caspar (beta). Your unsaved changes come along, and Caspar brings it back here." set:html={withAppIcons('✨ Edit with Caspar')} />
+                {/* 🔨 Create WO & Invoice: on the address row, in Caspar's place (Caspar hides once the quote is approved),
+                    so Back · customer · 👁 and Share / Save / Grand Total keep one line. */}
+                <span class="qbh-act" data-slot="b-act" set:html={slot['b-act']} />
               </div>
             </div>
             <div class="a-tdock"><div class="a-toast qm-btoast" data-btoast aria-hidden="true"></div></div>
+            <div class="totals-rail-panel qm-pop" id="qm-pop" data-pop data-slot="b-pop" role="region" aria-labelledby="qm-pop-h" hidden set:html={slot['b-pop']} />
 
-            <div class="app-body qm-body" data-qm-body>
-              <div class="qm-bannerslot" data-slot="b-banner" set:html={slot['b-banner']} />
-              <div class="qm-paper" data-q-builder-paper>
-                <div class="qm-info">
-                  <div class="qm-box">
-                    <div class="qm-box-h">Bill To</div>
-                    <div class="qm-box-b">
-                      <div class="qm-bill-name">{seed.customer.name}</div>
-                      <div class="qm-bill-line"><b>Address:</b> {seed.customer.city}</div>
-                      <div class="qm-bill-line"><b>Phone:</b> {seed.customer.phone}</div>
-                      <div class="qm-taxrow">
-                        <div><div class="qm-lbl">Tax Rate</div><div class="qm-pillbox"><strong>{taxPct}</strong><small>{seed.quote.taxCounty}</small></div></div>
-                        <div><div class="qm-lbl">Payment Terms</div><div class="qm-pillbox qm-terms">{seed.quote.paymentTerms}</div></div>
+            <div class="qb-scroll" data-qm-body>
+              <div class="qb-bannerslot" data-slot="b-banner" set:html={slot['b-banner']} />
+              <div class="doc-paper" data-q-builder-paper>
+                <div class="qp-top">
+                  <div class="qp-shop">
+                    <span class="qp-logo" set:html={LOGO} />
+                    <div class="qp-shopkv">
+                      <div class="qp-lbl">Address</div><div>{shop.address}<br />{shop.city}</div>
+                      <div class="qp-lbl">Website</div><div>{shop.website}</div>
+                      <div class="qp-lbl">Phone</div><div>{shop.phone}</div>
+                      <div class="qp-lbl">License</div><div>{shop.license}</div>
+                    </div>
+                  </div>
+                  <div class="qp-right">
+                    <div class="qp-qbox"><div class="qp-qbox-h">Quote Number</div><div class="qp-qbox-n">{q.number}</div></div>
+                    <div class="qp-meta">
+                      <div class="qp-dates" data-slot="b-dates" set:html={slot['b-dates']} />
+                      <div class="qp-lbl">Sales Rep <span class="qp-req" aria-hidden="true">*</span></div>
+                      <div><button type="button" class="qp-repbtn" data-say="rep" data-lockable aria-label={`Sales rep: ${q.salesRep}`}>{q.salesRep}<span class="qp-caret" set:html={caret} /></button></div>
+                      <div class="qp-lbl">Sales Rep 2</div>
+                      <div><button type="button" class="qp-repbtn" data-say="rep2" data-lockable aria-label="Sales rep 2: none">{q.salesRep2 || '— None —'}<span class="qp-caret" set:html={caret} /></button></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="qp-boxes">
+                  <div class="qp-box">
+                    <div class="qp-box-h">Bill To</div>
+                    <div class="qp-box-b">
+                      <div class="qp-bill-top"><div class="qp-bill-name">{lead.name}</div><button type="button" class="qb-btn qb-btn-outline qb-btn-xs" data-say="view" data-lockable title="View full details for this customer/lead" set:html={withAppIcons('👁 View')} /><button type="button" class="qb-btn qb-btn-outline qb-btn-xs" data-say="change" data-lockable set:html={quoteIcons('🔄 Change')} /></div>
+                      <div class="qp-bill-l qp-bill-a"><strong>Address:</strong> {lead.address}</div>
+                      <div class="qp-bill-l"><strong>Phone:</strong>{lead.phone}</div>
+                      <div class="qp-bill-l"><strong>Email:</strong>{lead.email}</div>
+                      <div class="qp-taxrow">
+                        <div class="qp-taxcol"><div class="qp-lbl qp-lbl-b">Tax Rate</div><div class="qp-taxpill"><strong>{taxRatePill(q.taxRate, q.taxExempt)}</strong><span>{q.taxCounty}</span></div></div>
+                        <div class="qp-taxcol"><div class="qp-lbl qp-lbl-b">Payment Terms</div><button type="button" class="qp-termsbtn" data-say="terms-pick" data-lockable aria-label={`Payment terms: ${q.paymentTerms}`}>{q.paymentTerms}<span class="qp-caret" set:html={caret} /></button></div>
                       </div>
                     </div>
                   </div>
-                  <div class="qm-qn">
-                    <div class="qm-qn-box"><div class="qm-qn-h">Quote Number</div><div class="qm-qn-n">{seed.quote.number}</div></div>
-                    <dl class="qm-qn-meta">
-                      <dt>Issued</dt><dd>{fmtDate(seed.quote.createdAt)}</dd>
-                      <dt>Valid Until</dt><dd>{fmtDate(seed.quote.expirationDate)}</dd>
-                      <dt>Sales Rep</dt><dd>{seed.rep.name}</dd>
-                      <dt>Sales Rep 2</dt><dd>— None —</dd>
-                    </dl>
+                  <div class="qp-box">
+                    <div class="qp-box-h">Site Details</div>
+                    <div class="qp-box-b" data-slot="b-site" set:html={slot['b-site']} />
                   </div>
                 </div>
 
-                {sections.map((s, i) => (
-                  <section class={`qm-sec qm-sec-${s.kind}`} aria-labelledby={`qm-sec-t-${i}`} data-slot={`b-sec-${i}`} set:html={slot[`b-sec-${i}`]} />
-                ))}
+                <section class="qb-lineitems-card" aria-label={`Section: ${q.section.title}`} data-slot="b-sec" set:html={slot['b-sec']} />
+                <div class="qb-addsec"><button type="button" class="qb-btn qb-btn-outline qb-addsec-btn" data-say="add-section" data-lockable>+ Add Section / Option</button></div>
 
-                <div class="qm-bottom">
-                  <div class="qm-bottom-l">
-                    <div class="qm-ptotwrap" data-slot="b-ptot" set:html={slot['b-ptot']} />
-                    <div class="qm-box qm-ap">
-                      <div class="qm-box-h" set:html={withAppIcons('✍️ Approval')} />
-                      <div class="qm-dp" data-slot="b-dep" set:html={slot['b-dep']} />
+                <div class="qb-jd-totals-row">
+                  <div class="qb-jobdesc-card">
+                    <div class="qb-card-h" set:html={withAppIcons('📝 Job Notes')} />
+                    <div class="qb-card-b">
+                      <div class="rich-wrap">
+                        <div class="rich-toolbar" role="toolbar" aria-label="Job notes formatting">
+                          <button type="button" class="rt-btn" data-rt="bold" title="Bold"><b aria-hidden="true">B</b><span class="sr-only">Bold</span></button>
+                          <button type="button" class="rt-btn" data-rt="italic" title="Italic"><i class="rt-i" aria-hidden="true">I</i><span class="sr-only">Italic</span></button>
+                          <button type="button" class="rt-btn" data-rt="underline" title="Underline"><u aria-hidden="true">U</u><span class="sr-only">Underline</span></button>
+                          <button type="button" class="rt-btn" data-rt="strikeThrough" title="Strikethrough"><s aria-hidden="true">S</s><span class="sr-only">Strikethrough</span></button>
+                          <span class="rt-sep" aria-hidden="true"></span>
+                          <select class="rt-size" data-rt-size title="Font Size — select text first" aria-label="Font size"><option value="">Size</option>{[10, 11, 12, 13, 14, 16, 18, 20, 24].map((n) => <option value={String(n)}>{n}{n === 13 ? ' (default)' : ''}</option>)}</select>
+                          <span class="rt-sep" aria-hidden="true"></span>
+                          <span class="rt-hl-l" aria-hidden="true">Hi:</span>
+                          {HL.map(([c, n]) => <button type="button" class="rt-hl-swatch" data-rt="hilite" data-v={c} title={n} style={`--sw:${c}`}><span class="sr-only">Highlight {n}</span></button>)}
+                          <button type="button" class="rt-hl-swatch rt-hl-x" data-rt="hilite" data-v="rgba(0,0,0,0)" title="Remove Highlight"><span aria-hidden="true">✕</span><span class="sr-only">Remove highlight</span></button>
+                          <span class="rt-sep" aria-hidden="true"></span>
+                          <button type="button" class="rt-btn" data-rt="insertUnorderedList" title="Bullet List"><span class="rt-ul" aria-hidden="true">•≡</span><span class="sr-only">Bullet list</span></button>
+                          <button type="button" class="rt-btn" data-rt="insertOrderedList" title="Numbered List"><span class="rt-ol" aria-hidden="true">1≡</span><span class="sr-only">Numbered list</span></button>
+                          <span class="rt-sep" aria-hidden="true"></span>
+                          <button type="button" class="rt-btn" data-rt="removeFormat" title="Clear Formatting"><span class="rt-tx" aria-hidden="true">Tx</span><span class="sr-only">Clear formatting</span></button>
+                        </div>
+                        <div class="rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Job notes" data-notes set:html={state.doc.jobNotes} />
+                      </div>
                     </div>
                   </div>
-                  <aside class="qm-rail" aria-labelledby="qm-rail-h">
-                    <div class="qm-rail-h" id="qm-rail-h">Quote Total</div>
-                    <div class="qm-rail-b" data-slot="r-rail" set:html={slot['r-rail']} />
-                  </aside>
+                  <div class="qb-totals-col" data-slot="b-total" set:html={slot['b-total']} />
                 </div>
+
+                <div class="qb-termscard">
+                  <div class="qb-card-h" set:html={withAppIcons('📜 Terms &amp; Conditions')} />
+                  <div class="qb-card-b qb-terms-b">
+                    <div class="qb-terms-info" set:html={withAppIcons('💡 Check terms to include them on the PDF. <button type="button" class="qb-terms-link" data-say="wording">Edit wording in System Lists</button>.')} />
+                    <div class="qb-terms" role="group" aria-label="Terms to include on the customer copy" data-slot="b-terms" set:html={slot['b-terms']} />
+                  </div>
+                </div>
+
+                <div class="qb-apcard">
+                  <div class="qb-card-h" set:html={withAppIcons('✍️ Approval')} />
+                  <div class="qb-card-b qb-ap-b">
+                    <div class="qb-sig-row" aria-hidden="true"><div class="qb-sig qb-sig-1"><div class="qb-sig-line"></div><div class="qb-sig-l">Authorized Signature</div></div><div class="qb-sig qb-sig-2"><div class="qb-sig-line"></div><div class="qb-sig-l">Date</div></div></div>
+                    <div class="qb-sig qb-sig-name" aria-hidden="true"><div class="qb-sig-line"></div><div class="qb-sig-l">Printed Name</div></div>
+                    <div class="qb-dp" data-slot="b-dep" set:html={slot['b-dep']} />
+                  </div>
+                </div>
+
+                <div class="qb-footer">{shop.name} | {shop.address}, {shop.city} | {shop.phone}<br /><em>Thank you for choosing {shop.name}!</em></div>
+              </div>
+
+              <div class="record-stickies-card">
+                <div class="record-stickies-hdr"><span class="rsh-icon" aria-hidden="true" set:html={withAppIcons('🔒')} /><span class="rsh-title">Internal Notes<span class="rsh-sub">(not shown to customer)</span></span><button type="button" class="rsh-add" data-say="notes-add" data-lockable>+ Add</button></div>
+                <div class="record-stickies-grid is-private"><button type="button" class="notes-empty" data-say="notes-add">Click anywhere to add a note</button></div>
               </div>
             </div>
           </div>
@@ -105,7 +180,7 @@ const taxPct = taxRatePill(seed.quote.taxRate, seed.quote.taxExempt);
 
     <!-- ================= The customer's phone (q.html) ================= -->
     <div class="qm-p">
-      <p class="qm-pcap" data-live-chip><span class="qm-livedot" aria-hidden="true"></span>Live link · what {seed.customer.name} see</p>
+      <p class="qm-pcap" data-live-chip><span class="qm-livedot" aria-hidden="true"></span>Live link · what {lead.name} sees</p>
       <div class="qm-phone" data-phone>
         <div class="qm-screen" data-phone-screen>
           <div class="qm-island" aria-hidden="true"></div>
@@ -117,65 +192,40 @@ const taxPct = taxRatePill(seed.quote.taxRate, seed.quote.taxExempt);
               <svg viewBox="0 0 27 13" width="25" height="12"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-opacity=".4"/><rect x="2.5" y="2.5" width="19" height="8" rx="2" fill="currentColor"/><path d="M25 4.5v4a2 2 0 0 0 0-4z" fill="currentColor" fill-opacity=".45"/></svg>
             </span>
           </div>
-          <div class="qm-pscroll" data-phone-scroll role="region" aria-label={`The customer's phone: live quote ${seed.quote.number}`} tabindex="0">
-            <div class="qm-q">
-              <div class="qm-q-wrap">
-                <div class="qm-q-paper" data-q-paper>
+          <div class="qm-pscroll" data-phone-scroll role="region" aria-label={`The customer's phone: live quote ${q.number}`} tabindex="0">
+            <div class="qq">
+              <div class="qq-wrap">
+                <div class="qq-paper" data-q-paper>
                   <div data-slot="p-stamp" set:html={slot['p-stamp']} />
-                  <div class="qm-q-header">
-                    <div class="qm-q-top">
-                      <div class="qm-q-logo">
-                        <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><rect x="18.2" y="25" width="3.6" height="9" rx="1.4" fill="#7a5a3a"/><path d="M20 3.5c5.4 4.8 10.2 9.6 10.2 15.3 0 4-2.9 6.7-6.6 6.7h-7.2c-3.7 0-6.6-2.7-6.6-6.7C9.8 13.1 14.6 8.3 20 3.5z" fill="#3f6b4f"/><path d="M20 12.2c3.9 3.4 7 6.6 7 10.3 0 2.6-1.9 4.3-4.3 4.3h-5.4c-2.4 0-4.3-1.7-4.3-4.3 0-3.7 3.1-6.9 7-10.3z" fill="#5a8a68"/><path d="M5 36.5h30" stroke="#c4a87c" stroke-width="2.2" stroke-linecap="round"/></svg>
-                        <span class="qm-q-logo-t"><b>Pinyon</b><small>Flooring Co.</small></span>
-                      </div>
-                      <div class="qm-q-topr">
-                        <div class="qm-q-qbox"><div class="qm-q-qbox-h">QUOTE NUMBER</div><div class="qm-q-qbox-n">{seed.quote.number}</div></div>
-                        <div class="qm-q-dates">
-                          <div class="qm-q-rrow"><span class="qm-q-rlbl">ISSUED</span><span class="qm-q-rval">{fmtDate(seed.quote.createdAt)}</span></div>
-                          <div class="qm-q-rrow"><span class="qm-q-rlbl">VALID UNTIL</span><span class="qm-q-rval">{fmtDate(seed.quote.expirationDate)}</span></div>
-                        </div>
+                  <div class="qq-header">
+                    <div class="qq-top">
+                      <span class="qq-logo" set:html={LOGO} />
+                      <div class="qq-top-right">
+                        <div class="qq-qbox"><div class="qq-qbox-head">QUOTE NUMBER</div><div class="qq-qbox-num">{q.number}</div></div>
+                        <div class="qq-top-dates" data-slot="p-dates" set:html={slot['p-dates']} />
                       </div>
                     </div>
-                    <div class="qm-q-meta">
-                      <dl>
-                        <dt>ADDRESS</dt><dd>{seed.shop.address}<br />{seed.shop.city}</dd>
-                        <dt>PHONE</dt><dd>{seed.shop.phone}</dd>
-                        <dt>EMAIL</dt><dd>{seed.shop.email}</dd>
-                      </dl>
-                      <div class="qm-q-rep"><div class="qm-q-rep-l">SALES REP</div><div class="qm-q-rep-n">{seed.rep.name}</div><span class="qm-q-rep-e">{seed.rep.email}</span></div>
+                    <div class="qq-meta">
+                      <dl class="qq-left"><dt>ADDRESS</dt><dd>{shop.address}<br />{shop.city}</dd><dt>WEBSITE</dt><dd>{shop.website}</dd><dt>PHONE</dt><dd>{shop.phone}</dd><dt>LICENSE</dt><dd>{shop.license}</dd></dl>
+                      <div class="qq-right"><div class="qq-r-rep"><div class="qq-r-rep-lbl">SALES REP</div><div class="qq-r-rep-name">{q.salesRep}</div></div></div>
                     </div>
                   </div>
-                  <div class="qm-q-bs">
-                    <div class="qm-q-box">
-                      <div class="qm-q-box-h">BILL TO</div>
-                      <dl>
-                        <dt>NAME</dt><dd>{seed.customer.name}</dd>
-                        <dt>ADDRESS</dt><dd>{seed.customer.city}</dd>
-                        <dt>PHONE</dt><dd>{seed.customer.phone}</dd>
-                        <dt>EMAIL</dt><dd>{seed.customer.email}</dd>
-                      </dl>
-                    </div>
-                    <div class="qm-q-box">
-                      <div class="qm-q-box-h">SITE DETAILS</div>
-                      <dl>
-                        <dt>CONTACT</dt><dd>{seed.customer.name}</dd>
-                        <dt>ADDRESS</dt><dd>{seed.customer.city}</dd>
-                        <dt>PHONE</dt><dd>{seed.customer.phone}</dd>
-                      </dl>
-                    </div>
+                  <div class="qq-bs">
+                    <div class="qq-box"><div class="qq-box-h">BILL TO</div><dl><dt>NAME</dt><dd>{lead.name}</dd><dt>ADDRESS</dt><dd>{lead.address}</dd><dt>PHONE</dt><dd>{lead.phone}</dd><dt>EMAIL</dt><dd>{lead.email}</dd></dl></div>
+                    <div class="qq-box" data-slot="p-site" set:html={slot['p-site']} />
                   </div>
-                  {sections.map((_, i) => <div data-slot={`p-sec-${i}`} set:html={slot[`p-sec-${i}`]} />)}
-                  <div class="qm-q-bot">
-                    <div class="qm-q-pterms"><span class="qm-q-lbl">PAYMENT TERMS</span>{seed.quote.paymentTerms}</div>
-                    <div data-slot="p-totals" set:html={slot['p-totals']} />
-                  </div>
-                  <div class="qm-q-aph">APPROVAL</div>
-                  <div data-slot="p-approval" set:html={slot['p-approval']} />
-                  <div class="qm-q-footer">{seed.shop.name} | {seed.shop.address}, {seed.shop.city} | {seed.shop.phone}<em>Thank you for choosing {seed.shop.name}!</em></div>
+                  <div data-slot="p-sec" set:html={slot['p-sec']} />
+                  <div class="qq-bot" data-slot="p-bot" set:html={slot['p-bot']} />
+                  <div data-slot="p-terms" set:html={slot['p-terms']} />
+                  <div class="qq-ap-h">APPROVAL</div>
+                  <div data-slot="p-ap" set:html={slot['p-ap']} />
+                  <div class="qq-footer">{shop.name} | {shop.address}, {shop.city} | {shop.phone}<em>Thank you for choosing {shop.name}!</em></div>
                 </div>
               </div>
             </div>
           </div>
+          <button type="button" class="qq-dl-pdf" data-say="pdf">⬇︎ Download PDF</button>
+          <button type="button" class="qq-chat" data-say="chat" aria-label="Ask a question" title="Ask a question">💬</button>
           <div class="qm-ptoast" data-ptoast aria-hidden="true"></div>
           <div class="qm-home" aria-hidden="true"></div>
         </div>
@@ -183,7 +233,7 @@ const taxPct = taxRatePill(seed.quote.taxRate, seed.quote.taxExempt);
     </div>
   </div>
 
-  <p class="mod-foot">Same math as the app: whole cartons, carpet by the yard, Washoe County tax on materials. The builder’s Grand Total counts the required sections and the floor that’s picked; an optional section counts once the customer adds it. Sample data — nothing is saved or sent. <button type="button" class="qm-linkbtn" data-reset>Reset</button></p>
+  <p class="mod-foot">The app’s own math: SqFt rounds up to whole cartons of {seed.quote.materials[0]?.coveragePerUOM} SqFt, {q.taxCounty} tax ({(q.taxRate * 100).toFixed(1)}%) on materials only, and every total updates as you edit. A sample quote — nothing is saved or sent. <button type="button" class="qm-linkbtn" data-reset>Reset</button></p>
   <p class="sr-only" aria-live="polite" data-live></p>
   <script type="application/json" data-qm-seed set:html={seedJson}></script>
 </article>
@@ -194,7 +244,9 @@ const taxPct = taxRatePill(seed.quote.taxRate, seed.quote.taxExempt);
 </script>
 
 <style is:global>
-  /* ================= QuoteModule (.qm-) — DOM is patched by script, so global + prefixed ================= */
+  /* ================= QuoteModule — DOM is patched by script, so global + scoped under .qm =================
+     Builder values are the current app's (index.html origin/main 355eda6, light theme): its stylesheet
+     rules and inline styles for renderQuoteBuilder, measured from an offline render at this width. */
   .qm { --qm-primary: #0074d3; --qm-green: #047857; }
   .qm .mod-head h3 { text-wrap: balance; }
   .qm-stage { display: grid; gap: 28px; align-items: start; }
@@ -205,302 +257,532 @@ const taxPct = taxRatePill(seed.quote.taxRate, seed.quote.taxExempt);
   .qm-linkbtn { background: none; border: 0; padding: 0 2px; font: inherit; font-weight: 700; color: var(--blue-ink); text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
   .qm-linkbtn:hover { color: var(--navy-900); }
   .qm .mod-foot { line-height: 1.55; max-width: 92ch; }
-
-  /* ---------- Builder frame + header (renderQuoteBuilder header, main L12782) ---------- */
   .qm-b { position: relative; min-width: 0; }
-  /* Two steady rows (the app's header also stacks the title over its tools): title, then the
-     customer + what the office can do next; privacy + Grand Total stay centred on the right. */
-  .qm .app-top.qm-top { position: sticky; top: var(--app-stick); z-index: 4; min-height: 60px; padding: 9px 14px; gap: 12px; box-shadow: 0 8px 18px -16px rgba(15,23,42,.45); }
-  .qm-top-main { display: grid; gap: 7px; min-width: 0; flex: 1 1 auto; }
-  .qm-top-l { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .qm-top-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
-  .qm-top-title { display: inline-flex; align-items: center; gap: 5px; font: 800 19px/1.1 var(--font-app); color: var(--qm-primary); letter-spacing: -.01em; white-space: nowrap; }
-  .qm-top-num { font: 700 13.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #6b7280; letter-spacing: .04em; }
-  .qm-top-status .a-pill { font-size: 10px; }
-  .qm-cust { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 3px 11px 3px 3px; border: 1px solid var(--app-border); border-radius: 999px; background: #fff; }
-  .qm-cust-av { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #2563eb, #1e40af); color: #fff; font: 700 11px/1 var(--font-app); letter-spacing: .02em; }
-  .qm-cust-name { font: 600 13px/1.25 var(--font-app); color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .qm-viewed { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px; background: #dbeafe; color: #1e40af; font: 700 10px/1.6 var(--font-app); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
-  .qm-act:empty { display: none; }
-  .qm-convert { min-height: 32px; }
-  .qm-top-r { flex: none; margin-left: auto; display: flex; align-items: center; gap: 10px; }
-  .qm-gt { display: inline-flex; flex-direction: column; align-items: flex-end; padding: 5px 12px 6px; border: 1px solid #bfdbfe; border-radius: 12px; background: linear-gradient(135deg, #eff6ff, #f0f9ff); line-height: 1.1; }
-  .qm-gt-cap { font: 700 9.5px/1.2 var(--font-app); text-transform: uppercase; letter-spacing: .06em; color: #1e3a8a; }
-  .qm-gt-val { font: 700 19px/1.15 var(--font-app); color: var(--qm-primary); margin-top: 1px; }
-  .qm .qm-body { padding: 14px; background: var(--app-bg); }
-  /* Toasts dock just under the sticky header (its height is measured by the island). */
-  .qm .a-tdock { top: calc(var(--app-stick) + var(--qm-head, 64px)); }
+
+  /* ---------- the app's builder screen (light theme) ---------- */
+  .qm .qb-builder { --primary: #0074D3; --gray: #6B7280; --border: #E5E7EB; --success: #10B981; --danger: #EF4444; --bg-body: #F8F9FB; --text-primary: #111827;
+    container: qb / inline-size; position: relative; background: #F8F9FB; color: #111827; font: 400 14px/1.5 var(--font-app);
+    /* The site's body turns on Inter's ss01 and optimizeLegibility; the app uses neither (glyphs and line breaks follow). */
+    font-feature-settings: normal; text-rendering: auto; }
+  .qm .qb-builder button { font-family: inherit; }
+  .qm .qb-builder input, .qm .qb-builder select, .qm .qb-builder textarea { font-family: inherit; }
+  /* The site resets form controls to `font: inherit`; the app keeps the browser's line-height: normal. */
+  .qm :where(.qb-builder) :where(button, input, select, textarea) { line-height: normal; }
+  .qm .qb-builder input:focus, .qm .qb-builder select:focus, .qm .qb-builder textarea:focus { outline: none; }
+  /* …but a checkbox has no border to light up: it keeps a ring for the keyboard. */
+  .qm .qb-builder input[type=checkbox]:focus-visible { outline: 2px solid #0074D3; outline-offset: 2px; }
+
+  /* Header bar (L20704): three rows at this width — the app's one-row header overlaps itself here. */
+  .qm .qb-header-bar { position: relative; z-index: 6; display: grid; gap: 8px; padding: 14px 24px 12px; background: #F8F9FB; border-bottom: 1px solid #E5E7EB; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+  .qm .qbh-r1 { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+  .qm .qbh-side-r { display: flex; justify-content: flex-end; }
+  .qm .qbh-title { display: flex; flex-direction: column; align-items: center; gap: 2px; white-space: nowrap; }
+  .qm .qbh-tl { display: flex; align-items: baseline; gap: 10px; }
+  .qm .qbh-q { font-size: 24px; font-weight: 800; letter-spacing: -.01em; color: #0074D3; line-height: 1.1; }
+  .qm .qbh-num { font: 700 16px/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #6B7280; letter-spacing: .04em; }
+  .qm .qbh-st .badge-pill { font-size: 10px; vertical-align: middle; }
+  .qm .qbh-r2 { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+  /* The app's left group (flex:1; min-width:200px; wrap): a long row wraps inside it, the buttons on the right stay put. */
+  .qm .qbh-left { flex: 1 1 200px; min-width: 200px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .qm .qbh-right { flex: none; display: flex; align-items: center; gap: 12px; }
+  .qm .qbh-act:empty { display: none; }
+  .qm .qbh-back { padding: 0; border: 0; background: none; font-size: 13px; color: #6B7280; white-space: nowrap; cursor: pointer; }
+  .qm .qbh-back:hover { color: #0074D3; }
+  /* Undo/Redo · the job's name, centred · Caspar: both sides reserve the same width, so the name stays
+     centred when the locked quote hides Caspar. */
+  .qm .qbh-r3 { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, 420px) minmax(160px, 1fr); align-items: center; gap: 10px; }
+  .qm .qbh-r3 .doc-name-inp { width: 100%; }
+  .qm .qbh-r3 .hdr-undo { justify-self: start; }
+  .qm .qbh-r3 .hdr-caspar-btn, .qm .qbh-r3 .qbh-act { grid-column: 3; justify-self: end; }
+
+  .qm .badge-pill { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
+  .qm .badge-gray { background: rgba(107,114,128,.1); color: #4B5563; }
+  .qm .badge-green { background: rgba(16,185,129,.1); color: #047857; }
+  .qm .hdr-version-btn { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 2px 8px 2px 7px; border: 1px solid #E5E7EB; border-radius: 999px; background: #fff; color: #475569; font-size: 10px; font-weight: 600; line-height: 1; letter-spacing: .01em; white-space: nowrap; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.03); transition: border-color .15s, color .15s, background .15s, box-shadow .15s; }
+  .qm .hdr-version-btn:hover { border-color: #0074D3; color: #0074D3; background: #f8fafc; box-shadow: 0 1px 4px rgba(37,99,235,.12); }
+  .qm .hdr-version-btn .caret, .qm .hdr-share-btn .caret { font-size: 9px; opacity: .55; margin-left: 1px; }
+  .qm .hdr-share-btn .caret { font-size: 10px; }
+  .qm .hdr-cust-card { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 10px 4px 4px; border: 1px solid #E5E7EB; border-radius: 999px; background: #fff; color: inherit; cursor: pointer; transition: border-color .15s, background .15s, transform .15s, box-shadow .15s; }
+  .qm .hdr-cust-card:hover { border-color: #0074D3; background: #f8fafc; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,.06); }
+  .qm .hdr-cust-avatar { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, #2563EB, #1e40af); color: #fff; font: 700 11px/1 system-ui, -apple-system, sans-serif; letter-spacing: .02em; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .qm .hdr-cust-text { min-width: 0; display: flex; flex-direction: column; }
+  .qm .hdr-cust-name { font-size: 13px; font-weight: 600; line-height: 1.25; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qm .doc-eye { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border: 1px solid transparent; border-radius: 999px; background: #f3f4f6; color: #6b7280; font-size: 11px; font-weight: 700; line-height: 1.4; white-space: nowrap; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+  .qm .doc-eye:hover { border-color: #cbd5e1; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .qm .doc-eye.is-viewed { background: #dbeafe; color: #1e40af; }
+  .qm .doc-eye .doc-eye-ico { font-size: 12px; line-height: 1; }
+  .qm .doc-eye .doc-eye-lbl { display: none; }
+  .qm .doc-eye.is-fresh::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
+  /* The app pulses a fresh view's dot; here a few beats once the module is in use (no endless repaint). */
+  .qm.is-live .doc-eye.is-fresh::before { animation: qm-eye-pulse 1.8s ease-out 4; }
+  @keyframes qm-eye-pulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.55); } 70% { box-shadow: 0 0 0 7px rgba(34,197,94,0); } 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); } }
+  .qm .hdr-share-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid #E5E7EB; border-radius: 8px; background: #fff; color: #1e3a8a; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: border-color .15s, color .15s, background .15s, box-shadow .15s; }
+  .qm .hdr-share-btn:hover { border-color: #0074D3; background: #eff6ff; color: #0074D3; box-shadow: 0 1px 4px rgba(37,99,235,.12); }
+  /* .btn family (the site has its own .btn, so the app's is .qb-btn here) */
+  .qm .qb-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border: 0; border-radius: 8px; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: all .15s; }
+  .qm .qb-btn-primary { background: linear-gradient(135deg, #2563EB, #1D4ED8); color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,.3); }
+  .qm .qb-btn-primary:hover { background: linear-gradient(135deg, #1D4ED8, #1e40af); box-shadow: 0 4px 12px rgba(37,99,235,.4); transform: translateY(-1px); }
+  .qm .qb-btn-outline { border: 1px solid #E5E7EB; background: #fff; color: #111827; }
+  .qm .qb-btn-outline:hover { border-color: #0074D3; color: #0074D3; }
+  /* The app's #10B981 → #059669 gradient; one step darker so the white label passes AA. */
+  .qm .qb-btn-success { background: linear-gradient(135deg, #047857, #065f46); color: #fff; box-shadow: 0 2px 8px rgba(16,185,129,.3); }
+  .qm .qb-btn-success:hover { background: #065f46; }
+  .qm .qb-btn-sm { padding: 5px 10px; font-size: 12px; }
+  .qm .qb-btn-xs { flex-shrink: 0; padding: 2px 8px; font-size: 10px; }
+  .qm .hdr-settings-btn { flex-shrink: 0; justify-content: center; width: 38px; height: 38px; padding: 0; color: #475569; line-height: 1; }
+  .qm .hdr-settings-btn .gear { display: block; transition: transform .35s ease-out; }
+  .qm .hdr-settings-btn:hover { background: #f1f5f9; border-color: #0074D3; color: #0074D3; }
+  .qm .hdr-settings-btn:hover .gear { transform: rotate(60deg); }
+  .qm .hdr-totals-btn { display: inline-flex; flex-direction: column; align-items: flex-end; padding: 6px 14px; border: 1px solid #BFDBFE; border-radius: 12px; background: linear-gradient(135deg, #eff6ff, #f0f9ff); line-height: 1.1; text-align: right; cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s, transform .12s; }
+  .qm .hdr-totals-btn:hover, .qm .hdr-totals-btn[aria-expanded='true'] { border-color: #0074D3; background: linear-gradient(135deg, #dbeafe, #e0f2fe); box-shadow: 0 3px 10px rgba(37,99,235,.16); }
+  .qm .hdr-totals-btn:hover { transform: translateY(-1px); }
+  .qm .hdr-totals-btn .ttl-cap { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #1e3a8a; line-height: 1.2; opacity: .85; }
+  .qm .hdr-totals-btn .ttl-val { display: inline-flex; align-items: baseline; gap: 6px; margin-top: 2px; color: #0074D3; font-size: 24px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .qm .hdr-totals-btn .ttl-caret { font-size: 13px; font-weight: 400; color: #1e3a8a; opacity: .55; line-height: 1; transition: opacity .15s, transform .2s; }
+  .qm .hdr-totals-btn:hover .ttl-caret { opacity: 1; transform: translateY(2px); }
+  .qm .hdr-undo { display: inline-flex; height: 30px; overflow: hidden; border: 1px solid #E5E7EB; border-radius: 8px; background: #fff; }
+  /* The app's labelled Undo / Redo (L1780-1793). The app drops the words at ≤1250 px; here they always show. */
+  .qm .hdr-undo-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 78px; height: 100%; padding: 0; border: 0; background: transparent; color: #334155; font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s; }
+  .qm .hdr-undo-btn + .hdr-undo-btn { border-left: 1px solid #E5E7EB; }
+  .qm .hdr-undo-btn svg { display: block; flex-shrink: 0; }
+  .qm .hdr-undo-btn:hover:not(:disabled) { background: #eff6ff; color: #0074D3; }
+  .qm .hdr-undo-btn:disabled { color: #b6c0cd; cursor: default; }
+  .qm .hdr-undo-btn:focus-visible { outline: 2px solid #0074D3; outline-offset: -2px; }
+  .qm .doc-name-inp { width: 420px; max-width: 100%; min-width: 0; padding: 3px 10px; border: 1px dashed transparent; border-radius: 6px; background: none; color: #111827; font-size: 13px; font-weight: 600; text-align: center; text-overflow: ellipsis; }
+  .qm .doc-name-inp:hover { border-color: #E5E7EB; background: #F3F4F6; }
+  .qm .doc-name-inp:focus { border: 1px solid #0074D3; background: #fff; }
+  .qm .hdr-caspar-btn[hidden] { display: none; }
+  .qm .hdr-caspar-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid #c7d2fe; border-radius: 8px; background: #eef0ff; color: #4338ca; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: border-color .15s, color .15s, background .15s, box-shadow .15s; }
+  .qm .hdr-caspar-btn:hover { border-color: #6366f1; background: #e0e7ff; color: #3730a3; box-shadow: 0 1px 4px rgba(99,102,241,.18); }
+  /* Toasts dock under the header; the Grand Total panel drops below the header (top set by the island). */
+  .qm .a-tdock { top: var(--app-stick); }
   .qm .qm-btoast { top: 10px; }
 
-  /* ---------- The quote paper (Arial, like the app's doc-paper) ---------- */
-  .qm-paper { container: qmpaper / inline-size; background: #fff; border-radius: 10px; padding: 16px; font-family: Arial, Helvetica, sans-serif; color: #111827; box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 0 0 1px rgba(15,23,42,.06); }
-  .qm-info { display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 14px; align-items: start; margin-bottom: 18px; }
-  .qm-box { border: 1px solid #bfdbfe; border-radius: 4px; background: #fff; }
-  .qm-box-h { display: flex; align-items: center; gap: 5px; background: var(--qm-primary); color: #fff; padding: 4px 10px; border-radius: 3px 3px 0 0; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
-  .qm-box-b { padding: 10px; font-size: 12px; }
-  .qm-bill-name { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
-  .qm-bill-line { margin-top: 2px; color: #4b5563; }
-  .qm-bill-line b { color: #374151; }
-  .qm-taxrow { display: flex; gap: 10px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #d1d5db; }
-  .qm-taxrow > div { flex: 1; min-width: 0; }
-  .qm-lbl { margin-bottom: 3px; font-size: 9px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
-  .qm-pillbox { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; border: 1px solid #e5e7eb; border-radius: 3px; background: #f3f4f6; font-size: 12px; }
-  .qm-pillbox small { font-size: 9.5px; color: #6b7280; font-weight: 500; text-align: right; }
-  .qm-terms { background: #fff; color: #374151; line-height: 1.3; }
-  .qm-qn-box { overflow: hidden; margin-bottom: 10px; border: 1px solid #bfdbfe; border-radius: 4px; text-align: center; }
-  .qm-qn-h { background: var(--qm-primary); color: #fff; padding: 4px 10px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
-  .qm-qn-n { padding: 6px 10px; font-size: 16px; font-weight: 700; color: var(--qm-primary); }
-  .qm-qn-meta { display: grid; grid-template-columns: 78px 1fr; column-gap: 8px; row-gap: 5px; margin: 0; font-size: 11px; color: #374151; }
-  .qm-qn-meta dt { padding-top: 1px; font-size: 9px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
-  .qm-qn-meta dd { margin: 0; font-weight: 700; }
+  /* The convert confirm at the app's openModal metrics: frosted 560 px card, 20/24/16 header with an
+     18 px title, 24 px body, 16/24 footer, 35 px buttons, black 40% backdrop. (The green button stays
+     the AA-dark gradient the header uses: white on the app's #10B981 is 2.5:1.) */
+  .qm .a-modal[data-qm-dlg]::backdrop { background: rgba(0,0,0,.4); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+  .qm .qm-cvdlg { border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.92); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 25px 50px -12px rgba(0,0,0,.25); color: #111827; }
+  .qm .qm-cvdlg .a-dlg-h { padding: 20px 24px 16px; border-bottom-color: #E5E7EB; }
+  .qm .qm-cvdlg .a-dlg-h h4 { font: 600 18px/27px var(--font-app); color: #111827; }
+  .qm .qm-cvdlg .a-x { color: #6B7280; }
+  .qm .qm-cvdlg .a-dlg-b { padding: 24px; font-size: 14px; line-height: 1.6; }
+  .qm .qm-cvdlg .qm-cv-p { margin: 0; }
+  .qm .qm-cvdlg .a-dlg-f { padding: 16px 24px; border-top-color: #E5E7EB; background: none; }
+  .qm .qm-cvdlg .a-btn { min-height: 0; line-height: normal; }
+  .qm .qm-cvdlg .a-outline { border-color: #E5E7EB; color: #111827; }
+  .qm .qm-cvdlg .a-success { border: 0; background: linear-gradient(135deg, #047857, #065f46); }
+  .qm .qm-cvdlg .a-success:hover { background: #065f46; }
+  /* "📅 Update Valid Until?" (qbUpdateIssuedDate, L23003) */
+  .qm .qm-vudlg .qm-vu-p { margin: 0 0 14px; }
+  .qm .qm-vu-grid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: stretch; }
+  .qm .qm-vu-box { min-width: 0; padding: 12px; border: 1px solid #fecaca; border-radius: 8px; background: #fef2f2; text-align: center; }
+  .qm .qm-vu-new { border-color: #bae6fd; background: #f0f9ff; }
+  .qm .qm-vu-l { margin-bottom: 6px; color: #991b1b; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .qm .qm-vu-new .qm-vu-l { color: #0369a1; }
+  .qm .qm-vu-v { font-size: 16px; font-weight: 700; line-height: 1.5; }
+  .qm .qm-vu-arrow { display: flex; align-items: center; justify-content: center; color: #0074D3; font-size: 22px; font-weight: 700; }
+  .qm .qm-vudlg .a-primary { border: 0; background: #0074D3; box-shadow: none; }
+  .qm .qm-vudlg .a-primary:hover { background: #005BA8; box-shadow: none; }
 
-  /* Section card (renderSec, main L12849): band #0074D3 (required, Pick One) / #9333EA (optional) */
-  .qm-sec { margin-bottom: 18px; }
-  .qm-band { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 5px 10px; border-radius: 4px 4px 0 0; background: var(--qm-primary); color: #fff; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
-  .qm-band-optional { background: #9333ea; }
-  .qm-band-drag { display: inline-flex; padding: 2px 3px; color: rgba(255,255,255,.75); font-size: 14px; line-height: 1; }
-  .qm-band-ic { display: inline-flex; font-size: 13px; line-height: 1; }
-  .qm .qm-band-t { flex: 0 1 auto; min-width: 0; max-width: min(100%, 300px); margin: 0; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; color: #111; font: 400 11.5px/1.3 Arial, Helvetica, sans-serif; letter-spacing: normal; text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .qm-band-lock { margin-left: auto; display: grid; place-items: center; width: 26px; height: 24px; border: 1.5px solid rgba(255,255,255,.55); border-radius: 6px; background: rgba(255,255,255,.18); font-size: 13px; }
-  .qm-secbody { padding: 12px; border: 1px solid #bfdbfe; border-top: 0; border-radius: 0 0 4px 4px; background: #fafbfc; }
+  /* The Grand Total breakdown — the paper view's "Quote Total" panel (.totals-rail-panel) */
+  .qm .totals-rail-panel { position: absolute; top: 150px; right: 12px; z-index: 30; width: 248px; padding: 12px 0 14px; border: 1px solid #BFDBFE; border-radius: 12px; background: #fff; box-shadow: 0 4px 16px rgba(37,99,235,.10), 0 1px 3px rgba(0,0,0,.04); font-size: 14px; animation: qm-pop .18s ease-out; }
+  .qm .totals-rail-panel[hidden] { display: none; }
+  .qm .totals-rail-panel.emphasized { border-color: #0074D3; box-shadow: 0 10px 28px rgba(37,99,235,.22), 0 0 0 3px rgba(37,99,235,.15); }
+  @keyframes qm-pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  .qm .totals-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 18px 8px; border-bottom: 1px solid #E5E7EB; color: #6B7280; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .qm .totals-close { padding: 2px 4px; border: 0; border-radius: 4px; background: none; color: #6B7280; font-size: 14px; line-height: 1; cursor: pointer; }
+  .qm .totals-close:hover { background: #F3F4F6; color: #111827; }
+  .qm .totals-body { padding: 6px 0 0; }
+  .qm .totals-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 16px; font-size: 12px; }
+  .qm .totals-row .tlbl { display: inline-flex; align-items: center; gap: 6px; color: #334155; }
+  .qm .totals-row .tl-mat { color: #b45309; }
+  .qm .totals-row .tl-lab { color: #047857; }
+  .qm .totals-row .tval { color: #0f172a; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .qm .totals-row.highlight { margin: 6px 8px; padding: 8px 10px; border: 1px solid #BFDBFE; border-radius: 8px; background: linear-gradient(135deg, #eff6ff, #dbeafe); }
+  .qm .totals-row.highlight .tlbl { color: #1e3a8a; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+  .qm .totals-row.highlight .tval { color: #0066ba; font-size: 16px; }
+  .qm .totals-row.is-private .tval { color: #0074D3; }
+  .qm .totals-row .tval.is-neg { color: #dc2626; }
+  .qm .totals-rail-panel hr.tsep { margin: 6px 12px; border: 0; border-top: 1px solid #E5E7EB; }
 
-  /* 📐 Job Area bar (main L12852): info colours, SqFt + SqYd boxes, each with Apply */
-  .qm-area { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 10px; padding: 6px 10px; border: 1px solid #bfdbfe; border-radius: 3px; background: #eff6ff; font-size: 11.5px; }
-  .qm-area-l { display: inline-flex; align-items: center; gap: 4px; color: #1d4ed8; font-weight: 700; }
-  .qm-area input { width: 76px; min-height: 30px; padding: 3px 6px; border: 1px solid #93c5fd; border-radius: 3px; background: #fff; color: #111; font: 13px/1.2 Arial, Helvetica, sans-serif; text-align: right; }
-  .qm-area input:focus { outline: none; border-color: var(--qm-primary); box-shadow: 0 0 0 3px rgba(0,116,211,.2); }
-  .qm-area-u { color: #1d4ed8; }
-  .qm-area button { min-height: 30px; padding: 3px 12px; border: 0; border-radius: 3px; background: #1d4ed8; color: #fff; font: 700 12px/1 Arial, Helvetica, sans-serif; cursor: pointer; }
-  .qm-area button:hover:not(:disabled) { background: #1e40af; }
-  .qm-area input:disabled, .qm-area button:disabled { opacity: .55; cursor: not-allowed; }
-  .qm-area-sep { width: 1px; height: 18px; background: #bfdbfe; }
-  .qm-area-g { display: inline-flex; align-items: center; gap: 6px; }
-
-  .qm-mcban { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 8px; margin: 0 0 10px; padding: 8px 12px; border: 1px solid #bae6fd; border-radius: 6px; background: #f0f9ff; color: #0c4a6e; font-size: 12px; line-height: 1.4; }
-  .qm-mcban-l { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-  .qm-mcban-p { font-weight: 700; }
-  .qm-mcban-n { font-size: 11px; }
-
-  /* Line-item table (qb-line-table, main L13070) */
-  .qm-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .qm-tbl th { padding: 8px; border-bottom: 2px solid #e5e7eb; color: #6b7280; font-size: 10.5px; font-weight: 700; text-align: left; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
-  .qm-th-sub { font-weight: 600; color: #9ca3af; }
-  .qm-tbl td { padding: 10px 8px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
-  .qm-tbl .qm-c-pick { width: 40px; padding-left: 4px; padding-right: 4px; text-align: center; }
-  .qm-tbl th.qm-c-qty, .qm-tbl td.qm-c-qty { text-align: center; }
-  .qm-tbl th.qm-c-price, .qm-tbl th.qm-c-total, .qm-tbl td.qm-c-price, .qm-tbl td.qm-c-total { text-align: right; }
-  .qm-tbl .qm-c-desc { width: 17%; }
-  .qm-tbl td.qm-c-desc { color: #374151; font-size: 12.5px; }
-  .qm-ph { color: #9ca3af; }
-  .qm-radio { width: 18px; height: 18px; margin: 7px 0 0; accent-color: #10b981; cursor: pointer; }
-  .qm-radio:disabled { cursor: not-allowed; }
-  .qm-namewrap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
-  .qm-name { font-size: 13px; font-weight: 500; line-height: 1.35; }
-  label.qm-name { cursor: pointer; }
-  .qm-name-mat { color: var(--qm-primary); }
-  .qm-name-lab { color: #9333ea; }
-  .qm-qtywrap { display: inline-flex; align-items: center; gap: 4px; justify-content: center; }
-  .qm-chip { width: 76px; height: 32px; padding: 0 8px; border: 1px solid #e5e7eb; border-radius: 6px; background: #f3f4f6; color: #111827; font: 400 13px/1 Arial, Helvetica, sans-serif; text-align: right; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
-  .qm-chip::-webkit-outer-spin-button, .qm-chip::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-  .qm-chip:hover:not(:disabled) { border-color: #cbd5e1; }
-  .qm-chip:focus { outline: none; border-color: var(--qm-primary); background: #fff; box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
-  .qm-chip:disabled { color: #4b5563; cursor: not-allowed; }
-  .qm-chip-money { width: 66px; color: var(--qm-green); font-weight: 500; }
-  .qm-uom { min-width: 34px; color: #6b7280; font-size: 11px; font-weight: 500; text-align: left; }
-  .qm-moneywrap { display: inline-flex; align-items: center; gap: 3px; justify-content: flex-end; }
-  .qm-dollar { color: var(--qm-green); font-size: 12px; }
-  .qm-total { display: inline-flex; align-items: center; gap: 3px; height: 32px; color: var(--qm-green); font-weight: 700; white-space: nowrap; }
-  .qm-cost { margin-top: 4px; color: #6b7280; font-size: 12px; text-align: right; white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 2px; }
-  .qm-hint { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 5px; margin-top: 5px; font-size: 12px; line-height: 1.4; }
-  .qm-hint b { display: inline-flex; align-items: center; gap: 3px; color: var(--qm-primary); font-weight: 700; white-space: nowrap; }
-  .qm-hint span { color: #6b7280; white-space: nowrap; }
-  .qm-hint-roll { flex-direction: column; align-items: center; gap: 0; }
-  .qm-rollbtn { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; color: var(--qm-primary); font: 700 12px/1.35 Arial, Helvetica, sans-serif; cursor: pointer; white-space: nowrap; }
-  .qm-rollbtn:hover:not(:disabled) { text-decoration: underline; }
-  .qm-rollbtn:disabled { cursor: default; }
-  .qm-rollbtn-warn { color: #dc2626; }
-  .qm-rollw { color: #6b7280; font-size: 11px; }
-  .qm-row { transition: background-color .2s; }
-  /* After approval (qb-mc-row): the customer's pick washed green, the rest struck through */
-  .qm-row.qm-mc-chosen { background: linear-gradient(90deg, rgba(16,185,129,.10), rgba(16,185,129,.02)); box-shadow: inset 4px 0 0 #10b981; }
-  .qm-row.qm-mc-chosen .qm-name { color: #065f46; font-weight: 700; }
-  .qm-row.qm-mc-unchosen { background: #f8fafc; opacity: .62; }
-  .qm-row.qm-mc-unchosen .qm-name, .qm-row.qm-mc-unchosen .qm-total { color: #64748b; text-decoration: line-through; }
-  .qm-mcbadge { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 9px; font: 700 9px/1.5 Arial, Helvetica, sans-serif; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
-  .qm-mcbadge.is-chosen { background: #d1fae5; color: #064e3b; border: 1px solid #6ee7b7; }
-  .qm-mcbadge.is-not { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
-
-  /* "+ Add line item" (_aliBtnHtml, main L14058) and its menu */
-  .qm-ali { position: relative; padding: 10px 0 2px; }
-  .qm-ali-btn { padding: 6px 14px; border: 1px dashed #93c5fd; border-radius: 6px; background: #fff; color: var(--qm-primary); font: 600 13px/1.3 var(--font-app); cursor: pointer; }
-  .qm-ali-btn:hover, .qm-ali-btn[aria-expanded='true'] { background: #eff6ff; border-style: solid; }
-  .qm-menu { position: absolute; left: 0; top: calc(100% + 4px); z-index: 6; display: grid; min-width: 190px; padding: 5px; border: 1px solid var(--app-border); border-radius: 8px; background: #fff; box-shadow: 0 12px 28px -8px rgba(15,23,42,.28); font-family: var(--font-app); }
-  .qm-menu button { padding: 8px 10px; border: 0; border-radius: 6px; background: none; color: var(--app-text); font: 500 13px/1.3 var(--font-app); text-align: left; cursor: pointer; }
-  .qm-menu button:hover, .qm-menu button:focus { background: #eff6ff; color: var(--qm-primary); outline: none; }
-  .qm-menu button:focus-visible { box-shadow: inset 0 0 0 2px var(--qm-primary); }
-
-  .qm-sectot { margin-top: 10px; font-size: 12px; }
-  .qm-sectot-h { padding: 0 8px 4px; color: #6b7280; font-size: 10px; font-weight: 700; text-align: right; text-transform: uppercase; letter-spacing: .06em; }
-  .qm-sectot-r { display: flex; justify-content: flex-end; align-items: baseline; gap: 16px; padding: 4px 8px; color: #6b7280; }
-  .qm-sectot-r span:last-child { min-width: 96px; color: #374151; font-weight: 600; text-align: right; }
-  .qm-sectot-sub { border-top: 1px solid #e5e7eb; color: #374151; font-size: 13px; font-weight: 700; }
-  .qm-sectot-sub span:last-child { color: #111; font-weight: 700; }
-
-  /* Paper bottom: Optional Add-Ons + TOTAL (WITH DEFAULTS), Approval / Down Payment, the QUOTE TOTAL card */
-  .qm-bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 264px); gap: 16px; align-items: start; }
-  .qm-bottom-l { display: grid; gap: 14px; min-width: 0; }
-  .qm-ptot { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  .qm-ptot-oh { padding: 6px 12px 4px; color: #9333ea; font-size: 10px; font-weight: 700; text-align: right; text-transform: uppercase; letter-spacing: .06em; }
-  .qm-ptot-opt td { padding: 4px 12px; color: #6b21a8; font-weight: 600; text-align: right; }
-  .qm-ptot-opt td:last-child { width: 120px; font-weight: 700; }
-  .qm-ptot-total td { padding: 9px 12px; border-top: 2px solid var(--qm-primary); background: #e8f0fe; color: var(--qm-primary); text-align: right; }
-  .qm-ptot-total td:first-child { border-radius: 6px 0 0 6px; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; }
-  .qm-ptot-total td:last-child { border-radius: 0 6px 6px 0; font-size: 16px; font-weight: 800; white-space: nowrap; }
-  .qm-dp { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 12px; color: #4b5563; font-size: 12px; }
-  .qm-dp-l { color: #374151; font-weight: 600; }
-  .qm-dp-in { width: 60px; min-height: 30px; padding: 3px 6px; border: 1px solid #e5e7eb; border-radius: 3px; background: #fff; color: #111; font: 13px/1.2 Arial, Helvetica, sans-serif; text-align: center; }
-  .qm-dp-in:focus { outline: none; border-color: var(--qm-primary); box-shadow: 0 0 0 3px rgba(0,116,211,.2); }
-  .qm-dp-in:disabled { background: #f4f6fa; cursor: not-allowed; }
-  .qm-dp-amt { display: inline-flex; align-items: center; gap: 4px; color: #6b7280; font-size: 11px; }
-  /* QUOTE TOTAL card (CSS main L1504-1526): 248px, #fff, #BFDBFE, radius 12 */
-  .qm-rail { padding: 12px 0; border: 1px solid #bfdbfe; border-radius: 12px; background: #fff; font-family: var(--font-app); box-shadow: 0 4px 16px rgba(37,99,235,.10), 0 1px 3px rgba(0,0,0,.04); }
-  .qm-rail-h { padding: 0 16px 8px; border-bottom: 1px solid #e5e7eb; color: #6b7280; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
-  .qm-rail-b { padding-top: 6px; }
-  .qm-trow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 16px; font-size: 12px; }
-  .qm-tl { display: inline-flex; align-items: center; gap: 6px; color: #334155; }
-  .qm-tl-mat { color: #b45309; }
-  .qm-tl-lab { color: var(--qm-green); }
-  .qm-tv { color: #0f172a; font-weight: 700; }
-  .qm-trow-hl { margin: 6px 8px; padding: 8px 10px; border: 1px solid #bfdbfe; border-radius: 8px; background: linear-gradient(135deg, #eff6ff, #dbeafe); }
-  .qm-trow-hl .qm-tl { color: #1e3a8a; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
-  .qm-trow-hl .qm-tv { color: var(--qm-primary); font-size: 16px; }
-  .qm-tv-m { color: var(--qm-primary); }
-  .qm-tv-m.is-neg { color: #dc2626; }
-  .qm-tsep { margin: 6px 12px; border: 0; border-top: 1px solid #e5e7eb; }
-
-  /* Locked banner (main L12794) + the documents the office made */
-  .qm-bannerslot:empty { display: none; }
-  .qm-bannerslot { display: grid; gap: 12px; margin-bottom: 14px; }
-  .qm-lock { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border: 1px solid #f59e0b; border-left-width: 4px; border-radius: 6px; background: #fef3c7; color: #78350f; font-size: 12.5px; line-height: 1.5; }
-  .qm-lock-ic { font-size: 18px; line-height: 1.2; }
-  .qm-lock-t { display: block; color: #7c2d12; font-size: 13.5px; font-weight: 700; }
-  .qm-docs { display: grid; gap: 10px; outline: none; }
-  .qm-docs:focus-visible { outline: 3px solid var(--dot); outline-offset: 4px; border-radius: 8px; }
+  /* The scrolling content under the header (#content: 24 px) */
+  /* The page's first layout skips the paper and the phone's page until they come near the screen. */
+  .qm .qb-scroll { position: relative; padding: 16px 24px 24px; overflow-x: clip; content-visibility: auto; contain-intrinsic-size: auto 2900px; }
+  .qm .qb-bannerslot:empty { display: none; }
+  .qm .qb-bannerslot { display: grid; gap: 14px; margin-bottom: 16px; }
+  .qm .qb-locked-banner { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border: 1px solid #f59e0b; border-left: 4px solid #f59e0b; border-radius: 6px; background: #fef3c7; color: #78350f; font-size: 13px; line-height: 1.5; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+  .qm .qb-locked-banner .ico { flex-shrink: 0; margin-top: 1px; font-size: 20px; line-height: 1.2; }
+  .qm .qb-locked-body { flex: 1; min-width: 0; }
+  .qm .qb-locked-title { display: block; margin-bottom: 3px; color: #7c2d12; font-size: 14px; font-weight: 700; letter-spacing: .01em; }
+  .qm .qb-locked-act { flex-shrink: 0; align-self: center; padding: 5px 11px; border: 1px solid currentColor; border-radius: 6px; background: transparent; color: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  /* .85 at rest in the app, but its locked-quote rule (L3606) lifts it to 1 — and the banner only shows on a locked quote. */
+  .qm .qb-locked-act:hover { opacity: 1; background: rgba(0,0,0,.05); }
+  .qm .qm-docs { display: grid; gap: 10px; outline: none; }
+  .qm .qm-docs:focus-visible { outline: 3px solid var(--dot); outline-offset: 4px; border-radius: 8px; }
   .qm .qm-docs-h h4 { color: #6b7280; font: 700 10.5px/1.2 var(--font-app); text-transform: uppercase; letter-spacing: .08em; }
-  .qm-docs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
-  .qm-doc { padding: 12px 14px; border-left: 4px solid #7c3aed; border-radius: 10px; background: #fff; font-family: var(--font-app); box-shadow: 0 18px 36px -20px rgba(2,49,91,.45), 0 0 0 1px rgba(2,49,91,.09); }
-  .qm-doc-in { border-left-color: #4b5563; }
-  .qm-doc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .qm-doc-num { display: inline-flex; align-items: center; gap: 6px; color: #111827; font: 700 15px/1 var(--font-app); letter-spacing: .01em; }
-  .qm-doc-line { margin-top: 8px; color: #374151; font-size: 12.5px; }
-  .qm-doc-sub { margin-top: 4px; color: #6b7280; font-size: 12px; line-height: 1.4; }
-  .qm-doc-due { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 6px 10px; border: 1px solid #bfdbfe; border-radius: 8px; background: #f8fbff; color: #005ba8; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
-  .qm-doc-due b { color: var(--qm-primary); font-size: 16px; letter-spacing: 0; text-transform: none; }
-  .qm-docs-note { color: #4b5563; font: 500 12px/1.45 var(--font-app); }
+  .qm .qm-docs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+  .qm .qm-doc { padding: 12px 14px; border-left: 4px solid #7c3aed; border-radius: 10px; background: #fff; font-family: var(--font-app); box-shadow: 0 18px 36px -20px rgba(2,49,91,.45), 0 0 0 1px rgba(2,49,91,.09); }
+  .qm .qm-doc-in { border-left-color: #4b5563; }
+  .qm .qm-doc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .qm .qm-doc-num { display: inline-flex; align-items: center; gap: 6px; color: #111827; font: 700 15px/1 var(--font-app); letter-spacing: .01em; }
+  .qm .qm-doc-line { margin-top: 8px; color: #374151; font-size: 12.5px; }
+  .qm .qm-doc-sub { margin-top: 4px; color: #6b7280; font-size: 12px; line-height: 1.4; }
+  .qm .qm-doc-due { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 6px 10px; border: 1px solid #bfdbfe; border-radius: 8px; background: #f8fbff; color: #005ba8; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  .qm .qm-doc-due b { color: var(--qm-primary); font-size: 16px; letter-spacing: 0; text-transform: none; }
+  .qm .qm-docs-note { color: #4b5563; font: 500 12px/1.45 var(--font-app); }
 
-  /* Dialog bits (Roll Dimensions, Add line item, the convert confirm) */
-  .qm-rd-intro, .qm-cv-p { margin: 0; }
-  .qm-rd { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-  .qm-rd fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-  .qm-rd legend { margin-bottom: 6px; padding: 0; color: #6b7280; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-  .qm-rd-in { display: flex; align-items: center; gap: 6px; font-weight: 600; }
-  .qm-rd-in input { width: 70px; min-height: 38px; padding: 6px; border: 1px solid #d1d5db; border-radius: 8px; font: 14px/1.2 var(--font-app); text-align: center; }
-  .qm-rd-in input:focus { outline: none; border-color: var(--qm-primary); box-shadow: 0 0 0 3px rgba(0,116,211,.2); }
-  .qm-rd-note { color: #92400e; font-size: 12px; line-height: 1.5; }
-  .qm-rd-prev { padding: 10px 12px; border: 1px solid #bfdbfe; border-radius: 4px; background: #eff6ff; color: #1d4ed8; font-size: 13px; font-weight: 600; text-align: center; }
-  .qm-rd-clear { color: #b91c1c; border-color: #fca5a5; }
-  .qm-ali-search { width: 100%; min-height: 40px; font-size: 14px; }
-  .qm-ali-list { max-height: min(46vh, 340px); overflow-y: auto; border: 1px solid var(--app-border); border-radius: 8px; }
-  .qm-ali-opt { padding: 8px 12px; border-bottom: 1px solid #f1f2f4; cursor: pointer; }
-  .qm-ali-opt.is-active, .qm-ali-opt:hover { background: #eff6ff; }
-  .qm-ali-opt.is-active { box-shadow: inset 3px 0 0 var(--qm-primary); }
-  .qm-ali-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--app-text); }
-  .qm-ali-sub { margin-top: 2px; color: #6b7280; font-size: 11.5px; line-height: 1.4; }
-  .qm-ali-custom .qm-ali-main { color: var(--qm-primary); }
-  .qm-ali-group { padding: 6px 12px 4px; background: #f8fafc; color: #6b7280; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
-  .qm-ali-badge { padding: 1px 7px; border-radius: 9px; color: #3b2f2a; font-size: 10px; font-weight: 700; }
-  .qm-ali-badge.is-lab { background: #fcd9b6; }
-  .qm-ali-badge.is-prod { background: #ead1dc; }
-  .qm-ali-empty { padding: 12px; color: #6b7280; font-size: 12.5px; }
-  .qm-ali-hint { margin: 0; color: #4b5563; font-size: 13px; }
-  .qm-ali-cform { display: flex; gap: 8px; }
-  .qm-ali-cform .a-input { flex: 1; min-width: 0; min-height: 40px; font-size: 14px; }
-  .qm-ali-cform .a-input.is-need { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220,38,38,.15); }
-  .qm-ali-back { justify-self: start; }
+  /* ---------- The paper (.card.doc-paper: Arial, 20 px) ---------- */
+  .qm .doc-paper { container: qbpaper / inline-size; margin: 0 auto 16px; padding: 20px; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06); font-family: Arial, Helvetica, sans-serif; color: #111827; }
+  .qm .qp-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 28px; }
+  /* The app's logo is an inline <img> (45 px tall, 10 px bottom margin) whose line box adds ~6 px of descent. */
+  .qm .qp-logo { display: flow-root; }
+  .qm .qp-logo .pin-logo { display: block; width: auto; height: 45px; margin-bottom: 16px; }
+  .qm .qp-shopkv { display: grid; grid-template-columns: 58px 1fr; column-gap: 8px; row-gap: 4px; align-items: baseline; margin-top: 6px; color: #555; font-size: 11px; line-height: 1.5; }
+  .qm .qp-lbl { padding-top: 2px; color: #6B7280; font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+  .qm .qp-lbl-b { margin-bottom: 3px; }
+  .qm .qp-req { color: #EF4444; }
+  .qm .qp-right { flex: none; width: 260px; }
+  .qm .qp-qbox { width: 170px; margin: 0 0 10px auto; overflow: hidden; border: 1px solid #BFDBFE; border-radius: 4px; text-align: center; }
+  .qm .qp-qbox-h { padding: 4px 10px; background: #0074D3; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .qm .qp-qbox-n { padding: 6px 10px; color: #0074D3; font-size: 16px; font-weight: 700; }
+  .qm .qp-meta { display: grid; grid-template-columns: 78px 1fr; column-gap: 8px; row-gap: 5px; align-items: baseline; color: #444; font-size: 11px; }
+  .qm .qp-dates { display: contents; }
+  /* One extra pixel between the two 18 px date boxes (the app: none) keeps their touch targets 24 px
+     apart (WCAG 2.5.8); the rep boxes below are tall enough already. */
+  .qm .qp-dates > :nth-child(3), .qm .qp-dates > :nth-child(4) { margin-top: 1px; }
+  .qm .qp-date { display: block; width: 100%; padding: 1px 3px; border: 1px solid #d1d5db; border-radius: 3px; background: transparent; color: #444; font-size: 11px; font-weight: 700; cursor: pointer; appearance: none; }
+  .qm .qp-date::-webkit-calendar-picker-indicator { display: none; }
+  .qm .qp-date:focus { border-color: #0074D3; box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
+  .qm .qp-repbtn { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; height: 22px; padding: 1px 6px; border: 1px solid #d1d5db; border-radius: 3px; background: #fff; color: #444; font-size: 11px; text-align: left; cursor: pointer; }
+  .qm .qp-caret { flex: none; color: #9ca3af; font-size: 9px; }
+  .qm .qp-boxes { display: flex; gap: 12px; margin-bottom: 24px; }
+  .qm .qp-box { position: relative; flex: 1; min-width: 0; border: 1px solid #BFDBFE; border-radius: 4px; }
+  .qm .qp-box-h { padding: 4px 10px; border-radius: 3px 3px 0 0; background: #0074D3; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .qm .qp-box-b { padding: 10px; font-size: 12px; }
+  .qm .qp-bill-top { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .qm .qp-bill-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }
+  .qm .qp-bill-l { margin-top: 2px; color: #666; }
+  .qm .qp-bill-a { margin-top: 3px; }
+  .qm .qp-bill-l strong { color: #444; }
+  .qm .qp-taxrow { display: flex; gap: 10px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #ddd; }
+  .qm .qp-taxcol { flex: 1; min-width: 0; }
+  .qm .qp-taxpill { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 5px 8px; border: 1px solid #E5E7EB; border-radius: 3px; background: #F3F4F6; font-size: 12px; }
+  .qm .qp-taxpill strong { color: #111827; }
+  .qm .qp-taxpill span { color: #646b78; font-size: 9px; font-weight: 500; text-align: right; }
+  .qm .qp-termsbtn { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; padding: 5px 8px; border: 1px solid #E5E7EB; border-radius: 3px; background: #fff; color: #444; font-size: 12px; text-align: left; cursor: pointer; }
+  .qm .qp-termsbtn .qp-caret { font-size: 10px; }
+  .qm .qp-site { display: grid; grid-template-columns: 68px 1fr; column-gap: 10px; row-gap: 6px; align-items: center; }
+  .qm .qp-in { display: block; width: 100%; padding: 3px 6px; border: 1px solid #E5E7EB; border-radius: 3px; background: #fff; font-size: 12px; transition: border .2s; }
+  .qm .qp-in:focus, .qm .qp-access-in:focus { border-color: #0074D3; box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
+  .qm .qp-in-2 { margin-top: 4px; }
+  .qm .qp-in::placeholder { color: #757575; }
+  .qm .qp-prop { margin-bottom: 6px; }
+  .qm .qp-prop-card { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid #E5E7EB; border-radius: 3px; background: #fff; }
+  .qm .qp-prop-t { flex: 1; min-width: 0; }
+  .qm .qp-prop-n { font-size: 12px; font-weight: 600; }
+  .qm .qp-prop-a { color: #6B7280; font-size: 10px; overflow-wrap: break-word; }
+  .qm .qp-access { margin-top: 8px; padding: 6px 8px; border: 1px solid #FCD34D; border-radius: 3px; background: #FEF3C7; font-size: 11px; }
+  .qm .qp-access-l { margin-bottom: 3px; color: #92400E; }
+  .qm .qp-access-in { display: block; width: 100%; min-height: 48px; padding: 4px 6px; border: 1px solid #FCD34D; border-radius: 3px; background: #fff; font-size: 11px; resize: vertical; }
 
-  /* Flash a value or row when something changed it */
-  @keyframes qm-flash { from { background-color: rgba(0,116,211,.18); } to { background-color: transparent; } }
+  /* Section card (renderSec): band #0074D3, body #fafbfc */
+  .qm .qb-lineitems-card { margin-bottom: 24px; }
+  .qm .qb-band { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 5px; padding: 5px 10px; border-radius: 4px 4px 0 0; background: #0074D3; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .qm .qb-band-l { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; }
+  .qm .qb-section-drag-handle { flex-shrink: 0; padding: 2px 5px; border-radius: 3px; color: rgba(255,255,255,.75); font-size: 14px; line-height: 1; }
+  .qm .qb-band-ic { display: inline-flex; font-size: 10px; }
+  .qm .qb-band-title { flex: 1; min-width: 0; max-width: 220px; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; color: #111; font-size: 11px; font-weight: 400; letter-spacing: normal; text-transform: none; cursor: text; }
+  .qm .qb-band-title:focus { border-color: #0074D3; box-shadow: 0 0 0 3px rgba(37,99,235,.25); }
+  /* AA: the app fills these with 18% white, which leaves the white label at 3.5:1 — same border, no fill. */
+  .qm .qb-band-btn, .qm .qb-section-lock-btn { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; padding: 0 9px; border: 1.5px solid rgba(255,255,255,.55); border-radius: 6px; background: transparent; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap; cursor: pointer; transition: all .12s ease; }
+  .qm .qb-section-menu-btn { padding: 0 11px; font-size: 14px; }
+  .qm .qb-section-lock-btn { font-size: 13px; }
+  .qm .qb-band-btn:hover, .qm .qb-section-lock-btn:hover { background: rgba(0,0,0,.14); border-color: rgba(255,255,255,.8); }
+  .qm .qb-section-lock-btn.locked { background: #b45309; border-color: #92400e; box-shadow: 0 0 0 1px rgba(245,158,11,.35); }
+  .qm .qb-band :focus-visible { outline-color: #fff; }
+  .qm .qb-secbody { padding: 12px; border: 1px solid #BFDBFE; border-top: 0; border-radius: 0 0 4px 4px; background: #fafbfc; }
+  .qm .qb-tblwrap { min-width: 0; }
+
+  /* Line table (.qb-line-table + the app's input "chips") */
+  .qm .qb-line-table { zoom: var(--qb-tz, 1); width: 100%; border-collapse: collapse; font-size: 13px; }
+  .qm .qb-tblwrap.cut-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .qm .qb-tblwrap.cut-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+  .qm .qb-tblwrap.cut-l.cut-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+  .qm .qb-line-table th { padding: 6px; border-bottom: 2px solid #E5E7EB; color: #6B7280; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-align: left; text-transform: uppercase; white-space: nowrap; vertical-align: bottom; }
+  .qm .qb-line-table th.qb-c-item, .qm .qb-line-table th.qb-c-desc { min-width: 192px; }
+  /* Paper narrower than the app's: Item and Description give up width before anything is scaled (fitTable). */
+  .qm .qb-tblwrap.is-tight .qb-line-table th.qb-c-item, .qm .qb-tblwrap.is-tight .qb-line-table th.qb-c-desc { min-width: 120px; }
+  .qm .qb-line-table th.qb-c-qty { width: 140px; text-align: center; }
+  .qm .qb-line-table th.qb-c-price, .qm .qb-line-table th.qb-c-total { width: 90px; text-align: right; }
+  .qm .qb-th-t { display: block; }
+  .qm .qb-th-sub { color: #6b7280; font-size: 9px; font-weight: 400; }
+  .qm .qb-bld-tgl { display: inline-block; margin-bottom: 4px; padding: 3px 7px; border: 1px solid #10b981; border-radius: 9px; background: #d1fae5; color: #047857; font: 700 10px/15px Arial, sans-serif; letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: pointer; }
+  .qm .qb-bld-tgl.is-off { border-color: #ef4444; background: #fee2e2; color: #b91c1c; }
+  .qm .qb-line-table td { padding: 8px 6px; border-bottom: 1px solid #E5E7EB; vertical-align: top; }
+  .qm .qb-line-table tr.qb-row { border-bottom: 1px solid #E5E7EB; }
+  .qm .qb-line-table tr.qb-row-kid { background: #f8f7ff; box-shadow: inset 3px 0 #c7d2fe; }
+  .qm .qb-line-table td.is-off { background: #fee2e2; }
+  .qm .qb-line-table .qb-c-rail { position: relative; width: 0; max-width: 0; padding: 0 !important; border-bottom: 0; overflow: visible; }
+  .qm .qb-line-table td.qb-c-qty { text-align: center; }
+  .qm .qb-line-table td.qb-c-price, .qm .qb-line-table td.qb-c-total { text-align: right; }
+  /* The paper view's line tags sit 10 px left of the paper; at this width only their tips show (qbSyncRails). */
+  .qm .qb-rail-pill { position: absolute; top: 3px; right: 43px; display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; width: 114px; height: 36px; padding: 0 30px 0 10px; color: #0074D3; font-size: 12px; font-weight: 700; pointer-events: none;
+    background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 114 36' preserveAspectRatio='none'%3E%3Cpath d='M 4 4 L 92 4 L 110 18 L 92 32 L 4 32 Z' fill='white' stroke='%230074D3' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; filter: drop-shadow(0 2px 4px rgba(0,0,0,.10)); }
+  .qm .qb-rail-menu { font-size: 18px; line-height: 1; }
+  .qm .qb-rail-toggle { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border: 1px solid #10b981; border-radius: 9px; background: #d1fae5; color: #047857; font: 700 10px/1 Arial, sans-serif; white-space: nowrap; }
+  .qm .qb-row-kid .qb-rail-pill { top: 3px; }
+  .qm .qb-ta { display: flex; align-items: center; gap: 6px; position: relative; }
+  .qm textarea.qb-row-text { display: block; flex: 1; min-width: 0; width: 100%; min-height: 1.4em; padding: 3px 6px; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 4px; background: #fff; color: #111827; font-size: 13px; font-weight: 500; line-height: 1.4; white-space: pre-wrap; overflow-wrap: break-word; resize: none; vertical-align: middle; transition: border-color .15s, box-shadow .15s, background .15s; }
+  .qm textarea.qb-row-text:hover { border-color: #cbd5e1; background: #fafbfc; }
+  .qm textarea.qb-row-text:focus { border-color: #0074D3; background: #fff; box-shadow: 0 0 0 2px rgba(0,116,211,.15); }
+  .qm textarea.qb-row-text::placeholder { color: #9ca3af; }
+  .qm textarea.qb-row-name-mat { color: #0074D3; }
+  .qm textarea.qb-row-name-lab { color: #9333EA; }
+  .qm .qb-qtywrap { display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; }
+  .qm .qb-moneywrap { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+  .qm .qb-num, .qm .qb-uom, .qm .bnd-name, .qm .bnd-areas { box-sizing: border-box; height: 32px; padding: 0 8px; border: 1px solid #E5E7EB; border-radius: 6px; background: #F3F4F6; font-size: 13px; line-height: 30px; vertical-align: middle; box-shadow: 0 1px 2px rgba(0,0,0,.03); transition: border-color .15s, background .15s, box-shadow .15s; }
+  .qm .qb-num:hover, .qm .qb-uom:hover, .qm .bnd-name:hover, .qm .bnd-areas:hover { border-color: #6B7280; background: #fff; }
+  .qm .qb-num:focus, .qm .qb-uom:focus, .qm .bnd-name:focus, .qm .bnd-areas:focus { border-color: #0074D3; background: #fff; box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+  .qm .qb-num { width: 64px; max-width: 62px; text-align: right; -moz-appearance: textfield; appearance: textfield; }
+  .qm .qb-num::-webkit-outer-spin-button, .qm .qb-num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  /* Money greens: the app's #10B981 reads 2.3:1 on these grey chips; one step darker for AA (as the other modules do). */
+  .qm .qb-num-price { color: #047857; font-weight: 500; }
+  .qm .qb-num-total { color: #047857; font-weight: 700; }
+  /* The app's global `select { width: 100% }` lets the unit box give way when the column is tight. */
+  /* 60 px shows the app's truncated unit ("SqF▾", "Eacl▾") at every width. */
+  .qm .qb-uom { width: 100%; min-width: 60px; max-width: 74px; color: #646b78; font-weight: 500; cursor: pointer; }
+  .qm .qb-dollar { color: #047857; font-size: 12px; }
+  .qm .qb-info { margin-top: 4px; color: #6b7280; font-size: 12px; }
+  .qm .qb-info-btn, .qm .qb-cost-btn, .qm .ln-areas-add { padding: 0; border: 0; background: none; color: inherit; font-size: 12px; text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; }
+  .qm .qb-info-btn:hover, .qm .qb-cost-btn:hover { color: #0074D3; }
+  .qm .qb-info-sep { margin: 0 4px; color: #9ca3af; }
+  .qm .ln-areas-add { color: #6b7280; white-space: nowrap; }
+  .qm .ln-areas-add:hover, .qm .ln-areas-add:focus-visible { color: #4338ca; }
+  .qm .ln-areas-sep { margin: 0 6px; color: #9ca3af; }
+  .qm .ln-areas { display: none; align-items: center; gap: 6px; min-width: 0; margin-top: 5px; }
+  .qm .ln-areas.is-open { display: flex; }
+  .qm td:has(.ln-areas.is-open) .ln-areas-add, .qm td:has(.ln-areas.is-open) .ln-areas-sep { display: none; }
+  .qm .ln-areas-ico { flex: 0 0 auto; font-size: 12px; line-height: 1; }
+  .qm .ln-areas-in { flex: 1 1 auto; min-width: 0; max-width: 360px; height: 32px; padding: 0 8px; border: 1px solid #E5E7EB; border-radius: 6px; background: #F3F4F6; color: #3730a3; font-size: 13px; font-weight: 500; }
+  .qm .ln-areas-in:focus { border-color: #0074D3; background: #fff; box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+  .qm .ln-areas-in::placeholder { color: #a5b4fc; font-style: italic; font-weight: 500; }
+  .qm .qb-cartons { margin-top: 4px; font-size: 12px; line-height: 1.4; }
+  .qm .qb-cartons-n { color: #0066ba; font-weight: 700; }
+  .qm .qb-cartons-eq { color: #6B7280; }
+  .qm .qb-cost { margin-top: 4px; color: #6b7280; font-size: 12px; text-align: right; }
+  /* The app's cost is an inline span in an 18 px line box: "💰 Cost" / "$1.21" on two 18 px lines. */
+  .qm .qb-cost-btn { line-height: 18px; text-align: right; vertical-align: top; }
+
+  /* Bundles (_bndGroupHtml / _bndHeadHtml) */
+  .qm .qb-line-table tbody.qb-bundle-group { border-radius: 9px; outline: 2px solid #818cf8; outline-offset: 3px; box-shadow: 0 3px 12px rgba(79,70,229,.1); }
+  .qm .qb-line-table tr.qb-bundle-gap > td { height: 14px; padding: 0; border: 0; background: none; }
+  .qm .qb-line-table tr.qb-bundle-head { background: #eef2ff; border-bottom: 1px solid #c7d2fe; }
+  .qm .bnd-head { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .qm .bnd-tab { box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; color: #4338ca; font-weight: 700; white-space: nowrap; cursor: pointer; }
+  .qm .bnd-tab-inline { flex: 0 0 auto; padding: 3px 8px 3px 6px; border: 1.5px solid #818cf8; border-radius: 6px; background: #fff; font-size: 12px; line-height: 1.2; transition: background .12s, border-color .12s; }
+  .qm .bnd-tab-inline:hover, .qm .bnd-tab-inline[aria-expanded='true'] { background: #e0e7ff; border-color: #6366f1; }
+  .qm .bnd-tab-ico { font-size: 14px; line-height: 1; }
+  .qm .bnd-tab-caret { font-size: 10px; opacity: .8; }
+  .qm .bnd-pill { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border: 1px solid #10b981; border-radius: 9px; background: #d1fae5; color: #047857; font: 700 10px/1 Arial, sans-serif; }
+  .qm .bnd-pill.is-hidden { border-color: #ef4444; background: #fee2e2; color: #b91c1c; }
+  .qm .bnd-pill-ico { font-size: 10px; line-height: 1; }
+  .qm .bnd-name, .qm .bnd-areas { min-width: 0; color: #3730a3; }
+  .qm .bnd-name { flex: 0 1 30%; min-width: 110px; font-weight: 700; }
+  .qm .bnd-areas { width: 0; flex: 1 1 auto; min-width: 120px; font-weight: 500; }
+  .qm .bnd-areas::placeholder { color: #a5b4fc; font-style: italic; }
+  .qm .bnd-areas-wrap { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; }
+  .qm .bnd-areas-lbl { flex: 0 0 auto; color: #4338ca; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: text; }
+  .qm .qb-line-table tr.qb-bundle-ghost { background: #f5f3ff; border-bottom: 1px dashed #c7d2fe; }
+  .qm .qb-line-table tr.qb-bundle-ghost > td { padding: 8px 6px; }
+  .qm .qb-line-table tr.qb-bundle-total td { padding: 6px 10px; border-top: 1px solid #E5E7EB; color: #111827; font-size: 12.5px; text-align: right; }
+  .qm .qb-bt-n { color: #6B7280; }
+  .qm .qb-line-table tr.qb-add-row { background: #fafbfc; border-bottom: 1px dashed #E5E7EB; }
+  .qm .ali-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 1px dashed #93c5fd; border-radius: 6px; background: #fff; color: #0074D3; font-size: 13px; font-weight: 600; line-height: 1.2; cursor: pointer; transition: background .12s, border-color .12s; }
+  .qm .ali-btn:hover { background: rgba(37,99,235,.06); border-color: #0074D3; border-style: solid; }
+  .qm .ali-btn-bundle { padding: 4px 12px; border-color: #c4b5fd; background: none; color: #7c3aed; font-size: 12.5px; }
+  .qm .ali-btn-bundle:hover { background: rgba(139,92,246,.08); border-color: #8b5cf6; }
+  /* The bundle tab's menu (.qb-row-menu) */
+  /* The bundle tab's menu: the app's .qb-row-menu.bnd-menu look (L22058 _menuOpen), opened under its tab. */
+  .qm .qb-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 12; display: grid; min-width: 200px; padding: 5px 0; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.18); font: 400 13px/1.3 var(--font-app); }
+  .qm .qb-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 14px; border: 0; border-radius: 0; background: none; color: #334155; font-size: 13px; text-align: left; cursor: pointer; transition: background .1s; }
+  .qm .qb-menu button:hover, .qm .qb-menu button:focus { background: #f1f5f9; outline: none; }
+  .qm .qb-menu button:focus-visible { box-shadow: inset 0 0 0 2px #0074D3; }
+  /* The app's red is #dc2626; one step darker keeps AA on its #fef2f2 hover tint. */
+  .qm .qb-menu .danger { color: #b91c1c; font-weight: 600; }
+  .qm .qb-menu .danger:hover, .qm .qb-menu .danger:focus { background: #fef2f2; }
+  .qm .qb-menu hr { margin: 4px 0; border: 0; border-top: 1px solid #e2e8f0; }
+  .qm .qb-menu .ico { display: inline-flex; flex-shrink: 0; justify-content: center; width: 18px; font-size: 14px; }
+
+  /* Section Totals */
+  .qm .qb-sectot { margin-top: 8px; }
+  .qm .qb-sectot-h { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 12px 4px; }
+  .qm .qb-sectot-h .qb-bld-tgl { margin: 0; }
+  .qm .qb-sectot-l { color: #6b7280; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .qm .qb-sectot-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .qm .qb-sectot-t.is-off { display: none; }
+  .qm .qb-sectot-t td { border-bottom: 1px solid #E5E7EB; }
+  .qm .qb-st-l { padding: 5px 12px; color: #6b7280; font-size: 12px; text-align: right; }
+  .qm .qb-st-v { width: 120px; padding: 5px 16px; color: #374151; font-size: 12px; font-weight: 600; text-align: right; }
+  .qm .qb-st-sub .qb-st-l { color: #555; font-size: 13px; font-weight: 600; }
+  .qm .qb-st-sub .qb-st-v { color: #111; font-size: 13px; font-weight: 700; }
+  .qm .qb-addsec { margin-bottom: 24px; text-align: center; }
+  .qm .qb-addsec-btn { padding: 8px 18px; font-size: 13px; }
+
+  /* Job Notes + TOTAL */
+  .qm .qb-jd-totals-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; margin-bottom: 24px; }
+  .qm .qb-jobdesc-card { flex: 1.4 1 360px; min-width: 0; }
+  .qm .qb-card-h { padding: 5px 10px; border-radius: 4px 4px 0 0; background: #0074D3; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .qm .qb-card-b { padding: 12px; border: 1px solid #BFDBFE; border-top: 0; border-radius: 0 0 4px 4px; background: #fff; }
+  .qm .rich-wrap { overflow: hidden; border: 1px solid #E5E7EB; border-radius: 8px; background: #fff; font-family: var(--font-app); transition: box-shadow .15s; }
+  .qm .rich-wrap:focus-within { border-color: #0074D3; box-shadow: 0 0 0 3px rgba(0,116,211,.15); }
+  .qm .rich-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 5px 7px; border-bottom: 1px solid #E5E7EB; background: #F3F4F6; }
+  .qm .rt-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 5px; border: 1px solid transparent; border-radius: 4px; background: none; color: #111827; font-size: 12px; cursor: pointer; transition: background .1s, border-color .1s; }
+  .qm .rt-btn:hover { background: #F3F4F6; border-color: #E5E7EB; }
+  .qm .rt-i { font-family: Georgia, serif; }
+  .qm .rt-ul { font-size: 14px; line-height: 1; }
+  .qm .rt-ol { font-size: 11px; }
+  .qm .rt-tx { font-size: 10px; }
+  .qm .rt-size { max-width: 96px; height: 26px; padding: 0 4px; border: 1px solid #E5E7EB; border-radius: 4px; background: #fff; color: #111827; font-size: 11px; cursor: pointer; }
+  .qm .rt-sep { flex-shrink: 0; width: 1px; height: 18px; margin: 0 3px; background: #E5E7EB; }
+  .qm .rt-hl-l { margin-right: 2px; color: #646b78; font-size: 11px; white-space: nowrap; }
+  /* The app's 18 px swatches, each in a 24 px touch target. The targets touch but never overlap (24 px pitch):
+     the app's own 20 px pitch would fail WCAG 2.5.8 target size. */
+  .qm .rt-hl-swatch { position: relative; flex-shrink: 0; width: 24px; height: 24px; margin: 0 -1px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .qm .rt-hl-swatch::before { content: ''; position: absolute; inset: 3px; border: 1.5px solid transparent; border-radius: 3px; background: var(--sw, #fff); transition: border-color .1s; }
+  .qm .rt-hl-swatch:hover::before { border-color: #888; }
+  .qm .rt-hl-x { display: inline-flex; align-items: center; justify-content: center; color: #888; font-size: 9px; line-height: 1; }
+  .qm .rt-hl-x::before { border-color: #ccc; background: #fff; }
+  .qm .rt-hl-x span { position: relative; }
+  .qm .rich-editor { min-height: 120px; padding: 10px 12px; background: #fff; color: #111827; font-size: 13px; line-height: 1.65; outline: none; }
+  .qm .rich-editor ul, .qm .rich-editor ol { margin: 0; padding-left: 22px; }
+  .qm .qb-totals-col { flex: 1 1 360px; min-width: 0; display: flex; justify-content: flex-end; }
+  .qm .qb-totbox { width: 100%; min-width: 0; max-width: 520px; border-collapse: collapse; }
+  .qm .qb-totbox td { border-bottom: 1px solid #E5E7EB; }
+  .qm .qb-tb-total td { padding: 10px 16px; border-top: 2px solid #0074D3; background: #e8f0fe; color: #0066ba; font-size: 20px; font-weight: 800; text-align: right; }
+  .qm .qb-tb-total td:first-child { padding: 10px 30px 10px 12px; border-radius: 6px 0 0 6px; font-size: 18px; letter-spacing: .02em; text-transform: uppercase; }
+  .qm .qb-tb-total td:last-child { width: 140px; border-radius: 0 6px 6px 0; white-space: nowrap; }
+  .qm .qb-tb-chk { padding: 6px 12px; text-align: right; }
+  .qm .qb-tb-chk label { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; color: #6b7280; font-size: 11px; font-weight: 500; cursor: pointer; }
+  .qm .qb-tb-chk input { margin: 0; }
+  .qm .qb-tb-sep { padding: 6px 0 0; border: 0 !important; }
+  .qm .qb-tb-sep div { margin: 0 12px; border-top: 1px dashed #cbd5e1; }
+  .qm .qb-tb-l { padding: 4px 12px; border: 0 !important; color: #555; font-size: 12px; text-align: right; }
+  .qm .qb-tb-v { width: 120px; padding: 4px 16px; border: 0 !important; color: #111; font-size: 12px; font-weight: 600; text-align: right; }
+
+  /* Terms & Conditions */
+  .qm .qb-termscard { margin-bottom: 24px; }
+  .qm .qb-terms-b { font-size: 11.5px; line-height: 1.5; }
+  .qm .qb-terms-info { margin-bottom: 10px; padding: 6px 10px; border: 1px solid #BFDBFE; border-radius: 3px; background: #EFF6FF; color: #1D4ED8; font-size: 11px; }
+  .qm .qb-terms-link { padding: 0; border: 0; background: none; color: #1D4ED8; font-size: 11px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+  .qm .qb-term { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 5px; padding: 8px 10px; border: 1px solid #E5E7EB; border-radius: 3px; background: transparent; cursor: pointer; }
+  .qm .qb-term.is-on { border-color: rgba(147,51,234,.3); background: rgba(147,51,234,.06); }
+  .qm .qb-term input { flex-shrink: 0; margin: 2px 0 0; }
+  .qm .qb-term-b { flex: 1; min-width: 0; }
+  .qm .qb-term-t { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .qm .qb-term-t strong { font-size: 12px; }
+  .qm .qb-term-n { padding: 1px 6px; border-radius: 6px; background: #6B7280; color: #fff; font-size: 9px; font-weight: 700; }
+  .qm .qb-term.is-on .qb-term-n { background: #9333EA; }
+  .qm .qb-term-def { font-size: 9px; }
+  .qm .qb-term-p { display: block; margin-top: 3px; color: #555; font-size: 10.5px; line-height: 1.4; }
+
+  /* Approval + Down Payment */
+  .qm .qb-apcard { margin-bottom: 20px; }
+  .qm .qb-ap-b { padding: 20px 16px; }
+  .qm .qb-sig-row { display: flex; gap: 32px; margin-bottom: 24px; }
+  .qm .qb-sig-1 { flex: 1.2; }
+  .qm .qb-sig-2 { flex: .8; }
+  .qm .qb-sig-name { max-width: 55%; margin-bottom: 16px; }
+  .qm .qb-sig-line { height: 32px; border-bottom: 1px solid #333; }
+  .qm .qb-sig-l { margin-top: 4px; color: #767676; font-size: 10px; }
+  .qm .qb-dp { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px dashed #ddd; color: #555; font-size: 12px; }
+  .qm .qb-dp-l { color: #333; font-weight: 600; }
+  .qm .qb-dp-in { width: 60px; padding: 3px 6px; border: 1px solid #E5E7EB; border-radius: 3px; background: #fff; color: #000; font-size: 13px; text-align: center; }
+  .qm .qb-dp-in:focus { border-color: #0074D3; box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
+  .qm .qb-dp-pct { font-weight: 600; }
+  .qm .qb-dp-amt { color: #6B7280; font-size: 11px; }
+  .qm .qb-footer { padding-top: 14px; border-top: 1px solid #eee; color: #666; font-size: 11px; text-align: center; }
+
+  /* Internal Notes (record-stickies-card), under the paper at this width */
+  .qm .record-stickies-card { margin: 0 auto 4px; padding: 14px 16px; border: 1px solid #E5E7EB; border-radius: 8px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06); }
+  .qm .record-stickies-hdr { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .qm .rsh-icon { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(239,68,68,.12); color: #b91c1c; font-size: 13px; }
+  .qm .rsh-title { color: #6B7280; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .qm .rsh-sub { margin-left: 4px; font-size: 10px; font-weight: 400; text-transform: none; }
+  .qm .rsh-add { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 5px 11px; white-space: nowrap; border: 0; border-radius: 6px; background: #0074D3; color: #fff; font-size: 11px; font-weight: 600; cursor: pointer; transition: background .12s; }
+  .qm .rsh-add:hover { background: #1d4ed8; }
+  .qm .record-stickies-grid { min-height: 60px; padding: 4px; border-radius: 6px; }
+  .qm .notes-empty { display: block; width: 100%; padding: 22px 14px; border: 1px dashed #E5E7EB; border-radius: 6px; background: #F3F4F6; color: #646b78; font-size: 12px; font-style: italic; text-align: center; cursor: pointer; }
+
+  /* Locked (approved), the app's rules (L3587-3615): every control on the paper and the notes card greys
+     to .55 and stops taking clicks — except the section lock; the header bar and the banner stay live.
+     What the app draws as spans or links stays live and full colour: the "in PDF" pills, Material /
+     Labor Info, Cost, "Edit wording" and the notes card's empty-state. The island also disables them. */
+  .qm .qb-builder.qb-locked :is(.doc-paper, .record-stickies-card) :is(input, textarea, select, button:not(.qb-section-lock-btn, .qb-bld-tgl, .qb-info-btn, .qb-cost-btn, .qb-terms-link, .notes-empty, .qb-section-menu-btn)),
+  .qm .qb-builder.qb-locked .doc-paper .rich-editor { opacity: .55; cursor: not-allowed; pointer-events: none; }
+  .qm .qb-builder.qb-locked :is(.qb-section-drag-handle, .qb-rail-menu, .qb-section-menu-btn) { opacity: .45; cursor: not-allowed; pointer-events: none; }
+
+  /* Flash a value when something changed it */
   @keyframes qm-ring { from { box-shadow: 0 0 0 4px rgba(0,116,211,.35); } to { box-shadow: 0 0 0 10px rgba(0,116,211,0); } }
-  .qm tr.qm-flash > td { animation: qm-flash 1s ease-out; }
-  .qm .qm-gt.qm-flash, .qm .qm-convert.qm-flash { animation: qm-ring .8s ease-out; }
-  .qm .qm-q-grand.qm-flash { animation: qm-flash 1s ease-out; }
+  .qm .hdr-totals-btn.qm-flash, .qm .qm-convert.qm-flash { animation: qm-ring .8s ease-out; }
 
-  /* Builder narrower than a desktop table: each line becomes a stacked card */
-  @container qmpaper (max-width: 600px) {
-    .qm-info { grid-template-columns: minmax(0, 1fr); }
-    .qm-bottom { grid-template-columns: minmax(0, 1fr); }
-    .qm-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .qm-tbl, .qm-tbl tbody { display: block; }
-    .qm-tbl tr.qm-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, .9fr); grid-template-areas: 'item item item' 'qty price total'; gap: 8px 10px; padding: 12px 4px; border-bottom: 1px solid #e5e7eb; }
-    .qm-tbl tr.qm-row-mc { grid-template-columns: 26px minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, .9fr); grid-template-areas: 'pick item item item' 'pick qty price total'; }
-    .qm-tbl td { display: block; min-width: 0; padding: 0; border: 0; }
-    .qm-tbl td.qm-c-desc { display: none; }
-    .qm-tbl td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; color: #6b7280; font: 700 9.5px/1.2 Arial, Helvetica, sans-serif; text-transform: uppercase; letter-spacing: .06em; text-align: left; }
-    .qm-tbl .qm-c-pick { grid-area: pick; width: auto; padding: 0; text-align: left; }
-    .qm-tbl .qm-radio { margin-top: 1px; }
-    .qm-tbl .qm-c-item { grid-area: item; }
-    .qm-tbl td.qm-c-qty { grid-area: qty; text-align: left; }
-    .qm-tbl td.qm-c-price { grid-area: price; text-align: left; }
-    .qm-tbl td.qm-c-total { grid-area: total; text-align: right; }
-    .qm-tbl td.qm-c-total::before { text-align: right; }
-    .qm-qtywrap, .qm-moneywrap { justify-content: flex-start; }
-    .qm-chip { width: 72px; }
-    .qm-chip-money { width: 62px; }
-    .qm-hint { justify-content: flex-start; }
-    .qm-hint-roll { align-items: flex-start; }
-    .qm-cost { text-align: left; }
-    .qm-tbl .qm-name { font-size: 13.5px; }
-    .qm-sectot-r span:last-child { min-width: 84px; }
-    .qm-area-sep { display: none; }
-    .qm-area { gap: 8px 12px; }
-    .qm-ptot-total td:first-child { font-size: 12.5px; }
-    .qm-ptot-total td:last-child { font-size: 15px; }
+  /* ---------- The builder's widths ---------- */
+  /* Desktop: about one screen tall — the paper scrolls inside its window, like the app. */
+  @media (min-width: 1100px) { .qm .qb-scroll { max-height: clamp(420px, calc(100vh - 330px), 680px); overflow-y: auto; scrollbar-width: thin; } }
+  /* A little narrower than at 1440 (about 1100–1340 px windows): the same header, spaced a touch tighter so
+     Back · customer · 👁 keep one line beside Share / Save (the app's 24 px sides and 12 px gaps need ~13 px more). */
+  @container qb (max-width: 759px) {
+    .qm .qb-header-bar { padding-left: 16px; padding-right: 16px; }
+    .qm .qbh-r2 { column-gap: 8px; }
+    .qm .qbh-right { gap: 8px; }
   }
-  @container qmpaper (max-width: 400px) {
-    .qm-taxrow { flex-direction: column; }
-    .qm-tbl tr.qm-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'item item' 'qty price' 'total total'; }
-    .qm-tbl tr.qm-row-mc { grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'pick item item' 'pick qty price' 'pick total total'; }
-    .qm-tbl td.qm-c-total { display: flex; align-items: baseline; justify-content: space-between; text-align: left; }
-    .qm-tbl td.qm-c-total::before { margin: 0; }
-    .qm-total { height: auto; }
+  @container qb (max-width: 640px) {
+    .qm .qb-header-bar { padding: 12px 12px 10px; }
+    .qm .qbh-r1 { grid-template-columns: auto 1fr auto; }
+    .qm .qbh-r1 .qbh-side:first-child { display: none; }
+    .qm .qbh-title { align-items: flex-start; }
+    .qm .qbh-q { font-size: 20px; }
+    .qm .qbh-num { font-size: 14px; }
+    .qm .qbh-left { min-width: 0; }
+    .qm .qbh-right { flex: 1 1 100%; flex-wrap: wrap; gap: 8px; }
+    .qm .qbh-r3 { grid-template-columns: auto minmax(0, 1fr); }
+    .qm .qbh-r3 .doc-name-inp { width: 100%; text-align: left; }
+    .qm .qbh-r3 .hdr-caspar-btn, .qm .qbh-r3 .qbh-act { grid-column: 1 / -1; justify-self: start; }
+    .qm .qb-scroll { padding: 12px 10px 16px; }
+  }
+  @container qb (max-width: 460px) {
+    .qm .qbh-right .hdr-totals-btn { order: -1; flex-basis: 100%; align-items: flex-start; text-align: left; }
+  }
+  /* Narrower than the app draws its paper: the line table (661 px, like the app's) scrolls sideways in its own box … */
+  @container qbpaper (max-width: 667px) {
+    .qm .qb-tblwrap { overflow-x: auto; margin: -4px -12px; padding: 4px 12px 6px; scrollbar-width: thin; }
+    .qm .qb-line-table .qb-c-rail { display: none; }
+  }
+  /* … and on a phone the blocks stack. */
+  @container qbpaper (max-width: 480px) {
+    .qm .qb-band-l { flex: 1 1 100%; }
+    .qm .qb-band-title { max-width: none; }
+    .qm .qp-top { flex-direction: column; }
+    .qm .qp-right { width: 100%; }
+    .qm .qp-qbox { margin-left: 0; }
+    .qm .qp-boxes { flex-direction: column; }
+    .qm .qb-term-t strong { flex: 1 1 0; min-width: 0; }
+  }
+  @container qbpaper (max-width: 420px) {
+    .qm .doc-paper { padding: 14px; }
+    .qm .qp-taxrow { flex-direction: column; }
+    .qm .qp-site { grid-template-columns: 1fr; row-gap: 3px; }
+    .qm .qb-sig-row { gap: 16px; }
+    .qm .qb-totbox { min-width: 0; }
+    .qm .qb-tb-total td:first-child { padding-right: 12px; font-size: 15px; }
+    .qm .qb-tb-total td:last-child { width: auto; font-size: 17px; }
   }
   @media (max-width: 560px) {
     .qm .app-frame { grid-template-columns: minmax(0, 1fr); }
     .qm .app-rail { display: none; }
-    .qm .qm-body { padding: 10px; }
-    .qm-paper { padding: 12px; }
-    .qm-secbody { padding: 10px; }
-    .qm-cust, .qm-viewed { display: none; }
-    .qm-top-meta:not(:has(.qm-convert)) { display: none; }
-    .qm .app-top.qm-top { flex-wrap: wrap; gap: 8px; min-height: 54px; padding: 7px 8px 7px 12px; }
-    .qm-top-main { display: contents; }
-    .qm-top-l { gap: 6px; }
-    .qm-top-title { font-size: 16px; }
-    .qm-top-num { font-size: 11.5px; }
-    .qm-top-r { gap: 6px; }
-    .qm .a-privbtn { width: 34px; height: 34px; }
-    .qm-gt { padding: 4px 9px 5px; border-radius: 10px; }
-    .qm-gt-cap { font-size: 8.5px; }
-    .qm-gt-val { font-size: 15.5px; }
-    .qm-top-meta { order: 5; flex-basis: 100%; }
-    .qm-act { flex: 1; }
-    .qm-convert { width: 100%; min-height: 38px; font-size: 13px; }
-    .qm .qm-btoast { right: 10px; max-width: calc(100% - 20px); }
   }
-  /* Desktop: keep the module about one screen tall — the builder scrolls inside its window, like the app. */
-  @media (min-width: 1100px) { .qm .qm-body { max-height: min(74vh, 720px); overflow-y: auto; scrollbar-width: thin; } }
 
-  /* ---------- Phone (customer's live quote, q.html at phone width) ---------- */
+  /* ---------- Phone (the customer's live quote: q.html at a 390 px phone, zoomed to the drawn screen) ---------- */
   .qm-p { width: 100%; min-width: 0; max-width: 392px; margin-inline: auto; }
   .qm-pcap { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 12px; color: var(--navy-900); font: 700 13.5px/1.3 var(--font-body); text-align: center; }
   .qm-livedot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,.2); }
@@ -510,130 +792,117 @@ const taxPct = taxRatePill(seed.quote.taxRate, seed.quote.taxExempt);
   .qm-phone::before, .qm-phone::after { content: ''; position: absolute; width: 3px; border-radius: 2px; background: #2c3441; }
   .qm-phone::before { left: -3px; top: 132px; height: 52px; box-shadow: 0 70px 0 #2c3441; }
   .qm-phone::after { right: -3px; top: 170px; height: 86px; }
-  /* The page is laid out at a 430 px phone viewport and zoomed to the drawn screen (zoom, not a
-     transform — text stays crisp). JS sets the exact zoom; these steps are the no-JS fallback. */
-  .qm-screen { --qm-qz: .8326; }
-  @container qmphone (max-width: 379px) { .qm-screen { --qm-qz: .76; } }
-  @container qmphone (max-width: 348px) { .qm-screen { --qm-qz: .68; } }
+  /* JS sets the exact zoom (screen width ÷ 390); these steps are the no-JS fallback. */
+  .qm-screen { --qq-z: .918; }
+  @container qmphone (max-width: 379px) { .qm-screen { --qq-z: .84; } }
+  @container qmphone (max-width: 348px) { .qm-screen { --qq-z: .76; } }
   .qm-screen { position: relative; isolation: isolate; display: flex; flex-direction: column; height: clamp(540px, calc(100vh - 168px), 700px); overflow: hidden; border-radius: 43px; background: #eef0f4; }
   @supports (height: 100svh) { .qm-screen { height: clamp(540px, calc(100svh - 168px), 700px); } }
   .qm-island { position: absolute; top: 10px; left: 0; right: 0; z-index: 3; width: 96px; height: 28px; margin-inline: auto; border-radius: 16px; background: #05070a; }
   .qm-status { flex: none; display: flex; align-items: flex-end; justify-content: space-between; height: 48px; padding: 0 24px 6px 34px; background: #eef0f4; color: #111; font: 600 14.5px/1 -apple-system, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif; }
   .qm-status-ic { display: flex; align-items: center; gap: 5px; }
   .qm-status-ic svg { display: block; width: auto; height: 12px; }
-  .qm-pscroll { position: relative; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .qm-pscroll { position: relative; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; content-visibility: auto; contain-intrinsic-size: auto 650px; }
   .qm-pscroll::-webkit-scrollbar { display: none; }
   @media (pointer: coarse) { .qm-pscroll { overscroll-behavior: auto; } }
-  .qm-pscroll:focus-visible { outline: 3px solid var(--dot); outline-offset: -3px; border-radius: 0; }
+  .qm-pscroll:focus-visible { outline: 3px solid var(--dot); outline-offset: -3px; }
   .qm-home { position: absolute; bottom: 7px; left: 0; right: 0; z-index: 3; width: 118px; height: 5px; margin-inline: auto; border-radius: 3px; background: rgba(17,17,17,.82); pointer-events: none; }
-  /* q.html toast(): dark pill near the top, centred with auto margins (no half-pixel translate) */
-  .qm-ptoast { zoom: var(--qm-qz); position: absolute; top: calc(56px / var(--qm-qz)); left: 0; right: 0; z-index: 4; width: max-content; max-width: calc(100% - 24px); margin-inline: auto; padding: 10px 18px; border-radius: 8px; background: #111; color: #fff; font: 600 13px/1.3 Helvetica, Arial, sans-serif; white-space: nowrap; opacity: 0; transform: translateY(-6px); box-shadow: 0 6px 20px rgba(0,0,0,.3); transition: opacity .2s, transform .2s; pointer-events: none; }
-  .qm-ptoast.is-on { opacity: 1; transform: none; }
+  /* q.html's fixed "Download PDF" (8 px from the top right on a phone) and its toast (dark, centred near the top). */
+  .qm .qq-dl-pdf { zoom: var(--qq-z); position: absolute; top: calc(56px / var(--qq-z)); right: calc(8px / var(--qq-z)); z-index: 4; padding: 8px 12px; border: 1px solid #0074D3; border-radius: 6px; background: #fff; color: #0074D3; font: 600 12px/1 Helvetica, Arial, sans-serif; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.10); }
+  .qm .qq-dl-pdf:hover { background: #0074D3; color: #fff; }
+  /* q.html's "Ask a question" bubble (.chat-bubble at max-width 520px: 14 px from the corner, 52 px). Chat is off in this demo. */
+  .qm .qq-chat { zoom: var(--qq-z); position: absolute; right: calc(14px / var(--qq-z)); bottom: calc(14px / var(--qq-z)); z-index: 4; display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: #0074D3; color: #fff; font-size: 24px; line-height: 1; box-shadow: 0 6px 18px rgba(0,116,211,.35); cursor: pointer; transition: transform .15s, box-shadow .15s; }
+  .qm .qq-chat:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0,116,211,.45); }
+  @media (prefers-reduced-motion: reduce) { .qm .qq-chat { transition: none; } .qm .qq-chat:hover { transform: none; } }
+  .qm-ptoast { zoom: var(--qq-z); position: absolute; top: calc(70px / var(--qq-z)); left: 0; right: 0; z-index: 5; width: max-content; max-width: calc(100% - 24px); margin-inline: auto; padding: 10px 20px; border-radius: 8px; background: #111; color: #fff; font: 600 13px/1.3 Helvetica, Arial, sans-serif; text-align: center; opacity: 0; box-shadow: 0 6px 20px rgba(0,0,0,.3); transition: opacity .2s; pointer-events: none; }
+  .qm-ptoast.is-on { opacity: 1; }
 
-  .qm-q { width: 430px; zoom: var(--qm-qz); background: #eef0f4; color: #222; font: 13px/normal Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; text-align: left; }
-  .qm-q *, .qm-q *::before, .qm-q *::after { box-sizing: border-box; }
-  .qm-q dl, .qm-q dd { margin: 0; }
-  .qm-q-wrap { padding: 12px 8px 30px; }
-  .qm-q-paper { position: relative; padding: 18px 14px; border-radius: 4px; background: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.06); overflow-wrap: break-word; }
-  .qm-q-header { overflow: hidden; margin-bottom: 16px; padding: 14px; border: 1px solid #bfdbfe; border-radius: 2px; background: #fff; }
-  .qm-q-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid #e5e7eb; }
-  .qm-q-logo { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 150px; }
-  .qm-q-logo svg { flex: none; width: 34px; height: 34px; }
-  .qm-q-logo-t { display: grid; line-height: 1; }
-  .qm-q-logo-t b { color: #24382c; font: 800 19px/1 Georgia, 'Times New Roman', serif; letter-spacing: -.01em; }
-  .qm-q-logo-t small { margin-top: 3px; color: #6b5a44; font-size: 8.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
-  .qm-q-topr { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 4px; }
-  .qm-q-qbox { text-align: right; }
-  .qm-q-qbox-h { margin-bottom: 1px; color: #6b7280; font-size: 9px; font-weight: 700; letter-spacing: .06em; }
-  .qm-q-qbox-n { color: #0074d3; font-size: 20px; font-weight: 700; line-height: 1.1; }
-  .qm-q-dates { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-  .qm-q-rrow { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; }
-  .qm-q-rlbl { color: #6b7280; font-size: 9px; font-weight: 700; letter-spacing: .04em; }
-  .qm-q-rval { color: #111; font-size: 10px; font-weight: 600; white-space: nowrap; }
-  .qm-q-meta dl { display: grid; grid-template-columns: 90px 1fr; gap: 6px 14px; font-size: 11.5px; }
-  .qm-q-meta dt, .qm-q-box dt { padding-top: 1px; color: #6b7280; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-  .qm-q-meta dd { color: #111; font-size: 11.5px; line-height: 1.45; }
-  .qm-q-rep { margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid #e5e7eb; }
-  .qm-q-rep-l { margin-bottom: 3px; color: #6b7280; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-  .qm-q-rep-n { color: #111; font-size: 12.5px; font-weight: 700; line-height: 1.3; }
-  .qm-q-rep-e { display: block; margin-top: 2px; color: #0074d3; font-size: 11px; line-height: 1.3; word-break: break-all; }
-  .qm-q-bs { display: grid; gap: 12px; margin-bottom: 18px; }
-  .qm-q-box { overflow: hidden; border: 1px solid #bfdbfe; border-radius: 2px; }
-  .qm-q-box-h, .qm-q-sh, .qm-q-aph { padding: 5px 12px; background: #0074d3; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .06em; }
-  .qm-q-box dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; padding: 10px 12px; font-size: 11.5px; }
-  .qm-q-box dd { color: #111; font-size: 11.5px; }
-  .qm-q-box dd:first-of-type { color: #111; font-size: 12.5px; font-weight: 700; }
-  .qm-q-sh-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #9333ea; }
-  .qm-q-mchelp, .qm-q-opthelp { padding: 6px 12px 0; font-size: 11px; font-style: italic; line-height: 1.5; }
-  .qm-q-mchelp { color: #005ba8; }
-  .qm-q-mchelp em, .qm-q-opthelp em { font-style: normal; font-weight: 600; }
-  .qm-q-ltwrap { overflow-x: auto; margin-bottom: 18px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
-  .qm-q-lt { width: 100%; border-collapse: collapse; }
-  .qm-q-lt thead th { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; background: #f1f5f9; color: #374151; font-size: 9px; font-weight: 700; letter-spacing: .04em; text-align: left; text-transform: uppercase; }
-  .qm-q-lt thead th.num { text-align: right; }
-  .qm-q-lt tbody td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; color: #111; font-size: 11px; vertical-align: top; }
-  .qm-q-lt .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-  .qm-q-lt-mc thead th { background: #dbeafe; color: #005ba8; }
-  .qm-q-lt-opt thead th { background: #f3e8ff; color: #6b21a8; }
-  .qm-q-lt-opt tbody td { color: #6b21a8; }
-  .qm-q-mcrow { cursor: pointer; transition: background-color .15s; }
-  .qm-q-mcrow:hover { background: #eff6ff; }
-  .qm-q-mcrow.is-sel { background: #dbeafe; }
-  .qm-q-mcrow.is-sel td { color: #0b3a86; font-weight: 600; }
-  .qm-q-lt td.qm-q-radiocell { width: 34px; padding: 7px 4px; text-align: center; }
-  .qm-q-radiocell input { width: 17px; height: 17px; margin: 0; accent-color: #0074d3; cursor: pointer; }
-  .qm-q-sectot { margin: -4px 0 14px; }
-  .qm-q-sectot td { padding: 6px 8px; border-bottom: 0 !important; color: #374151 !important; font-size: 12px !important; font-weight: 600; text-align: right; }
-  .qm-q-sectot td:last-child { width: 96px; color: #111 !important; font-weight: 700; }
-  .qm-q-sectot-mc td, .qm-q-sectot-mc td:last-child { color: #005ba8 !important; }
-  .qm-q-sectot-opt td, .qm-q-sectot-opt td:last-child { color: #6b21a8 !important; }
-  .qm-q-optsec, .qm-q-mcsec { border-radius: 4px; transition: box-shadow .15s; }
-  .qm-q-optsec.is-sel { box-shadow: 0 0 0 2px #10b981; }
-  .qm-q-optsec.is-sel .qm-q-sh-opt { background: #047857; }
-  .qm-q-opttoggle { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid #fff; border-radius: 14px; background: rgba(255,255,255,.95); color: #6b21a8; font-size: 10px; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: pointer; user-select: none; }
-  .qm-q-opttoggle input { width: 14px; height: 14px; margin: 0; accent-color: #9333ea; cursor: pointer; }
-  .qm-q-optsec.is-sel .qm-q-opttoggle { background: #d1fae5; color: #065f46; }
-  .qm-q-opttoggle:focus-within { outline: 2px solid #fff; outline-offset: 2px; }
-  .qm-q-bot { display: grid; gap: 20px; margin: 8px 0 24px; }
-  .qm-q-pterms { font-size: 12px; }
-  .qm-q-lbl { margin-right: 8px; color: #6b7280; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-  .qm-q-totals { font-size: 12px; }
-  .qm-q-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; }
-  .qm-q-row span:first-child { color: #444; }
-  .qm-q-row span:last-child { color: #111; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .qm-q-opthead { margin-top: 4px; padding: 8px 12px 4px; color: #9333ea; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-  .qm-q-opthelp { color: #6b21a8; }
-  .qm-q-optline span, .qm-q-optline span:first-child { color: #6b21a8; font-size: 12.5px; font-weight: 600; }
-  .qm-q-optline span:last-child { color: #6b21a8; font-weight: 700; }
-  .qm-q-mcline span, .qm-q-mcline span:first-child { color: #005ba8; font-size: 12.5px; font-weight: 600; }
-  .qm-q-mcline span:last-child { color: #005ba8; font-weight: 700; }
-  .qm-q-grand { margin-top: 4px; padding: 14px 12px; background: #dbeafe; font-size: 18px; font-weight: 700; }
-  .qm-q-grand span:first-child, .qm-q-grand span:last-child { color: #0074d3; font-weight: 700; }
-  .qm-q-grand span:first-child { letter-spacing: .04em; }
-  .qm-q-aph { margin: 26px 0 18px; border-radius: 2px; }
-  .qm-q-apwrap { padding: 8px 0 0; text-align: center; }
-  .qm-q-aphelp { margin-bottom: 10px; color: #555; font-size: 12px; }
-  /* The app's button is #10B981; one step darker here so its white text passes AA. */
-  .qm-q-approve { display: inline-block; padding: 14px 38px; border: 0; border-radius: 8px; background: #047857; color: #fff; font: 700 15px/1.2 Helvetica, Arial, sans-serif; letter-spacing: .02em; cursor: pointer; box-shadow: 0 4px 12px rgba(16,185,129,.3); transition: transform .08s, box-shadow .15s; }
-  .qm-q-approve:hover:not(:disabled) { box-shadow: 0 6px 18px rgba(16,185,129,.4); transform: translateY(-1px); }
-  .qm-q-approve:focus-visible { outline: 3px solid var(--dot); outline-offset: 3px; }
-  .qm-q-approve:disabled { background: #9ca3af; box-shadow: none; transform: none; cursor: not-allowed; }
-  .qm-q-approved { padding: 18px; border: 1px solid #6ee7b7; border-radius: 6px; background: #d1fae5; color: #065f46; text-align: center; }
-  .qm-q-big { margin-bottom: 4px; font-size: 15px; font-weight: 700; }
-  .qm-q-metax { font-size: 12px; }
-  .qm-q-selopts { margin-top: 6px; line-height: 1.45; }
-  .qm-q-lockrow { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 10px; border-radius: 14px; background: #b45309; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-  /* APPROVED stamp: the app's colour and double border, kept LEVEL (the app rotates it −8° / −4°). */
-  .qm-q-stamp { display: block; width: max-content; max-width: 100%; margin: 4px auto 16px; padding: 8px 18px 7px; border: 5px double #059669; border-radius: 10px; color: #059669; font-size: 17px; font-weight: 800; letter-spacing: .16em; line-height: 1; text-align: center; text-transform: uppercase; white-space: nowrap; opacity: .9; pointer-events: none; }
-  .qm-q-stamp-d { display: block; margin-top: 5px; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; }
-  .qm-q-paper.is-locked input { cursor: not-allowed; opacity: .55; }
-  .qm-q-paper.is-locked .qm-q-mcrow, .qm-q-paper.is-locked .qm-q-opttoggle { cursor: not-allowed; }
-  .qm-q-paper.is-locked .qm-q-mcrow:not(.is-sel):hover { background: transparent; }
-  .qm-q-paper.is-locked .qm-q-opttoggle { opacity: .55; }
-  .qm-q-footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid #e5e7eb; color: #6b7280; font-size: 10.5px; line-height: 1.5; text-align: center; }
-  .qm-q-footer em { display: block; margin-top: 4px; font-style: italic; }
+  .qq { width: 390px; zoom: var(--qq-z); background: #eef0f4; color: #222; font: 13px/normal Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; text-align: left; font-feature-settings: normal; text-rendering: auto; }
+  .qq *, .qq *::before, .qq *::after { box-sizing: border-box; }
+  .qq dl, .qq dd, .qq h3, .qq p { margin: 0; }
+  .qq table { width: 100%; border-collapse: collapse; }
+  .qq .num { font-variant-numeric: tabular-nums; }
+  .qq-wrap { padding: 14px 8px 80px; }
+  .qq-paper { position: relative; padding: 18px 14px; border-radius: 4px; background: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.06); overflow-wrap: break-word; }
+  .qq-header { overflow: hidden; margin-bottom: 16px; padding: 14px; border: 1px solid #bfdbfe; border-radius: 2px; background: #fff; }
+  .qq-top { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid #e5e7eb; }
+  .qq-logo { flex: 1 1 auto; max-width: 140px; }
+  .qq-logo .pin-logo { display: block; width: 100%; height: auto; }
+  .qq-top-right { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .qq-qbox { text-align: right; }
+  .qq-qbox-head { margin-bottom: 1px; color: #6b7280; font-size: 9px; font-weight: 700; letter-spacing: .06em; }
+  .qq-qbox-num { color: #0074d3; font-size: 20px; font-weight: 700; line-height: 1.1; }
+  .qq-top-dates { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+  .qq-r-row { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; padding: 1px 0; }
+  .qq-r-lbl { margin-bottom: 1px; color: #6b7280; font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .qq-r-val { color: #111; font-size: 10px; font-weight: 600; white-space: nowrap; }
+  .qq-meta dl { display: grid; grid-template-columns: 90px 1fr; gap: 6px 14px; font-size: 11.5px; }
+  .qq-meta dt { padding: 0; }
+  .qq-meta dt, .qq-box dt { color: #6b7280; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .qq-meta dd { color: #111; font-size: 11.5px; line-height: 1.45; overflow-wrap: break-word; }
+  .qq-right { margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid #e5e7eb; }
+  .qq-r-rep-lbl { margin-bottom: 3px; color: #6b7280; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .qq-r-rep-name { color: #111; font-size: 12.5px; font-weight: 700; line-height: 1.3; }
+  .qq-bs { display: grid; gap: 12px; margin-bottom: 18px; }
+  .qq-box { overflow: hidden; border: 1px solid #bfdbfe; border-radius: 2px; }
+  .qq-box-h, .qq-section-h, .qq-jd-h, .qq-tc-h, .qq-ap-h { padding: 5px 12px; background: #0074d3; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .06em; }
+  .qq-box dt { padding-top: 1px; }
+  .qq-box dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; padding: 10px 12px; font-size: 11.5px; }
+  .qq-box dd { color: #111; font-size: 11.5px; font-weight: 400; overflow-wrap: break-word; }
+  .qq-box dl dd:first-of-type { color: #111; font-size: 12.5px; font-weight: 700; }
+  .qq-lt-wrap { overflow-x: auto; margin-bottom: 18px; scrollbar-width: thin; }
+  .qq-lt-wrap:focus-visible { outline: 3px solid var(--dot); outline-offset: 2px; }
+  .qq-lt thead th { padding: 5px 10px; border-bottom: 1px solid #e5e7eb; background: #f1f5f9; color: #374151; font-size: 9px; font-weight: 700; letter-spacing: .04em; text-align: left; text-transform: uppercase; }
+  .qq-lt thead th.qq-num { text-align: right; }
+  .qq-lt tbody td { padding: 9px 10px; border-bottom: 1px solid #e5e7eb; color: #111; font-size: 12px; vertical-align: top; }
+  .qq-lt .qq-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .qq-lt td.qq-bhead { font-weight: 700; }
+  .qq-lt td.qq-kid { padding: 1px 10px; border-bottom: none; }
+  .qq-lt td.qq-pre { white-space: pre-wrap; }
+  .qq-lt td.qq-bfoot-l { border-top: 1px solid #e5e7eb; border-bottom: none; }
+  .qq-lt td.qq-bfoot { padding-top: 5px; padding-bottom: 8px; border-top: 1px solid #e5e7eb; border-bottom: none; font-weight: 400; }
+  .qq-ln-areas { display: block; margin-top: 2px; color: #555; font-size: 11px; font-weight: 400; white-space: normal; }
+  .qq-sec-totals { margin: -4px 0 14px; }
+  .qq-total-row td { padding: 8px 10px; border-bottom: none; color: #374151; font-size: 12px; font-weight: 600; text-align: right; }
+  .qq-total-row td:last-child { width: 120px; color: #111; font-weight: 700; }
+  /* The section subtotal row (.total-row-sub): both cells 600, 8 px 10 px, over the table's base cell rules. */
+  .qq-sec-totals .qq-total-row td { padding: 8px 10px; color: #374151; font-weight: 600; }
+  .qq-sec-totals .qq-total-row td:last-child { color: #111; font-weight: 600; }
+  .qq-bot { display: grid; gap: 24px; margin: 8px 0 24px; }
+  .qq-jd-h { border-radius: 2px 2px 0 0; }
+  .qq-jd-body { padding: 10px 12px; color: #222; font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: break-word; }
+  .qq-jd-body ul, .qq-jd-body ol { margin: 0; padding-left: 20px; white-space: normal; }
+  .qq-pterms { margin-top: 14px; font-size: 12px; }
+  .qq-lbl { margin-right: 8px; color: #6b7280; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .qq-totals { font-size: 12px; }
+  .qq-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; }
+  .qq-row span:first-child { color: #444; }
+  .qq-row span:last-child { color: #111; font-weight: 600; white-space: nowrap; }
+  .qq-grand { margin-top: 4px; padding: 14px 12px; background: #dbeafe; font-size: 18px; font-weight: 700; }
+  /* Blue on the light-blue bands: #0074D3 reads 3.9:1 there; a step darker for AA. */
+  .qq-grand span:first-child, .qq-grand span:last-child { color: #0066ba; font-weight: 700; }
+  .qq-grand span:first-child { letter-spacing: .04em; }
+  .qq-tc-h, .qq-ap-h { margin: 30px 0 18px; border-radius: 2px; }
+  .qq-tc h3 { margin: 18px 0 6px; color: #0074d3; font-size: 13px; font-weight: 600; }
+  .qq-tc p { margin: 6px 0; color: #333; font-size: 11.5px; line-height: 1.55; }
+  .qq-approve-wrap { padding: 8px 0 0; text-align: center; }
+  .qq-approve-helper { margin-bottom: 10px; color: #666; font-size: 12px; }
+  /* The app's button is #10B981; one step darker here so its white label passes AA. */
+  .qq-btn { display: inline-block; padding: 14px 38px; border: 0; border-radius: 8px; background: #047857; color: #fff; font: 700 15px/normal Helvetica, Arial, sans-serif; letter-spacing: .02em; cursor: pointer; box-shadow: 0 4px 12px rgba(16,185,129,.3); transition: transform .08s, box-shadow .15s; }
+  .qq-btn:hover:not(:disabled) { box-shadow: 0 6px 18px rgba(16,185,129,.4); transform: translateY(-1px); }
+  .qq-btn:focus-visible { outline: 3px solid var(--dot); outline-offset: 3px; }
+  .qq-btn:disabled { background: #9ca3af; box-shadow: none; transform: none; cursor: not-allowed; }
+  .qq-approved-card { padding: 18px; border: 1px solid #6ee7b7; border-radius: 6px; background: #d1fae5; color: #065f46; text-align: center; }
+  .qq-big { margin-bottom: 4px; font-size: 15px; font-weight: 700; }
+  .qq-meta-x { font-size: 12px; opacity: .85; }
+  /* The lock row's #f59e0b with white text fails AA; one step darker. */
+  .qq-lock-row { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 10px; border-radius: 14px; background: #b45309; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  /* APPROVED stamp: the app's colour and double border, kept LEVEL (the app turns it −4° on a phone). */
+  .qq-approved-stamp { display: block; width: max-content; max-width: 100%; margin: 22px auto 16px; padding: 8px 18px 7px; border: 5px double #059669; border-radius: 10px; color: #047857; font-size: 17px; font-weight: 800; letter-spacing: .16em; line-height: 1; text-align: center; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+  .qq-stamp-date { display: block; margin-top: 5px; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; }
+  .qq-footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid #e5e7eb; color: #767676; font-size: 10.5px; text-align: center; }
+  .qq-footer em { display: block; margin-top: 4px; font-style: italic; }
 
-  @media (max-width: 420px) { .qm-rd { grid-template-columns: 1fr; } }
   @media (prefers-reduced-motion: reduce) {
     .qm *, .qm *::before, .qm *::after { animation: none !important; transition: none !important; }
   }

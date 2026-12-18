@@ -77,6 +77,8 @@ export const shop = {
   city: 'Reno, NV 89502',
   phone: '(775) 555-0140',
   email: 'office@pinyon.test',
+  website: 'pinyon.test',
+  license: 'NV #0074221',
 } as const;
 
 export interface Rep {

@@ -34,7 +34,7 @@ describe('fictional shop + people', () => {
   });
 
   it('shop, reps, installers', () => {
-    expect(shop).toEqual({ name: 'Pinyon Flooring Co.', address: '4120 Sierra Commerce Way', city: 'Reno, NV 89502', phone: '(775) 555-0140', email: 'office@pinyon.test' });
+    expect(shop).toEqual({ name: 'Pinyon Flooring Co.', address: '4120 Sierra Commerce Way', city: 'Reno, NV 89502', phone: '(775) 555-0140', email: 'office@pinyon.test', website: 'pinyon.test', license: 'NV #0074221' });
     expect(reps.map((r) => [r.id, r.name, r.initials])).toEqual([['ct-rep-1', 'Dale Whitaker', 'DW'], ['ct-rep-2', 'Marisol Vega', 'MV']]);
     expect(installers).toEqual([{ id: 'ct-ins-1', name: 'Ruben Ortiz', trade: 'Installer' }, { id: 'ct-ins-2', name: 'Tanner Cole', trade: 'Installer' }]);
   });

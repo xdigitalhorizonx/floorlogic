@@ -45,8 +45,14 @@
  * - approving a lead's quote turns the lead into a customer and takes it off
  *   the pipeline (`convertLeadOnQuoteApproval`, lead-pipeline.ts) — this is
  *   now the ONLY way a lead is won.
- * Not modelled here (no site demo uses them): bundles ($0 parent rows whose
- * children carry the money) and private-label product names.
+ * Bundles (QT-5981, the "Quote a job" module): a bundle is a $0 heading row in
+ * the MATERIALS list (`isBundle`, even for a labor bundle) plus every line that
+ * carries the same `bundleId`. The heading adds nothing to any total — its
+ * children carry the money and count like loose lines (main `qbFastRecalc`,
+ * q.html's subtotal reducers). On approval the work order gets the lines
+ * without the headings (`_woFlattenLines`); the invoice keeps the headings as
+ * $0 rows, so they are left out of `invoice.lines` here.
+ * Not modelled here (no site demo uses them): private-label product names.
  */
 import { type ISODate } from './dates';
 import { invoiceDueDate } from './document-dates';
@@ -59,6 +65,10 @@ export type RowKey = `mat-${number}` | `lab-${number}`;
 
 export interface QuoteMaterial {
   name: string;
+  /** A bundle's $0 heading row (always in the materials list). */
+  isBundle?: boolean;
+  /** The bundle this line belongs to (children) or heads (`isBundle`). */
+  bundleId?: string;
   matNum?: string;
   style?: string;
   quantity: number | '' | null;
@@ -75,6 +85,8 @@ export interface QuoteMaterial {
 
 export interface QuoteLabor {
   name: string;
+  /** The bundle this labor line belongs to. */
+  bundleId?: string;
   description?: string;
   uom: string;
   quantity: number | '' | null;
@@ -206,7 +218,7 @@ export interface QuoteTotals extends QuoteFigures {
   sections: QuoteSectionTotal[];
   /** Builder's "if everything is added" total: counted + every optional section, with tax (main L13602), rounded. */
   totalIfAll: number;
-  /** Site margin: (subtotal − cost) ÷ subtotal. Tax is NOT revenue. */
+  /** Site margin: (subtotal − cost) ÷ subtotal. Tax is NOT revenue (also the fixed app's rule — quote-fixed.ts). */
   margin: { profit: number; pct: number };
   /**
    * APP QUIRK: the quote builder's Margin row (`_computeTotalsData`, main L27324) divides by the
@@ -217,7 +229,16 @@ export interface QuoteTotals extends QuoteFigures {
 }
 
 /** Totals for a quote as the customer currently has it picked. */
-export function computeQuoteTotals(quote: QuoteMoneyInput, picks?: QuotePicks): QuoteTotals {
+/**
+ * How a labor line's quantity reads. Default: the app's `laborQty` (blank or 0 bills as 1).
+ * quote-fixed.ts passes the fixed app's rule (`FIXED_LABOR_RULE`).
+ */
+export interface LaborRule {
+  laborQty?: (l: Pick<QuoteLabor, 'quantity'>) => number;
+}
+
+export function computeQuoteTotals(quote: QuoteMoneyInput, picks?: QuotePicks, rule?: LaborRule): QuoteTotals {
+  const lq = rule?.laborQty ?? laborQty;
   const rate = num(quote.taxRate);
   const exempt = !!quote.taxExempt;
   const picked = new Set(picks?.optional ?? []);
@@ -231,7 +252,7 @@ export function computeQuoteTotals(quote: QuoteMoneyInput, picks?: QuotePicks): 
         included: s.kind !== 'pickOne' || key === `mat-${i}`,
       })),
       ...s.labors.map((l, i): QuoteRowTotal => ({
-        key: `lab-${i}`, name: l.name, total: laborLineTotal(l), cost: laborLineCost(l),
+        key: `lab-${i}`, name: l.name, total: lq(l) * num(l.retailPrice), cost: lq(l) * num(l.companyCost),
         included: s.kind !== 'pickOne' || key === `lab-${i}`,
       })),
     ];
@@ -419,7 +440,9 @@ export function approveQuote(
   selection: QuoteSelection | null,
   counters: Pick<DocCounters, 'job' | 'invoice'>,
   today: ISODate,
+  rule?: LaborRule,
 ): ApprovedQuote {
+  const lq = rule?.laborQty ?? laborQty;
   const suffix = String(quote.number).replace('QT-', '');
   const n = parseInt(suffix, 10) || 0;
   const woNumber = 'WO-' + suffix;
@@ -429,15 +452,18 @@ export function approveQuote(
   let matSub = 0;
   let labSub = 0;
   for (const { line: m } of chosen.materials) {
+    // A bundle heading is a $0 row on the invoice; it is not a billed line.
+    if (m.isBundle) continue;
     // The app uses the row's qty × retail (its `totalPrice`) as the amount.
     const amount = materialLineTotal(m);
     matSub += amount;
     lines.push({ desc: [m.name, m.style].filter(Boolean).join(' | ') || 'Material', qty: num(m.quantity), rate: num(m.retailPrice), amount });
   }
   for (const { line: l } of chosen.labors) {
-    const amount = laborLineTotal(l);
+    const q = lq(l);
+    const amount = q * num(l.retailPrice);
     labSub += amount;
-    lines.push({ desc: (l.name || 'Labor') + (l.description ? ' | ' + l.description : ''), qty: laborQty(l), rate: num(l.retailPrice), amount });
+    lines.push({ desc: (l.name || 'Labor') + (l.description ? ' | ' + l.description : ''), qty: q, rate: num(l.retailPrice), amount });
   }
   // Right after creating the invoice the app re-totals it as Σ materials +
   // Σ labor (`snapInv`, main L12413) — that is the stored subtotal.
@@ -446,7 +472,8 @@ export function approveQuote(
   const tax = round2(matSub * rate);
   const total = sub + tax;
   return {
-    workOrder: { number: woNumber, status: 'order_materials', materials: chosen.materials, labors: chosen.labors, createdAt: today },
+    // `_woFlattenLines`: the work order gets the lines without the bundle headings.
+    workOrder: { number: woNumber, status: 'order_materials', materials: chosen.materials.filter((c) => !c.line.isBundle), labors: chosen.labors, createdAt: today },
     invoice: {
       number: inNumber,
       status: 'unpaid',
