@@ -138,7 +138,7 @@ describe('the phone app on the home page', () => {
     const todo: string[] = ['calendar', ...Object.values(P.menus).flatMap((m) => m.items.map((i) => i.route))];
     const follow = (html: string): void => {
       const a = (n: string) => [...html.matchAll(new RegExp('\\s' + n + '="([^"]*)"', 'g'))].map((m) => unesc(m[1]));
-      todo.push(...a('data-go'), ...a('data-key'), ...a('data-seg').map((s) => segTarget(s) || ''));
+      todo.push(...a('data-go'), ...a('data-key'), ...a('data-tab'), ...a('data-seg').map((s) => segTarget(s) || ''));
       for (const s of a('data-sheet')) if (!sheets.has(s)) { sheets.add(s); follow(P.sheets[s]?.body || ''); }
     };
     follow(P.sheets.create.body + P.caspar + Object.values(P.tabs).join(''));
@@ -146,7 +146,7 @@ describe('the phone app on the home page', () => {
       const k = todo.pop() as string;
       if (!k || seen.has(k) || !P.screens[k]) continue;
       seen.add(k);
-      follow(P.screens[k].h + P.screens[k].m);
+      follow(P.screens[k].h + P.screens[k].m + (P.screens[k].f || ''));
     }
     expect(Object.keys(P.screens).filter((k) => !seen.has(k))).toEqual([]);
     expect(Object.keys(P.sheets).filter((k) => !sheets.has(k))).toEqual([]);

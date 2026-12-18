@@ -14,7 +14,7 @@ const PARENT: Readonly<Record<string, string>> = { lead: 'leads', customer: 'cus
 const MENU_OF: Readonly<Record<string, string>> = { lead: 'leads', customer: 'customers', quote: 'quotes', 'work-order': 'work-orders', invoice: 'invoices', stock: 'inventory' };
 /** index.html _gsAbbr: a street word typed short finds it written long, and back. */
 const GS_ABBR: Readonly<Record<string, string>> = { st: 'street', str: 'street', ave: 'avenue', av: 'avenue', rd: 'road', roa: 'road', dr: 'drive', drv: 'drive', dri: 'drive', ln: 'lane', lan: 'lane', ct: 'court', crt: 'court', cir: 'circle', circ: 'circle', blvd: 'boulevard', blv: 'boulevard', boul: 'boulevard', pkwy: 'parkway', pky: 'parkway', hwy: 'highway', pl: 'place', pla: 'place', ter: 'terrace', terr: 'terrace', trl: 'trail', sq: 'square', wy: 'way', n: 'north', s: 'south', e: 'east', w: 'west', ne: 'northeast', nw: 'northwest', se: 'southeast', sw: 'southwest', apt: 'unit', ste: 'unit', suite: 'unit', bldg: 'building', fl: 'floor', rm: 'room' };
-const ACT = '[data-go],[data-toast],[data-seg],[data-sheet],[data-menu],[data-caspar],[data-close],[data-back],[data-cal],[data-csp-close],[data-csp-side],.m-scrim,.m-pop-i';
+const ACT = '[data-go],[data-toast],[data-seg],[data-sheet],[data-menu],[data-caspar],[data-tab],[data-close],[data-back],[data-cal],[data-csp-close],[data-csp-side],[data-csp-type],.m-scrim,.m-pop-i';
 // (a[href] only: the icons' <use href> are not stops.)
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 const MONEY = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -137,7 +137,10 @@ export function initPhoneApp(): void {
 function run(root: HTMLElement, p: PhonePayload): void {
   const q = <T extends HTMLElement = HTMLElement>(sel: string, from: ParentNode = root) => from.querySelector<T>(sel);
   const screenBox = root.parentElement as HTMLElement;
-  const hd = q('#m-hd')!, main = q('#m-main')!, tabs = q('#m-tabs')!, layer = q('#m-layer')!, toasts = q('#toast-container')!, live = q('[data-pa-live]')!;
+  const hd = q('#m-hd')!, main = q('#m-main')!, foot = q('#m-foot')!, tabs = q('#m-tabs')!, layer = q('#m-layer')!, toasts = q('#toast-container')!, live = q('[data-pa-live]')!;
+  // Caspar's round button (mobile.js cdBuild), for the screens without the bottom tabs.
+  root.insertAdjacentHTML('beforeend', p.fab);
+  const fab = q<HTMLButtonElement>('#m-csp-fab')!;
   const sprite = q('.pa-sprite');
   if (sprite) { sprite.insertAdjacentHTML('afterend', p.sprite); sprite.remove(); }
 
@@ -149,6 +152,9 @@ function run(root: HTMLElement, p: PhonePayload): void {
   const cal = { month: p.today.slice(0, 7), sel: p.today, scope: 'company' as Scope };
   const layers: Layer[] = [];
   let csp: HTMLElement | null = null, cspOpener: HTMLElement | null = null;
+  /** Caspar's view, shared by her sheet and her page as in caspar.js (one page, two homes):
+   *  'start' until "Rather type?" turns her to 'work'. */
+  let cspView: 'start' | 'work' = 'start';
   /** The words in each list's search box, and the filter that was on before typing began. */
   const searchQ: Record<string, string> = {}, tabBefore: Record<string, string> = {};
   const top = () => stack[stack.length - 1];
@@ -179,6 +185,12 @@ function run(root: HTMLElement, p: PhonePayload): void {
     hd.innerHTML = s.h;
     main.innerHTML = key === 'calendar' ? calendarMain(p.calendar, cal.month, cal.sel, cal.scope) : s.m;
     tabs.innerHTML = p.tabs[s.t];
+    // An editor docks its Total and Save at the bottom and hides the tabs (mobile.js render).
+    foot.innerHTML = s.f || '';
+    root.classList.toggle('m-has-foot', !!s.f);
+    root.classList.toggle('m-no-tabs', !!s.x);
+    if (key === 'caspar') cspHome(q<HTMLElement>('.csp', main));
+    paintCaspar();
     main.scrollTop = scroll;
     hd.classList.toggle('m-hd-scrolled', main.scrollTop > 28);
     const box = searchBox();
@@ -349,6 +361,32 @@ function run(root: HTMLElement, p: PhonePayload): void {
   }
 
   // ---------------------------------------------------------------- Caspar --
+  /** Her page in one of its homes, in the view she is in (caspar.js paint), with its orbs drawn. */
+  function cspHome(el: HTMLElement | null): void {
+    if (!el) return;
+    if (cspView === 'work' && el.dataset.view !== 'work') { el.innerHTML = p.cspWork; el.dataset.view = 'work'; }
+    el.querySelectorAll<HTMLCanvasElement>('canvas.csp-orb').forEach(drawOrb);
+  }
+  /** mobile.js cdPaint: her tab is lit on her page and while her sheet is up; her round button
+   *  shows on a screen with no tabs while the sheet is down, just above what is docked there. */
+  function paintCaspar(): void {
+    const key = top(), s = p.screens[key];
+    const tb = q('.m-tab-csp', tabs);
+    if (tb) tb.classList.toggle('on', key === 'caspar' || !!csp);
+    const up = !!s && !!s.x && key !== 'caspar' && !csp;
+    fab.hidden = !up;
+    root.setAttribute('data-m-csp-fab', up ? '1' : '0');
+    fab.setAttribute('aria-label', baseName(key) === 'build' ? 'Work on this quote with Caspar' : 'Talk to Caspar');
+    if (up) fab.style.bottom = (foot.offsetHeight || 0) + 14 + 'px';
+  }
+  /** "Rather type? Chat with Caspar instead": the work view, and the keyboard in the message box. */
+  function cspType(btn: HTMLElement): void {
+    cspView = 'work';
+    const el = btn.closest<HTMLElement>('.csp');
+    if (!el) return;
+    cspHome(el);
+    q<HTMLInputElement>('.csp-compose input', el)?.focus({ preventScroll: true });
+  }
   /** caspar.js drawOrb as it first draws the orb, before anyone talks (idle, no voice level). */
   function drawOrb(cv: HTMLCanvasElement): void {
     const dpr = Math.min(2, window.devicePixelRatio || 1), size = cv.clientWidth || 120;
@@ -388,15 +426,17 @@ function run(root: HTMLElement, p: PhonePayload): void {
     csp.setAttribute('aria-label', 'Caspar');
     csp.innerHTML = p.caspar;
     root.appendChild(csp);
-    csp.querySelectorAll<HTMLCanvasElement>('canvas.csp-orb').forEach(drawOrb);
+    cspHome(q<HTMLElement>('.csp', csp));
     cspOpener = opener;
+    paintCaspar();
     say('Caspar');
-    (q<HTMLElement>('.csp-btn.primary', csp) || q<HTMLElement>(FOCUSABLE, csp))?.focus({ preventScroll: true });
+    (q<HTMLElement>('.csp-choice', csp) || q<HTMLElement>('.csp-btn.primary', csp) || q<HTMLElement>(FOCUSABLE, csp))?.focus({ preventScroll: true });
   }
   function closeCaspar(refocus = true): void {
     if (!csp) return;
     csp.remove();
     csp = null;
+    paintCaspar();
     if (refocus && cspOpener && cspOpener.isConnected) cspOpener.focus({ preventScroll: true });
   }
 
@@ -449,6 +489,9 @@ function run(root: HTMLElement, p: PhonePayload): void {
       return;
     }
     if (d.cspClose != null) { closeCaspar(); return; }
+    if (d.cspType != null) { cspType(t); return; }
+    // M.tab('caspar'): her own page, a fresh start on her tab (the + sheet's "Build quote with Caspar").
+    if (d.tab) { closeAll(); tab(d.tab); return; }
     if (d.cspSide != null) {
       const panel = t.closest<HTMLElement>('.csp-panel'), open = panel?.dataset.side !== 'open';
       if (panel) panel.dataset.side = open ? 'open' : '';
@@ -457,8 +500,18 @@ function run(root: HTMLElement, p: PhonePayload): void {
       if (em) em.textContent = open ? 'Hide' : 'Show';
       return;
     }
-    if (d.caspar != null) { const opener = inLayer ? inLayer.opener : t; closeAll(); openCaspar(opener); return; }
-    if (d.go) { show(d.go, 'push'); return; }
+    if (d.caspar != null) {
+      // M.casparTab: on her own page she is the screen already (back to its top).
+      if (top() === 'caspar') { closeAll(); main.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); return; }
+      // Her round button on the quote builder hands her the quote, on her own page (M.toCaspar).
+      if (t === fab && baseName(top()) === 'build') { toast('In the app this hands Caspar the quote, unsaved changes and all, on her own page; “Back to the quote builder” brings it back with her changes.'); return; }
+      const opener = inLayer ? inLayer.opener : t;
+      closeAll();
+      openCaspar(opener);
+      return;
+    }
+    // A step the app takes before it opens the screen (unlocking a quote) says so as it opens.
+    if (d.go) { show(d.go, 'push'); if (d.toast) toast(d.toast); return; }
     if (d.sheet) { openSheet(d.sheet, t); return; }
     if (d.toast) {
       // A switch that would change the record stays as it is; the toast says what it does.
@@ -508,6 +561,12 @@ function run(root: HTMLElement, p: PhonePayload): void {
   });
   root.addEventListener('change', (e) => {
     const t = e.target as HTMLSelectElement;
+    // An editor's picker: the choice goes back, and the toast says what it does in the app.
+    if (t.matches('select[data-ro-toast]')) {
+      [...t.options].forEach((o) => { o.selected = o.defaultSelected; });
+      toast(t.dataset.roToast || '');
+      return;
+    }
     if (!t.matches('select[data-pick]')) return;
     const key = t.selectedOptions[0]?.dataset.key;
     if (!key || !p.screens[key]) return;

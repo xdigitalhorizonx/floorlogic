@@ -52,6 +52,9 @@ const used = { cls: new Set(), id: new Set(), tag: new Set() };
 markup.replace(/<([a-z][a-z0-9-]*)/gi, (m, t) => { used.tag.add(t.toLowerCase()); return m; });
 markup.replace(/\sclass="([^"]*)"/g, (m, c) => { c.split(/\s+/).filter(Boolean).forEach((x) => used.cls.add(x)); return m; });
 markup.replace(/\sid="([^"]*)"/g, (m, c) => { used.id.add(c); return m; });
+// The app's h1 is drawn as h3.pa-h1 (view.ts levels): its h1 rules count as used, and the site's
+// pass 2 below points them at h3:where(.pa-h1).
+if (used.cls.has('pa-h1')) used.tag.add('h1');
 
 // ------------------------------------------------------------- selectors --
 // What stands for the app's document: <html class="lf-m …">, <body> and #m-app. Classes the app
@@ -103,6 +106,8 @@ function scopeSelector(tokens) {
     else if (t.type === 'attribute' && t.name === 'class') { weight += 1; if (t.value !== 'lf-m') state.push(t.value); }
     else if (t.type === 'pseudo' && t.name !== 'root') pseudos.push(t);
     else if (t.type === 'pseudo-element') return null; // html::before etc.
+    // The app marks <html> while Caspar's round button is up; the island marks .pa the same way.
+    else if (t.type === 'attribute' && t.name === 'data-m-csp-fab') pseudos.push(t);
     else if (t.type === 'attribute') return null;
   }
   const root = '.pa' + '.pa'.repeat(Math.min(3, weight)) + state.map((c) => '.' + c).join('') + (pseudos.length ? stringifySel([pseudos]) : '');

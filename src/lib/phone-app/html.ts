@@ -194,16 +194,14 @@ function clientFields(c: Row): unknown[] {
   return out;
 }
 const noteTexts = (notes: unknown): unknown[] => (Array.isArray(notes) ? notes : []).map((n) => (n && typeof n === 'object' ? (n as Row).text : n));
-/** data.systemSalesReps as the app fills it when it loads: the reps list kept in Settings
- *  (app_settings.system_sales_reps) or, when the shop keeps none, as the sample shop does,
- *  index.html _deriveSalesReps: the active crew whose role is a sales rep. One list for the
- *  calendar's "Mine", the bell and search. */
+/** data.systemSalesReps as the app fills it when it loads (index.html, the end of its data load):
+ *  always _deriveSalesReps(d.contractors), the active people whose role is a sales rep, sorted by
+ *  name. The Settings list (app_settings.system_sales_reps) is read first but replaced by this.
+ *  One list for the calendar's "Mine", the bell, the rep pickers and search. */
 export function systemSalesReps(): Row[] {
-  const kept = data().settings.systemSalesReps;
-  if (Array.isArray(kept) && kept.length) return kept;
   return data().contractors
     .filter((t) => t && t.active !== false && /sales\s*rep|sales\s*person|^sales$|salesperson/.test(String(t.role || '').toLowerCase().trim()))
-    .map((t) => ({ id: t.id, name: t.name || t.email || 'Sales Rep', email: t.email || '', userId: t.userId || '' }))
+    .map((t) => ({ id: t.id, name: t.name || t.email || 'Sales Rep', email: t.email || '', phone: t.phone || '', commissionRate: t.commissionRate != null ? t.commissionRate : null, userId: t.userId || '' }))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
 }
 /** _salesRepName: the rep on the shop's reps list, by id. */
@@ -602,10 +600,15 @@ export function noteByline(n: Row): string {
 export function notesSection(kind: string, r: Row): string {
   const all: unknown[] = Array.isArray(r.notes) ? r.notes : typeof r.notes === 'string' && r.notes.trim() ? [r.notes] : [];
   const rows = all.map((n, i) => ({ n, i })).filter((x) => x.n != null && (typeof x.n !== 'object' || String((x.n as Row).text || (x.n as Row).title || '').trim())).reverse();
+  // A list kept as notes (not one old text) gives each note its own ⏰ Remind / assign (index.html
+  // _nrCtlHTML). None of the sample shop's notes carries a reminder yet, so none shows its chip.
+  const editable = Array.isArray(r.notes);
   const list = rows.length ? '<ul class="m-notes">' + rows.slice(0, 12).map((x) => {
     const n = x.n as Row | string, obj = typeof n === 'object';
+    const ref = (obj && (n as Row).id) || '#' + x.i;
     const text = obj ? [(n as Row).title, (n as Row).text].filter(Boolean).join(': ') : n;
-    return '<li><p>' + esc(text) + '</p><small class="note-byline">' + esc(obj ? noteByline(n as Row) : '') + '</small></li>';
+    return '<li data-nr-note="' + esc(ref) + '"><p>' + esc(text) + '</p><small class="note-byline">' + esc(obj ? noteByline(n as Row) : '') + '</small>' +
+      (editable ? '<div class="m-nr-row"><button type="button" class="nr-add"' + toast('In the app this reminds a teammate about this note, or gives it to them, with a due date.') + ' title="Remind someone about this note, or give it to someone">⏰ Remind / assign</button></div>' : '') + '</li>';
   }).join('') + '</ul>' : '';
   return section('Notes', '<div class="m-card"><div class="m-note-add"><textarea name="note" rows="1" placeholder="Add a note…" aria-label="Add a note"></textarea><button type="button" class="m-btn primary sm"' + toast('In the app Add saves the note on this ' + kind + ', with your name and the time.') + '>Add</button></div>' +
     '<div class="m-nr-add"><span class="nr-draft"><button type="button" class="nr-add"' + toast('In the app this sends the note to a teammate as a reminder, with a due date.') + ' title="Remind someone about this note, or give it to someone">⏰ Remind / assign</button></span></div>' + list + '</div>', { count: rows.length || null });

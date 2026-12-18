@@ -40,7 +40,7 @@ export function payloadProblem(x: unknown): string {
   const str = (v: unknown) => typeof v === 'string';
   if (!obj(x)) return 'not an object';
   if (!str(x.today) || !/^\d{4}-\d{2}-\d{2}$/.test(x.today as string)) return 'no today';
-  for (const k of ['caspar', 'check', 'close', 'sprite']) if (!str(x[k])) return 'no ' + k;
+  for (const k of ['caspar', 'cspWork', 'fab', 'check', 'close', 'sprite']) if (!str(x[k])) return 'no ' + k;
   for (const k of ['screens', 'sheets', 'menus', 'tabs', 'calendar']) if (!obj(x[k])) return 'no ' + k;
   const screens = x.screens as Record<string, unknown>, tabs = x.tabs as Record<string, unknown>;
   if (!screens.calendar) return 'no calendar screen';

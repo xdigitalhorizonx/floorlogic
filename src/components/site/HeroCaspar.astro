@@ -16,7 +16,7 @@ const words = (p: Part[]) => p.map((x) => (typeof x === 'string' ? x : x.b)).joi
 const steps = JSON.stringify(H.steps);
 // The app's tab bar today (mobile.js tabsHtml, as the live phone in "On the road" draws it):
 // Operations, Clients (new leads on its badge), +, Projects, Caspar. The three with menus carry
-// the app's small caret.
+// the app's small caret; + is the app's plus at its stroke (mobile.css .m-tab-new .m-ic, 2.6).
 const tabs = [
   { icon: 'warehouse', label: 'Operations', menu: true },
   { icon: 'users', label: 'Clients', menu: true, badge: H.newLeads },
@@ -99,7 +99,7 @@ const appIcon = (name: string, size: number, stroke = 2, cls = '') =>
             {tabs.map((t) => (
               <span class:list={[t.icon === 'plus' && 'hc-tab-new', 'on' in t && t.on && 'on']}>
                 {t.icon === 'plus'
-                  ? <i><Fragment set:html={lucide('plus', 20, 2.4)} /></i>
+                  ? <i><Fragment set:html={appIcon('plus', 20, 2.6)} /></i>
                   : <Fragment set:html={appIcon(t.icon, 18, 'on' in t && t.on ? 2.4 : 2)} />}
                 {t.label && <span class="hc-tab-l">{t.label}{'menu' in t && t.menu && <Fragment set:html={appIcon('chevron-up', 8, 2.6, 'hc-tab-caret')} />}</span>}
                 {'badge' in t && t.badge ? <em>{t.badge}</em> : null}
