@@ -16,8 +16,12 @@ import {
   type Lead, type QuoteLabor, type QuoteMaterial, type QuoteSection, type QuoteSelection, type RowKey, type SectionKind,
 } from '../../src/lib/logic';
 import { leads, thread } from '../../src/data/sample-data';
+import { MONEY_RULES_355EDA6 } from '../../src/lib/logic/money-rules';
 import { appDocumentDates, sandbox } from './app-source';
 import { fixedDate, money, pick, recorderDocument, rng, toAppQuote, toSelectedOptions, type AppQuote } from './helpers';
+
+/** The October app rounds tax with round2 and stores subtotal + tax unrounded — 355eda6 rules. */
+const APP_RULES = { money: MONEY_RULES_355EDA6 };
 
 const MC_FNS = ['qbMcIsChosen', 'qbMcChosenRowKey', 'qbMcSectionLocalIdx', 'qbMcDefaultRowKey', '_quoteSecActive', '_choiceActiveIdxs'];
 const noop = () => {};
@@ -72,7 +76,7 @@ describe('builder recalc (qbFastRecalc) vs computeQuoteTotals', () => {
     let tieOff = 0;
     for (const q of quotes) {
       const { qb, els, rows } = runBuilder(q);
-      const t = computeQuoteTotals(q);
+      const t = computeQuoteTotals(q, undefined, APP_RULES);
       expect(qb.materialsTotalPrice).toBe(t.raw.materials);
       expect(qb.laborTotalPrice).toBe(t.raw.labor);
       expect(qb.materialsTotalCost).toBe(t.cost.materials);
@@ -114,12 +118,15 @@ describe('builder recalc (qbFastRecalc) vs computeQuoteTotals', () => {
     for (const q of quotes.slice(0, 200)) for (const pct of [50, 30, 100]) {
       const { els } = runBuilder(q, pct);
       const appLine = els.get('qb-down-payment-amt')!.textContent;
-      const site = quoteDeposit(computeQuoteTotals(q), pct);
+      const site = quoteDeposit(computeQuoteTotals(q, undefined, APP_RULES), pct);
       const appAmt = Number(appLine.replace(/^→ \$/, '').replace(/ due upfront$/, ''));
       expect(Math.abs(appAmt - site)).toBeLessThanOrEqual(0.0100001);
     }
     const { els } = runBuilder({ sections: thread.quote.sections, taxRate: thread.quote.taxRate, taxExempt: false });
-    expect(els.get('qb-down-payment-amt')!.textContent).toBe(depositLabel(thread.quote.depositAtSend));
+    const appSend = quoteDeposit(computeQuoteTotals({ sections: thread.quote.sections, taxRate: thread.quote.taxRate, taxExempt: false }, undefined, APP_RULES));
+    expect(els.get('qb-down-payment-amt')!.textContent).toBe(depositLabel(appSend));
+    // The site draws the fixed app: one rounding rule, 1¢ more here ($3,785.97 vs the October $3,785.96).
+    expect(Math.round((thread.quote.depositAtSend - appSend) * 100)).toBe(1);
   });
 });
 
@@ -130,7 +137,7 @@ describe('stored totals (_mqTotals) vs storedQuoteTotals', () => {
   it('exactly equal (tax rounded first, optional sections left out)', () => {
     for (const q of quotes) {
       const a = fns._mqTotals(toAppQuote(q.sections, q.taxRate, q.taxExempt));
-      expect({ subtotal: a.subtotal, tax: a.tax, total: a.total }).toEqual(storedQuoteTotals(q));
+      expect({ subtotal: a.subtotal, tax: a.tax, total: a.total }).toEqual(storedQuoteTotals(q, APP_RULES));
     }
   });
 });
@@ -193,7 +200,7 @@ describe('approval (approveQuote) vs approveQuote', () => {
     const q = { sections: thread.quote.sections, taxRate: thread.quote.taxRate, taxExempt: false };
     for (const lead of [...leads.slice(0, 6), { ...leads[1]!, type: 'Designer' as const, salesRepId: '' }]) {
       const a = runApprove(q, 'QT-330', thread.quote.selection, { job: 327, invoice: 324 }, { lead });
-      const s = approveQuote({ number: 'QT-330', sections: q.sections, taxRate: q.taxRate, taxExempt: false, salesRepId: 'ct-rep-2', lead }, thread.quote.selection, { job: 327, invoice: 324 }, '2026-10-15');
+      const s = approveQuote({ number: 'QT-330', sections: q.sections, taxRate: q.taxRate, taxExempt: false, salesRepId: 'ct-rep-2', lead }, thread.quote.selection, { job: 327, invoice: 324 }, '2026-10-15', APP_RULES);
       const cu = a.data.customers[0]!;
       expect(a.data.leads, lead.number).toEqual([]);
       expect([cu.type, cu.name, cu.salesRepId, cu.convertedFromLeadId]).toEqual([s.convertedLead!.customer.type, s.convertedLead!.customer.name, s.convertedLead!.customer.salesRepId, lead.id]);
@@ -207,7 +214,7 @@ describe('approval (approveQuote) vs approveQuote', () => {
     const q = { sections: thread.quote.sections, taxRate: thread.quote.taxRate, taxExempt: false };
     for (const today of ['2026-10-15', '2026-01-31', '2028-01-31', '2026-12-31', '2026-03-31']) {
       const a = runApprove(q, 'QT-330', thread.quote.selection, { job: 327, invoice: 324 }, { today });
-      const s = approveQuote({ number: 'QT-330', sections: q.sections, taxRate: q.taxRate }, thread.quote.selection, { job: 327, invoice: 324 }, today);
+      const s = approveQuote({ number: 'QT-330', sections: q.sections, taxRate: q.taxRate }, thread.quote.selection, { job: 327, invoice: 324 }, today, APP_RULES);
       expect(a.inv.dueDate, today).toBe(s.invoice.dueDate);
       expect(a.inv.createdAt).toBe(today);
     }
@@ -234,7 +241,7 @@ describe('approval (approveQuote) vs approveQuote', () => {
 
   it.each(cases)('%s', (_label, q, selection) => {
     const a = runApprove(q, 'QT-330', selection, { job: 327, invoice: 324 });
-    const s = approveQuote({ number: 'QT-330', sections: q.sections, taxRate: q.taxRate, taxExempt: q.taxExempt, paymentTerms: '50% Deposit / 50% on Completion', downPaymentPct: 50 }, selection, { job: 327, invoice: 324 }, '2026-10-15');
+    const s = approveQuote({ number: 'QT-330', sections: q.sections, taxRate: q.taxRate, taxExempt: q.taxExempt, paymentTerms: '50% Deposit / 50% on Completion', downPaymentPct: 50 }, selection, { job: 327, invoice: 324 }, '2026-10-15', APP_RULES);
     expect(a.job.number).toBe(s.workOrder.number);
     expect(a.inv.number).toBe(s.invoice.number);
     expect({ job: a.counters.job, invoice: a.counters.invoice }).toEqual(s.counters);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   approveQuote, approveQuoteDialog, approveQuoteGuard, chosenItems, chosenRowKey, computeQuoteTotals, defaultRowKey, laborLineTotal, materialLineTotal, nextQuoteNumber,
-  storedQuoteTotals, type QuoteLabor, type QuoteMaterial, type QuoteSection,
+  MONEY_RULES_355EDA6, storedQuoteTotals, type QuoteLabor, type QuoteMaterial, type QuoteSection,
 } from '../../src/lib/logic';
 
 const mat = (name: string, quantity: number | '', retailPrice: number, companyCost = 0): QuoteMaterial => ({ name, quantity, retailPrice, companyCost });
@@ -78,7 +78,10 @@ describe('quote totals', () => {
     const t = computeQuoteTotals(quote, { pickOne: { 0: 'mat-2' } });
     expect([t.subtotal, t.tax, t.total]).toEqual([9825.98, 593.52, 10419.5]);
     expect(Math.round(t.raw.total * 100) / 100).toBe(10419.51);
-    expect(t.invoiceTotal).toBeCloseTo(10419.502, 9);
+    // Fixed app (MONEY_RULES.rounding 'cents'): the invoice stores cents(subtotal + tax). 355eda6 left
+    // the sum unrounded.
+    expect(t.invoiceTotal).toBe(10419.5);
+    expect(computeQuoteTotals(quote, { pickOne: { 0: 'mat-2' } }, { money: MONEY_RULES_355EDA6 }).invoiceTotal).toBeCloseTo(10419.502, 9);
   });
 
   it('site margin leaves tax out; the app’s quote margin does not (kept for reference)', () => {
@@ -118,7 +121,9 @@ describe('approval → work order + invoice', () => {
     expect(a.invoice.number).toBe('IN-330');
     expect(a.counters).toEqual({ job: 330, invoice: 330 });
     expect([a.invoice.subtotal, a.invoice.tax, a.invoice.total]).toEqual([8184.07, 440.63, 8624.7]);
-    expect(a.invoice.raw.total).toBeCloseTo(8624.696, 9);
+    expect(a.invoice.raw.total).toBe(8624.7); // fixed app: cents(subtotal + tax)
+    const old = approveQuote({ number: 'QT-330', sections, taxRate: 0.08265 }, { pickOne: { 0: 'mat-1' }, optional: [2] }, { job: 327, invoice: 324 }, '2026-10-15', { money: MONEY_RULES_355EDA6 });
+    expect(old.invoice.raw.total).toBeCloseTo(8624.696, 9); // 355eda6: stored unrounded
     expect(a.invoice.dueDate).toBe('2026-11-15'); // same day next month (August: +30 days = Nov 14)
     expect(a.invoice.lines[0]).toEqual({ desc: 'Better', qty: 915.12, rate: 4.9, amount: 915.12 * 4.9 });
     expect(a.toast).toBe('Quote QT-330 approved! Work Order WO-330 & Invoice IN-330 created.');

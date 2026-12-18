@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  docMargin, docMarginLine, dueNowTotal, fmtMoney, laborBillQty, MONEY_RULES, MONEY_RULES_355EDA6, PaymentTerms, sectionTotals, woCardTaxRate, woCardTotals, woCostTotals,
+  cents, round2, docMargin, docMarginLine, docTax, docTotal, dueNowTotal, fmtMoney, laborBillQty, MONEY_RULES, MONEY_RULES_355EDA6, PaymentTerms, sectionTotals, woCardTaxRate, woCardTotals, woCostTotals,
   type MoneyRules,
 } from '../../src/lib/logic';
 
@@ -13,8 +13,8 @@ const with_ = (over: Partial<MoneyRules>): MoneyRules => ({ ...MONEY_RULES, ...o
 
 describe('the switches', () => {
   it('default to the fixed app; 355eda6 is the other side of every one', () => {
-    expect(MONEY_RULES).toEqual({ dueNowTotal: 'stored', woCardTax: 'linked', laborZeroQty: 'zero', margin: 'preTax', sectionSubtotal: 'preTax' });
-    expect(MONEY_RULES_355EDA6).toEqual({ dueNowTotal: 'recomputed', woCardTax: 'job', laborZeroQty: 'one', margin: 'withTax', sectionSubtotal: 'withTax' });
+    expect(MONEY_RULES).toEqual({ dueNowTotal: 'stored', woCardTax: 'linked', laborZeroQty: 'zero', margin: 'preTax', sectionSubtotal: 'preTax', rounding: 'cents' });
+    expect(MONEY_RULES_355EDA6).toEqual({ dueNowTotal: 'recomputed', woCardTax: 'job', laborZeroQty: 'one', margin: 'withTax', sectionSubtotal: 'withTax', rounding: 'round2' });
     expect(Object.isFrozen(MONEY_RULES)).toBe(true);
   });
 });
@@ -94,5 +94,21 @@ describe('section totals', () => {
     const s = sectionTotals(1232.46, 1575.8, 93.67, with_({ sectionSubtotal: 'withTax' }));
     expect(s.salesTaxRow).toBe(93.67);
     expect(fmtMoney(s.subtotal)).toBe('$2,901.93');
+  });
+});
+
+describe('cents(): the fixed app rounds the 15-digit form (quote-money-fixes ecb6e08)', () => {
+  it('float noise cannot tip the cent', () => {
+    expect([cents(2901.9300000000003), cents(1450.965), cents(-0.004), cents(''), cents(null)]).toEqual([2901.93, 1450.97, -0, 0, 0]);
+    // 2.345 held as 2.3449999999999998 → 2.35 (round2: 2.34); 4.015000000000001 → 4.01 (round2: 4.02)
+    expect([cents(2.3449999999999998), cents(4.015000000000001)]).toEqual([2.35, 4.01]);
+    expect([round2(2.3449999999999998), round2(4.015000000000001)]).toEqual([2.34, 4.02]);
+  });
+  it('tax = cents(materials × rate); stored total = cents(subtotal + tax); 355eda6 kept the sum', () => {
+    expect(docTax(1232.46, 0.076)).toBe(93.67);
+    expect(docTotal(2808.26, 93.67)).toBe(2901.93);
+    expect(docTotal(2808.26, 93.67, MONEY_RULES_355EDA6)).toBe(2901.9300000000003);
+    expect(docTax(0.5, 0.01, MONEY_RULES)).toBe(0.01);
+    expect(docTax(0.5, 0.01, MONEY_RULES_355EDA6)).toBe(0.01);
   });
 });

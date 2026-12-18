@@ -22,9 +22,11 @@
 .pa-screen > .pa.pa.pa.pa {
   position: absolute;
   inset: 0;
-  /* The app pads for the phone's notch and home bar; this phone has neither. */
+  /* The app pads for the phone's notch and home bar. This phone has no notch, but it keeps a
+     home bar's inset at the bottom, as a real phone does: without it the screen's rounded corner
+     cuts into the outer tab labels ("Operations"). */
   --m-top: 0px;
-  --m-bot: 0px;
+  --m-bot: 14px;
   /* The site's body type settings, which the app's body never sets. */
   font-feature-settings: normal;
   text-rendering: auto;
@@ -34,6 +36,8 @@
 /* What a search hides stays hidden whatever the app's display rule for it. */
 .pa [hidden] { display: none !important; }
 .pa-screen > .pa[inert] { cursor: default; }
+/* The home bar a real phone draws in that bottom inset (nothing to tap; over every layer). */
+.pa-screen::after { content: ""; position: absolute; left: 50%; bottom: 5px; z-index: 100; width: 108px; height: 4px; margin-left: -54px; border-radius: 2px; background: rgba(15, 23, 42, .3); pointer-events: none; }
 
 /* ---- 2. The site's element styles stop at the phone ------------------------------------- */
 /* (base.css styles headings, form controls, images and links for the page; in the app those
@@ -55,10 +59,23 @@
 .pa .m-pop-i:focus-visible { outline: 2px solid #0074d3; outline-offset: -2px; }
 /* The main area takes focus when a screen opens (for screen readers); it needs no ring. */
 .pa .m-main:focus-visible { outline: none; }
+/* A control the keyboard reaches is never left under the tab bar, the bottom bar or a sheet's
+   edge: the lists and sheets scroll it into the part of the screen that shows. */
+.pa .m-main { scroll-padding-bottom: calc(var(--m-tabs-h) + var(--m-bot) + 12px); }
+.pa.pa.m-has-foot .m-main { scroll-padding-bottom: calc(var(--m-bot) + 88px); }
+.pa.pa.m-no-tabs .m-main { scroll-padding-bottom: calc(var(--m-bot) + 12px); }
+.pa .m-sh-body { scroll-padding-block: 12px; }
+.pa .csp-log { scroll-padding-block: 12px; }
 /* Text one step darker where the app's falls short of 4.5:1 (WCAG AA): the faint grey of the tab
    labels, past days and times (#8a93a3, 3.1:1 on white, to #69707c, 4.6:1 on the screen's grey),
    the activity chip's grey and its faded time, and the blue "Primary" tag (the app's darker blue). */
 .pa.pa.pa.pa { --m-faint: #69707c; }
+/* The app's blue as text on its own tints (the open-count pill, the current menu choice, the
+   date tabs) was 4.1:1 on #e6f1fb and 4.3:1 on the screen's grey: #0074d3 to #006ec9, 4.5:1 on
+   the tint (white on it goes from 4.7:1 to 5.2:1). Caspar's violet "Beta" tag was 3.9:1 on its
+   #eef0ff: #6366f1 to #5b5edf, 4.5:1. */
+.pa.pa.pa.pa { --m-brand: #006ec9; }
+.pa.pa .csp { --csp-violet: #5b5edf; }
 .pa.pa .doc-eye:not(.is-viewed) { color: #69707d; }
 .pa.pa .doc-eye .doc-eye-when { opacity: 1; }
 .pa.pa .m-ct-txt b em { color: var(--m-brand-2); }

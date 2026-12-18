@@ -61,7 +61,7 @@ function lineRow(l: IvmLine): string {
 
 function bundleHtml(b: IvmBundle, i: number): string {
   return `<div class="ivm-bnd" role="group" aria-labelledby="ivm-bnd-${i}">`
-    + `<div class="ivm-bnd-head"><button type="button" class="ivm-bnd-tab" aria-label="Bundle total: hidden on the customer’s invoice"${say('In the app, this sets whether the bundle’s total shows on the customer’s invoice and PDF.')}>📦 <span class="ivm-bnd-hid">🚫 Total hidden</span> ▾</button>`
+    + `<div class="ivm-bnd-head"><button type="button" class="ivm-bnd-tab" aria-label="Bundle menu: total hidden on the customer copy"${say('In the app, this opens the bundle’s menu: Unbundle All, Show bundle total (on the customer’s invoice and PDF), Description and Delete Bundle.')}>📦 <span class="ivm-bnd-hid" title="Total hidden on the customer copy">🚫 Total hidden</span> ▾</button>`
     + `<span class="ivm-fake ivm-bnd-name" id="ivm-bnd-${i}">${esc(b.name)}</span>`
     + `<span class="ivm-bnd-al">Areas</span><span class="ivm-fake ivm-bnd-areas">${esc(b.areas)}</span></div>`
     + `<table class="ivm-lt" aria-labelledby="ivm-bnd-${i}"><colgroup><col class="ivm-w-item"><col class="ivm-w-desc"><col class="ivm-w-qty"><col class="ivm-w-price"><col class="ivm-w-total"></colgroup>`
@@ -89,21 +89,21 @@ const officeHtml = `
   <div class="ivm-r1">
     <div class="ivm-who">
       <button type="button" class="ivm-back"${say('In the app, ← Back returns to the invoice list.')}>← Back</button>
-      <button type="button" class="ivm-cust" title="${esc(d.customer)}"${say(`In the app, the customer chip opens ${d.customer}’s account.`)}><span class="ivm-cust-av" aria-hidden="true">${esc(d.initials)}</span><span class="ivm-cust-name">${esc(d.customer)}</span><span class="ivm-ctag">Customer</span></button>
-      <button type="button" class="ivm-eye" aria-label="Opened 0 times"${say('In the app, 👁 lists each time the customer opened the live invoice.')}>👁 0</button>
+      <button type="button" class="ivm-cust" title="Open ${esc(d.customer)}"${say(`In the app, the customer chip opens ${d.customer}’s account.`)}><span class="ivm-cust-av" aria-hidden="true">${esc(d.initials)}</span><span class="ivm-cust-name">${esc(d.customer)}</span><span class="ivm-ctag">Customer</span></button>
+      <button type="button" class="ivm-eye" aria-label="Not viewed yet, 0 views" title="Click for sends, views and PDFs"${say('In the app, 👁 lists this invoice’s sends, the customer’s views of the live invoice and every PDF made — none yet.')}>👁 0</button>
     </div>
     <div class="ivm-tools">
       <button type="button" class="ivm-hbtn ivm-final" data-ivm-final aria-pressed="false" title="${esc(FINAL_TITLE)}">☐ Final Invoice</button>
-      <button type="button" class="ivm-hbtn"${say('In the app, Share opens Preview PDF, Export PDF, Email, SMS and Copy Customer Link.')}>📤 Share <span class="ivm-caret" aria-hidden="true">▾</span></button>
-      <button type="button" class="ivm-hbtn ivm-save" data-ivm-save title="Save this invoice and snapshot a version">💾 Save</button>
-      <button type="button" class="ivm-gearbtn" aria-label="Invoice settings"${say('In the app, ⚙ links to the project, quote and work order, and holds Change amount due now…, Duplicate, Discard changes and Delete.')}>${IVM_SVG.gear}</button>
+      <button type="button" class="ivm-hbtn" title="Share this invoice"${say('In the app, Share opens Preview PDF, Export PDF, Email, SMS, Email to a teammate and Copy Customer Link.')}>📤 Share <span class="ivm-caret" aria-hidden="true">▾</span></button>
+      <button type="button" class="ivm-hbtn ivm-save" data-ivm-save title="Save changes + add a version snapshot to history (keeps the last 3)">💾 Save</button>
+      <button type="button" class="ivm-gearbtn" aria-label="Invoice settings" title="Settings"${say('In the app, ⚙ links to the quote, the work order and its Job Costing, and holds Move to project…, Paper view, Change amount due now…, Duplicate, Discard changes and Delete.')}>${IVM_SVG.gear}</button>
     </div>
   </div>
   <div class="ivm-r2">
     <div class="ivm-money-col">
       <div class="ivm-r2-act" data-ivm-act>${renderIvmAct(d, s)}</div>
       <div class="ivm-r2-due">
-        <button type="button" class="ivm-due" data-ivm-duebtn aria-expanded="false" aria-controls="ivm-break" title="Show the invoice totals">${renderIvmHeadDue(d, s)}</button>
+        <button type="button" class="ivm-due" data-ivm-duebtn aria-expanded="false" aria-controls="ivm-break" title="Hover or click to see the breakdown">${renderIvmHeadDue(d, s)}</button>
         <div class="ivm-break" id="ivm-break" data-ivm-break role="region" aria-label="Invoice totals" hidden></div>
       </div>
     </div>
@@ -114,8 +114,8 @@ const officeHtml = `
     <span class="ivm-r2-pad" aria-hidden="true"></span>
   </div>
   <div class="ivm-r3">
-    <div class="ivm-undo" role="group" aria-label="Undo and redo"><button type="button" disabled aria-label="Undo" title="Undo">${IVM_SVG.undo}</button><button type="button" disabled aria-label="Redo" title="Redo">${IVM_SVG.redo}</button></div>
-    <span class="ivm-docname" title="Document name">${esc(d.docName)}</span>
+    <div class="ivm-undo" role="group" aria-label="Undo and redo"><button type="button" disabled aria-label="Undo" title="Nothing to undo yet">${IVM_SVG.undo}</button><button type="button" disabled aria-label="Redo" title="Nothing to redo">${IVM_SVG.redo}</button></div>
+    <span class="ivm-docname">${esc(d.docName)}</span>
     <button type="button" class="ivm-cardsw" role="switch" aria-checked="true" data-ivm-card title="${esc(cardTitle(false))}"><span class="ivm-cardsw-t">💳 Card payments</span><span class="ivm-sw-track" aria-hidden="true"><span class="ivm-sw-knob"></span></span></button>
   </div>
 </div>
@@ -335,7 +335,7 @@ const officeHtml = `
                     </div>
                   </div>
                   <div class="ivm-q-sh" id="ivm-q-sec-h">{d.sectionTitle.toUpperCase()}</div>
-                  <div class="ivm-q-ltwrap" role="region" aria-labelledby="ivm-q-sec-h" tabindex="0">
+                  <div class="ivm-q-ltwrap" role="region" aria-label={`Customer’s invoice: ${d.sectionTitle}`} tabindex="0">
                     <table class="ivm-q-lt">
                       <thead><tr><th scope="col">Line Items</th><th scope="col">Description</th><th scope="col" class="num">Qty</th><th scope="col" class="num">UOM</th><th scope="col" class="num">Price</th><th scope="col" class="num">Total</th></tr></thead>
                       <tbody set:html={renderIvmPhoneLines(d)} />
@@ -683,11 +683,21 @@ const officeHtml = `
   .ivm-tp-note { margin-top: 2px; color: #4b5563; font-size: 11.5px; }
   .ivm-tp-quick { display: inline-flex; gap: 6px; }
   .ivm-tp-tabs { margin-bottom: 14px; }
-  /* One method here (Charge Card needs Stripe in the app), so it is a label with the active tab's look, not a tab control. */
-  .ivm .ivm-tp-tab { color: var(--app-primary); border-bottom-color: var(--app-primary); cursor: default; }
+  /* Record Payment / Charge Card, as the work order's Take Payment (the card tab says why it cannot charge here). */
+  .ivm-tp-pane { display: grid; gap: 12px; }
+  .ivm-tp-cardbox { display: grid; align-content: center; gap: 6px; min-height: 120px; padding: 12px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #fafbfc; }
+  .ivm-tp-cardbox p { margin: 0; font-size: 13px; line-height: 1.5; color: #4b5563; }
+  .ivm-tp-cardrow { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+  .ivm-tp-cardcol { display: grid; flex: 1 1 140px; align-content: start; gap: 3px; min-width: 140px; }
+  .ivm-tp-camt { display: flex; align-items: center; gap: 4px; color: #6b7280; }
+  .ivm-tp-camt .a-input { width: 120px; font-size: 18px; font-weight: 700; }
+  .ivm-tp-cname { font-size: 13px; font-weight: 600; }
+  .ivm-tp-cmail { font-size: 11px; color: #6b7280; }
   .ivm-dn-line { margin: 0 0 12px; color: #374151; font-size: 13px; line-height: 1.5; }
   .ivm-dn-help { margin: 6px 0 0; color: #4b5563; font-size: 12.5px; line-height: 1.5; }
   .ivm-dn-err { margin: 8px 0 0; color: var(--ivm-red); font-size: 12.5px; }
+  .ivm-tp-err { margin: 6px 0 0; color: var(--ivm-red); font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+  .ivm-tp-err[hidden] { display: none; }
   .ivm-dn-f { justify-content: space-between; }
   .ivm-dn-fr { display: inline-flex; gap: 8px; }
 
@@ -745,7 +755,7 @@ const officeHtml = `
   .ivm-livedot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,.2); }
   @keyframes ivm-ping { from { box-shadow: 0 0 0 0 rgba(16,185,129,.6); } to { box-shadow: 0 0 0 11px rgba(16,185,129,0); } }
   .ivm-pcap.is-sync .ivm-livedot { animation: ivm-ping .75s ease-out; }
-  .ivm-phone { position: relative; width: min(calc(100% - 6px), 380px); margin-inline: auto; padding: 11px; border-radius: 54px; background: linear-gradient(150deg, #2c3441 0%, #121821 46%, #222a36 100%); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.14), inset 0 0 0 5px #0b0f15, 0 2px 4px rgba(2,49,91,.12), 0 44px 70px -30px rgba(2,49,91,.6); }
+  .ivm-phone { container: ivmphone / inline-size; position: relative; width: min(calc(100% - 6px), 380px); margin-inline: auto; padding: 11px; border-radius: 54px; background: linear-gradient(150deg, #2c3441 0%, #121821 46%, #222a36 100%); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.14), inset 0 0 0 5px #0b0f15, 0 2px 4px rgba(2,49,91,.12), 0 44px 70px -30px rgba(2,49,91,.6); }
   .ivm-phone::before, .ivm-phone::after { content: ''; position: absolute; width: 3px; border-radius: 2px; background: #2c3441; }
   .ivm-phone::before { left: -3px; top: 132px; height: 52px; box-shadow: 0 70px 0 #2c3441; }
   .ivm-phone::after { right: -3px; top: 170px; height: 86px; }
@@ -753,6 +763,13 @@ const officeHtml = `
      scaled up). JS sets the exact zoom; this is the no-JS fallback for a 358 px screen. */
   .ivm-screen { --ivm-qz: .9179; position: relative; isolation: isolate; display: flex; flex-direction: column; height: clamp(540px, calc(100vh - 168px), 700px); overflow: hidden; border-radius: 43px; background: #f3f4f6; }
   @supports (height: 100svh) { .ivm-screen { height: clamp(540px, calc(100svh - 168px), 700px); } }
+  /* Steps for narrower phones (the screen is the phone less 22 px), so the page fits before the
+     island measures it — as the quote's phone does. 390 × zoom stays under the screen at each step. */
+  @container ivmphone (max-width: 379px) { .ivm-screen { --ivm-qz: .84; } }
+  @container ivmphone (max-width: 349px) { .ivm-screen { --ivm-qz: .76; } }
+  @container ivmphone (max-width: 318px) { .ivm-screen { --ivm-qz: .68; } }
+  @container ivmphone (max-width: 287px) { .ivm-screen { --ivm-qz: .6; } }
+  @container ivmphone (max-width: 256px) { .ivm-screen { --ivm-qz: .52; } }
   .ivm-island { position: absolute; top: 10px; left: 0; right: 0; z-index: 3; width: 96px; height: 28px; margin-inline: auto; border-radius: 16px; background: #05070a; }
   .ivm-status { flex: none; display: flex; align-items: flex-end; justify-content: space-between; height: 48px; padding: 0 24px 6px 34px; background: #f3f4f6; color: #111; font: 600 14.5px/1 -apple-system, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif; }
   .ivm-status-ic { display: flex; align-items: center; gap: 5px; }
@@ -807,6 +824,12 @@ const officeHtml = `
   .ivm-q-lt thead th.num { text-align: right; }
   .ivm-q-lt tbody td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; color: #111; font-size: 11px; vertical-align: top; }
   .ivm-q-lt .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  /* The words may break anywhere so the table fits the phone, and TOTAL stays pinned at the right
+     edge if it still scrolls: the whole total always shows. */
+  .ivm-q-lt td:nth-child(-n+2) { min-width: 64px; overflow-wrap: anywhere; }
+  .ivm-q-lt th:last-child, .ivm-q-lt td:last-child { position: sticky; right: 0; box-shadow: -6px 0 6px -6px rgba(15,23,42,.18); }
+  .ivm-q-lt td:last-child { background: #fff; }
+  .ivm-q-lt th:last-child { background: #f1f5f9; }
   .ivm-q-bnd td:first-child { font-weight: 700; }
   /* q.html bundle children (cst / cstn): tight rows, no rules between them */
   .ivm-q-lt .ivm-q-ln td { padding: 1px 10px; border-bottom: none; }

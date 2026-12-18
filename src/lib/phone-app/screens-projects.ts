@@ -7,7 +7,7 @@
 // invoice gets its page. What the app saves, sends, prints or opens elsewhere is a one-line
 // toast saying what it does there.
 import {
-  QST, TODAY, avatar, clientOf, crewName, data, empty, esc, firstName, fmtDate, fullAppLink,
+  NOW_MS, QST, TODAY, avatar, clientOf, crewName, data, empty, esc, firstName, fmtDate, fullAppLink,
   getCustomer, getJob, getLead, getQuote, go, ic, invBalance, invChip, invDue, invDueNote, invDueText,
   invLate, invLateFrom, invPaid, invRow, invStatus, isCustomerCompany, jobChip, jobDone, jobLate,
   jobStatusLabel, kv, money, moneyShort, myInvoices, myJobs, myQuotes, notesSection, qAttr, quoteChip,
@@ -31,17 +31,17 @@ function installRange(start: string, days: unknown): string {
   return d > 1 ? `${fmtDate(start)} → ${fmtDate(isoAddDays(start, d - 1))} (${d} days)` : fmtDate(start);
 }
 /** mobile.js edPlainNotes(…).plain: the rich editor's HTML as plain text. */
-function plainNotes(jd: unknown): string {
+export function plainNotes(jd: unknown): string {
   return String(jd || '').replace(/<br\s*\/?>/gi, '\n').replace(/<li[^>]*>/gi, '\n• ').replace(/<(div|p|ul|ol)\b[^>]*>/gi, '\n').replace(/<\/(ul|ol)>/gi, '\n')
     .replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
     .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
-const lnAreasText = (a: unknown): string => String(a == null ? '' : a).trim().replace(/^areas?\s*[:\-–—]\s*/i, '').trim();
-function areasSmall(a: string): string {
+export const lnAreasText = (a: unknown): string => String(a == null ? '' : a).trim().replace(/^areas?\s*[:\-–—]\s*/i, '').trim();
+export function areasSmall(a: string): string {
   return a ? '<small class="m-li-areas">' + ic('map-pin') + 'Areas: ' + esc(a) + '</small>' : '';
 }
 /** _cnInvName: a material's name on the shop's own paperwork. */
-function cnInvName(m: Row): string {
+export function cnInvName(m: Row): string {
   if (!m) return '';
   const renamed = !!(m.customName && String(m.customName).trim());
   return String((renamed ? (m.privateLabel || m.productName || m.item) : (m.item || m.productName)) || '');
@@ -55,9 +55,8 @@ function isAdmin(): boolean {
 const digits = (s: unknown): string => String(s || '').replace(/\D/g, '');
 
 // ------------------------------------------------------------- the 👁 badge --
-/** The demo's clock for the badge's "28m ago": noon in Carson City on demo today. The app
- *  reads the device clock; the sample shop has a day but no time of day of its own. */
-const NOW = Date.parse(TODAY + 'T12:00:00-08:00');
+/** The badge's "43m ago" counts from the phone's one clock (the app reads the device's). */
+const NOW = NOW_MS;
 const NOW_YEAR = TODAY.slice(0, 4);
 type DocType = 'quote' | 'invoice' | 'job';
 /** _docEvents: a document's sends, views and PDFs, newest first. */
@@ -102,7 +101,7 @@ function eyeHtml(type: DocType, id: string): string {
   const tip = job
     ? (last ? `The PDF link was last opened ${evtTime(last.createdAt)} — click for the full history` : (sent ? `Sent ${sent}× — no texted PDF link has been opened yet. Click for the history.` : 'Who made this work order, and every send, link open and PDF'))
     : (last ? `Customer last viewed ${evtTime(last.createdAt)} — click for the full history` : (sent ? `Sent ${sent}× — the customer hasn't opened it yet. Click for the history.` : 'Click for sends, views and PDFs'));
-  return '<div class="m-eye"><button type="button" class="doc-eye' + (n ? ' is-viewed' : '') + (fresh ? ' is-fresh' : '') + '"' + toast(EYE_TOAST[type]) + ' title="' + esc(tip) + '">' +
+  return '<div class="m-eye"><button type="button" class="doc-eye' + (n ? ' is-viewed' : '') + (fresh ? ' is-fresh' : '') + '" data-doc-eye="' + type + ':' + esc(id) + '"' + toast(EYE_TOAST[type]) + ' title="' + esc(tip) + '">' +
     '<span class="doc-eye-ico" aria-hidden="true">👁</span><span class="doc-eye-lbl">' + lbl + '</span><span class="doc-eye-n" aria-hidden="true">' + (job && !n ? '' : n) + '</span>' +
     (when ? '<span class="doc-eye-when">' + when + '</span>' : '') + '</button></div>';
 }
@@ -200,12 +199,30 @@ function quotesScreen(f: string): Screen {
   return { title: 'Quotes', body, tab: 'proj', actions: '<button type="button" class="m-icbtn"' + toast(NEW_QUOTE) + ' aria-label="New quote">' + ic('file-plus') + '</button>' };
 }
 
+/** The quotes the builder is drawn for: one approved and locked, one a lead's draft. */
+export const BUILD_QUOTES = ['QT-5981', 'QT-330'] as const;
+export const EDIT_INVOICES = ['IN-5981'] as const;
+export const EDIT_WORK_ORDERS = ['WO-5981'] as const;
+
+/** Where a record's Edit goes: its editor's screen (or, for a locked quote, the sheet that asks
+ *  first); '' when the phone has no editor drawn for it. */
+export function editTarget(kind: 'quote' | 'job' | 'invoice', r: Row): { attrs: string } | null {
+  const num = String(r.number || '');
+  if (kind === 'quote' && (BUILD_QUOTES as readonly string[]).includes(num)) {
+    const locked = r.status === 'approved' && !r.editUnlocked;
+    return { attrs: locked ? ' data-sheet="unlock/' + esc(r.id) + '"' : go('build', r.id) };
+  }
+  if (kind === 'job' && (EDIT_WORK_ORDERS as readonly string[]).includes(num)) return { attrs: go('wo-edit', r.id) };
+  if (kind === 'invoice' && (EDIT_INVOICES as readonly string[]).includes(num)) return { attrs: go('inv-edit', r.id) };
+  return null;
+}
+
 // A quote's lines, grouped as the desktop draws them: bundles (with their lines) and loose
 // lines, in _order (quoteBlocks).
-interface LineX { t: 'm' | 'l'; i: number; r: Row }
+export interface LineX { t: 'm' | 'l'; i: number; r: Row }
 interface Block { bundle?: LineX; kids: LineX[]; loose?: LineX }
 const orderOf = (x: LineX | undefined): number => (x == null || x.r._order == null ? 1e9 : Number(x.r._order));
-function quoteBlocks(q: Row, sIdx: number): Block[] {
+export function quoteBlocks(q: Row, sIdx: number): Block[] {
   const rows: LineX[] = [];
   (q.materials || []).forEach((m: Row, i: number) => { if (m && (m._section || 0) === sIdx) rows.push({ t: 'm', i, r: m }); });
   (q.labors || []).forEach((l: Row, i: number) => { if (l && (l._section || 0) === sIdx) rows.push({ t: 'l', i, r: l }); });
@@ -222,26 +239,30 @@ function quoteBlocks(q: Row, sIdx: number): Block[] {
   return blocks;
 }
 // Same arithmetic as the builder: a material with no qty is $0; a labor line with no qty counts once.
-const lineQty = (x: LineX): number => (x.t === 'm' ? Number(x.r.quantity) || 0 : Number(x.r.quantity) || 1);
-const lineTotal = (x: LineX): number => lineQty(x) * (Number(x.r.retailPrice) || 0);
-const lineName = (x: LineX): string => (x.t === 'm' ? x.r.item || x.r.productName || 'Material' : x.r.name || 'Labor');
-const lineUom = (x: LineX): string => (x.t === 'm' ? x.r.coverageUOM || x.r.costUOM || x.r.purchaseUOM || '' : x.r.uom || '');
-function lineSub(x: LineX): string {
+export const lineQty = (x: LineX): number => (x.t === 'm' ? Number(x.r.quantity) || 0 : Number(x.r.quantity) || 1);
+export const lineTotal = (x: LineX): number => lineQty(x) * (Number(x.r.retailPrice) || 0);
+export const lineName = (x: LineX): string => (x.t === 'm' ? x.r.item || x.r.productName || 'Material' : x.r.name || 'Labor');
+export const lineUom = (x: LineX): string => (x.t === 'm' ? x.r.coverageUOM || x.r.costUOM || x.r.purchaseUOM || '' : x.r.uom || '');
+export function lineSub(x: LineX): string {
   const lf = Number(x.r.lengthFt) || 0, li = Number(x.r.lengthIn) || 0;
   const len = x.t === 'm' && (lf > 0 || li > 0) ? ' · ' + lf + "'" + (li > 0 ? ' ' + li + '"' : '') + ' long' : '';
   return Math.round(lineQty(x) * 100) / 100 + (lineUom(x) ? ' ' + lineUom(x) : '') + ' × ' + money(x.r.retailPrice) + len;
 }
 /** A material's description: style and color together, as the desktop's Style/Color box. */
-const matDesc = (r: Row): string => [r.style, r.color].filter(Boolean).join(' / ');
-function lineRow(x: LineX): string {
+export const matDesc = (r: Row): string => [r.style, r.color].filter(Boolean).join(' / ');
+/** An editor's line (lineRow editable): a button that, in the app, opens the line's sheet. */
+const lineToast = (name: string): string => toast('In the app this opens ' + name + ': name, description, areas, quantity and price.');
+export function lineRow(x: LineX, editable = false): string {
   const r = x.r;
   const desc = x.t === 'm' ? matDesc(r) : r.description || '';
-  return '<div class="m-li' + (r.hidden ? ' is-hidden' : '') + '"><span class="m-li-ic">' + ic(x.t === 'm' ? 'box' : 'hammer') + '</span><span class="m-li-txt"><b>' + esc(lineName(x)) +
+  const inner = '<span class="m-li-ic">' + ic(x.t === 'm' ? 'box' : 'hammer') + '</span><span class="m-li-txt"><b>' + esc(lineName(x)) +
     (x.t === 'm' && r.customName ? '<span class="m-cn" title="Renamed for the customer">' + ic('tag') + '</span>' : '') + (r.hidden ? ' <em>hidden</em>' : '') + '</b>' +
-    (desc ? '<small class="m-li-desc">' + esc(desc) + '</small>' : '') + areasSmall(lnAreasText(r.areas)) + '<small>' + esc(lineSub(x)) + '</small></span><strong>' + money(lineTotal(x)) + '</strong></div>';
+    (desc ? '<small class="m-li-desc">' + esc(desc) + '</small>' : '') + areasSmall(lnAreasText(r.areas)) + '<small>' + esc(lineSub(x)) + '</small></span><strong>' + money(lineTotal(x)) + '</strong>';
+  if (editable) return '<button type="button" class="m-li' + (r.hidden ? ' is-hidden' : '') + '"' + lineToast(lineName(x)) + '>' + inner + '</button>';
+  return '<div class="m-li' + (r.hidden ? ' is-hidden' : '') + '">' + inner + '</div>';
 }
 /** _quoteSecActive / _choiceActiveIdxs: inside a choice group only the live members count. */
-function quoteSecActive(o: Row, sIdx: number): boolean {
+export function quoteSecActive(o: Row, sIdx: number): boolean {
   const secs: Row[] = (o && o.sections) || [];
   const sec = secs[sIdx];
   if (!sec) return true;
@@ -256,26 +277,71 @@ function quoteSecActive(o: Row, sIdx: number): boolean {
   else { const d = members.find((i) => secs[i] && secs[i].isChoiceDefault); live = [d == null ? members[0] : d]; }
   return live.indexOf(sIdx) >= 0;
 }
-function sectionHtml(q: Row, s: Row, sIdx: number): string {
+/** A field of an editor: shown as the app draws it, but this sample keeps it as it is. */
+export function roField(msg: string): string {
+  return ' readonly' + toast(msg);
+}
+/** mobile.js PDF_COLS / pdfColsHtml: which columns the customer PDF shows for a section (_qbSecCols). */
+const PDF_COLS: ReadonlyArray<[string, string]> = [['styleColor', 'Description'], ['qty', 'Qty & unit'], ['price', 'Price'], ['total', 'Line total']];
+function secCols(q: Row, sIdx: number): Record<string, boolean> {
+  const keys = ['desc', 'qty', 'price', 'total'];
+  const from = (o: Row | null) => Object.fromEntries(keys.map((k) => [k, !(o && o[k] === false)]));
+  const sec = Array.isArray(q.sections) ? q.sections[sIdx] : null;
+  if (sec && sec.cols) return from(sec.cols);
+  const bs = (q.materials || []).filter((m: Row) => m && m.isBundle && m.bundleCols && (m._section || 0) === sIdx);
+  if (bs.length) return Object.fromEntries(keys.map((k) => [k, bs.some((b: Row) => !!b.bundleCols[k])]));
+  // _qbEnsureSectionCols: the section above, else the first with cols, else the quote defaults
+  // (the sample shop's are all on).
+  const first = (q.sections || []).find((x: Row) => x && x.cols);
+  return from(first ? first.cols : null);
+}
+function pdfColsHtml(q: Row, sIdx: number): string {
+  const sc = secCols(q, sIdx);
+  return '<div class="m-pdfcols" role="group" data-sec="' + sIdx + '" aria-label="Columns on the customer PDF for this section"><span>Show on the PDF</span><div>' +
+    PDF_COLS.map(([k, label]) => {
+      const on = !!sc[k === 'styleColor' ? 'desc' : k];
+      return '<button type="button" class="m-pdfcol' + (on ? ' on' : '') + '" aria-pressed="' + on + '"' + toast(on ? 'In the app this takes ' + label + ' off the customer PDF for this section.' : 'In the app this puts ' + label + ' on the customer PDF for this section.') + '>' + ic(on ? 'eye' : 'eye-off') + label + '</button>';
+    }).join('') + '</div></div>';
+}
+/** The editors' section and bundle menus (M.secMenu, M.bundleMenu), said in a line. */
+function secMenuToast(ed: 'build' | 'inv', s: Row, many: boolean): string {
+  return toast('In the app this opens the section’s options: group its lines into bundles' + (ed === 'build' ? ', make it ' + (s.optional ? 'required' : 'optional') : '') + (many ? ', or delete it' : '') + '.');
+}
+const bundleMenuToast = (ed: 'build' | 'inv', name: string): string => toast('In the app this opens ' + name + '’s options: a description' + (ed === 'build' ? ', the bundle total on the customer copy' : '') + ', unbundle, or delete it with its lines.');
+/** sectionHtml; editable: the quote builder's ('build') or the invoice editor's ('inv') section. */
+export function sectionHtml(q: Row, s: Row, sIdx: number, editable: '' | 'build' | 'inv' = ''): string {
   const blocks = quoteBlocks(q, sIdx);
   const active = quoteSecActive(q, sIdx);
+  const ed = !!editable;
+  const title = s.title || 'Section ' + (sIdx + 1);
   const tag = s.optional ? '<em class="m-tag">Optional</em>' : s.multipleChoice ? '<em class="m-tag">Customer picks one</em>' : s.choiceGroup ? '<em class="m-tag">Option · ' + esc(s.choiceGroup) + (active ? ' · chosen' : '') + '</em>' : '';
   let secTotal = 0;
   blocks.forEach((b) => (b.bundle ? b.kids : [b.loose as LineX]).forEach((x) => { secTotal += lineTotal(x); }));
-  let h = '<div class="m-qsec' + (active ? '' : ' inactive') + '"><div class="m-qsec-hd"><b>' + esc(s.title || 'Section ' + (sIdx + 1)) + '</b>' + tag + '<span>' + money(secTotal) + '</span></div>';
-  if (!blocks.length) h += '<p class="m-sub m-pad">No line items.</p>';
+  let h = '<div class="m-qsec' + (active ? '' : ' inactive') + '"><div class="m-qsec-hd">' +
+    (ed ? '<input class="m-qsec-title" name="section-name" value="' + esc(title) + '" aria-label="Section name"' + roField('In the app you rename the section here.') + '>' : '<b>' + esc(title) + '</b>') + tag + '<span>' + money(secTotal) + '</span>' +
+    (ed ? '<button type="button" class="m-icbtn sm"' + secMenuToast(editable as 'build' | 'inv', s, (q.sections || []).length > 1) + ' aria-label="Section options">' + ic('ellipsis') + '</button>' : '') + '</div>';
+  if (editable === 'build') h += pdfColsHtml(q, sIdx);
+  if (!blocks.length) h += '<p class="m-sub m-pad">' + (ed ? 'Empty — add a line or a bundle below.' : 'No line items.') + '</p>';
   blocks.forEach((b) => {
-    if (!b.bundle) { h += lineRow(b.loose as LineX); return; }
+    if (!b.bundle) { h += lineRow(b.loose as LineX, ed); return; }
     const m = b.bundle.r;
+    const name = m.item || m.productName || 'Bundle';
     const kt = b.kids.reduce((sum, x) => sum + lineTotal(x), 0);
-    h += '<div class="m-bundle"><div class="m-bundle-hd">' + ic('package') + '<b>' + esc(m.item || m.productName || 'Bundle') + '</b><strong>' + money(kt) + '</strong></div>' +
-      (m.areas ? '<p class="m-bundle-areas-ro">' + esc(m.areas) + '</p>' : '') + (m.description ? '<p class="m-bundle-desc">' + esc(m.description) + '</p>' : '') +
-      b.kids.map(lineRow).join('') + '</div>';
+    h += '<div class="m-bundle"><div class="m-bundle-hd">' + ic('package') +
+      (ed ? '<input class="m-bundle-name" name="bundle-name" value="' + esc(m.item || m.productName || '') + '" placeholder="Bundle name" aria-label="Bundle name"' + roField('In the app you rename the bundle here.') + '>' : '<b>' + esc(name) + '</b>') +
+      '<strong>' + money(kt) + '</strong>' + (ed ? '<button type="button" class="m-icbtn sm"' + bundleMenuToast(editable as 'build' | 'inv', name) + ' aria-label="Bundle options">' + ic('ellipsis') + '</button>' : '') + '</div>' +
+      (ed ? '<label class="m-bundle-areas-row"><span>Areas</span><input class="m-bundle-areas" name="bundle-areas" value="' + esc(m.areas || '') + '" placeholder="e.g. stairs, 3 bedrooms"' + roField('In the app you set where the bundle’s work is here; it prints on the customer copy.') + '></label>'
+        : m.areas ? '<p class="m-bundle-areas-ro">' + esc(m.areas) + '</p>' : '') +
+      (m.description ? '<p class="m-bundle-desc">' + esc(m.description) + '</p>' : '') +
+      b.kids.map((x) => lineRow(x, ed)).join('') +
+      (ed ? '<button type="button" class="m-add-line"' + toast('In the app this adds a line to ' + (m.item || 'the bundle') + ': search the inventory, labor and the product catalog.') + '>' + ic('plus') + 'Add to ' + esc(m.item || 'bundle') + '</button>' : '') + '</div>';
   });
+  if (ed) h += '<div class="m-add-row"><button type="button" class="m-add-line"' + toast('In the app this adds a line: search the inventory, labor and the product catalog.') + '>' + ic('plus') + 'Add line</button>' +
+    '<button type="button" class="m-add-line"' + toast('In the app this adds a bundle to the section, and you name it straight away.') + '>' + ic('package') + 'Add bundle</button></div>';
   return h + '</div>';
 }
 /** totalsHtml; extra: rows after the total (an invoice's paid and balance). */
-function totalsHtml(t: { subtotal: number; tax: number; total: number; optional?: number }, q: Row, extra = ''): string {
+export function totalsHtml(t: { subtotal: number; tax: number; total: number; optional?: number }, q: Row, extra = ''): string {
   const rate = q.taxExempt ? 0 : Number(q.taxRate != null ? q.taxRate : 0.076);
   return '<div class="m-card m-totals"><div><span>Subtotal</span><b>' + money(t.subtotal) + '</b></div>' +
     '<div><span>Tax<small>' + (q.taxExempt ? 'Tax exempt' : (rate * 100).toFixed(3).replace(/0+$/, '').replace(/\.$/, '') + '%' + (q.taxCounty ? ' · ' + esc(q.taxCounty) : '') + ' · materials only') + '</small></span><b>' + money(t.tax) + '</b></div>' +
@@ -298,7 +364,7 @@ function mcChosen(q: Row, sIdx: number, type: 'mat' | 'lab', gi: number): boolea
   return local >= 0 && want === type + '-' + local;
 }
 /** _mqTotals: the quote builder's own sums (optional sections apart, tax on materials). */
-function mqTotals(q: Row): { subtotal: number; tax: number; total: number; optional: number } {
+export function mqTotals(q: Row): { subtotal: number; tax: number; total: number; optional: number; cost: number } {
   const secs: Row[] = q.sections || [];
   const isOpt = (s: number) => !!(secs[s || 0] && secs[s || 0].optional);
   const isMC = (s: number) => !!(secs[s || 0] && secs[s || 0].multipleChoice);
@@ -310,12 +376,14 @@ function mqTotals(q: Row): { subtotal: number; tax: number; total: number; optio
     }
     return !mcChosen(q, sIdx, type, gi);
   };
-  let mat = 0, lab = 0, opt = 0;
-  (q.materials || []).forEach((m: Row, gi: number) => { const s = m._section || 0; if (!quoteSecActive(q, s) || mcDrop('mat', s, gi, m)) return; const v = (m.quantity || 0) * (m.retailPrice || 0); if (isOpt(s)) opt += v; else mat += v; });
-  (q.labors || []).forEach((l: Row, gi: number) => { const s = l._section || 0; if (!quoteSecActive(q, s) || mcDrop('lab', s, gi, l)) return; const v = (l.retailPrice || 0) * (l.quantity || 1); if (isOpt(s)) opt += v; else lab += v; });
+  // cost: _qbRecalcRowTotals' materialsTotalCost + laborTotalCost (required lines only), for the
+  // builder's Cost · Margin line.
+  let mat = 0, lab = 0, opt = 0, cost = 0;
+  (q.materials || []).forEach((m: Row, gi: number) => { const s = m._section || 0; if (!quoteSecActive(q, s) || mcDrop('mat', s, gi, m)) return; const v = (m.quantity || 0) * (m.retailPrice || 0); if (isOpt(s)) opt += v; else { mat += v; cost += (m.quantity || 0) * (m.companyCost || 0); } });
+  (q.labors || []).forEach((l: Row, gi: number) => { const s = l._section || 0; if (!quoteSecActive(q, s) || mcDrop('lab', s, gi, l)) return; const v = (l.retailPrice || 0) * (l.quantity || 1); if (isOpt(s)) opt += v; else { lab += v; cost += (l.companyCost || 0) * (l.quantity || 1); } });
   const r2 = (n: number) => Math.round(n * 100) / 100;
   const subtotal = mat + lab, taxRate = q.taxRate ?? 0.076, tax = r2(mat * taxRate);
-  return { subtotal: r2(subtotal), tax, total: r2(subtotal + tax), optional: r2(opt) };
+  return { subtotal: r2(subtotal), tax, total: r2(subtotal + tax), optional: r2(opt), cost: r2(cost) };
 }
 /** _quotesAwaitingConversion: approved with no work order or invoice yet (and no number twin). */
 function awaitingConversion(q: Row): boolean {
@@ -357,11 +425,13 @@ function quoteScreen(q: Row): Screen {
   const editToast = locked
     ? 'In the app this offers to unlock ' + q.number + '; locking it again sends your changes to the work order to review.'
     : 'In the app this opens ' + q.number + ' in the quote builder: sections, lines and prices.';
+  // The quotes the phone has the builder drawn for open it (a locked one asks first, as the app).
+  const editAt = editTarget('quote', q)?.attrs || toast(editToast);
   const tools = '<div class="m-tools">' +
     '<button type="button"' + toast('In the app this opens the live quote, as ' + who + ' sees it.') + '>' + ic('eye') + '<span>Customer view</span></button>' +
     '<button type="button"' + toast('In the app this downloads the quote PDF.') + '>' + ic('file-down') + '<span>PDF</span></button>' +
     '<button type="button"' + toast('In the app this shares the quote link: text, WhatsApp, Messenger or copy.') + '>' + ic('share-2') + '<span>Share link</span></button>' +
-    '<button type="button"' + toast(editToast) + '>' + ic(locked ? 'lock' : 'pencil') + '<span>' + (locked ? 'Locked' : 'Edit') + '</span></button></div>';
+    '<button type="button"' + editAt + '>' + ic(locked ? 'lock' : 'pencil') + '<span>' + (locked ? 'Locked' : 'Edit') + '</span></button></div>';
   const site = q.siteAddress ? ' · ' + esc(addr1(q.siteAddress, q.siteAddress2)) : '';
   const body =
     '<div class="m-qhero"><small>' + esc(q.number) + (q.docName ? ' · ' + esc(q.docName) : '') + '</small><h1>' + money(t.total) + '</h1>' + quoteChip(q) + eyeHtml('quote', q.id) +
@@ -383,7 +453,7 @@ function quoteScreen(q: Row): Screen {
     (q.status === 'approved' && isAdmin() ? '<button type="button" class="m-btn ghost danger"' + toast('In the app an admin can take the approval back: it says what goes to the Recycle Bin, then returns ' + q.number + ' to Sent or Draft.') + '>' + ic('undo-2') + 'Unapprove</button>' : '') + '</div>';
   return {
     title: q.number || 'Quote', back: true, big: false, body, tab: 'proj',
-    actions: '<button type="button" class="m-icbtn"' + toast(editToast) + ' aria-label="' + (locked ? 'Quote is locked' : 'Edit quote') + '">' + ic(locked ? 'lock' : 'pencil') + '</button>',
+    actions: '<button type="button" class="m-icbtn"' + editAt + ' aria-label="' + (locked ? 'Quote is locked' : 'Edit quote') + '">' + ic(locked ? 'lock' : 'pencil') + '</button>',
   };
 }
 
@@ -444,7 +514,7 @@ function woGroupInvoice(j: Row): Row | null {
   return invs.find((i) => i && i.jobId === p.id) || null;
 }
 /** _woLineAreas: a line's Areas — its invoice twin's (the line's own, else its bundle's) unless set on the work order. */
-function woLineAreas(j: Row, r: Row, kind: 'mat' | 'lab'): string {
+export function woLineAreas(j: Row, r: Row, kind: 'mat' | 'lab'): string {
   if (!r) return '';
   let a = r.areas;
   if (!r.areasOwn) {
@@ -523,6 +593,7 @@ function woScreen(j: Row): Screen {
   const repOf = (r: Row | null) => (r ? r.salesRep || repName(r.salesRepId) : '');
   const jd = plainNotes(j.jobDescription), won = plainNotes(j.workOrderNotes);
   const editToast = 'In the app this opens ' + (j.number || 'the work order') + ' to edit: install dates, installer, site and the install list.';
+  const editAt = editTarget('job', j)?.attrs || toast(editToast);
   const body =
     '<div class="m-qhero m-qhero-txt"><small>' + esc(j.number || 'Work order') + (j.docName ? ' · ' + esc(j.docName) : '') + '</small>' +
     '<h1>' + esc(j.scheduledDate ? whenDay(j.scheduledDate) : 'Not scheduled') + '</h1>' + jobChip(j) + eyeHtml('job', j.id) +
@@ -532,7 +603,7 @@ function woScreen(j: Row): Screen {
     '<div class="m-tools m-tools-3">' +
     '<button type="button"' + toast('In the app this opens the work order PDF, as the installer gets it.') + '>' + ic('eye') + '<span>Preview PDF</span></button>' +
     '<button type="button"' + toast('In the app this downloads the work order PDF.') + '>' + ic('file-down') + '<span>Download PDF</span></button>' +
-    '<button type="button"' + toast(editToast) + '>' + ic('pencil') + '<span>Edit</span></button></div>' +
+    '<button type="button"' + editAt + '>' + ic('pencil') + '<span>Edit</span></button></div>' +
     '<div class="m-card m-kvs">' + kv('Status', jobStatusLabel(j.status)) + kv('Install date', j.scheduledDate ? installRange(String(j.scheduledDate).slice(0, 10), j.durationDays) : 'Not scheduled', { always: true }) +
     kv('Crew', crewName(j) || 'Not assigned', { always: true }) + kv('Site', site) + kv('Site contact', j.siteContact) + kv('Access details', j.accessDetails) +
     kv('Started', j.startedAt ? whenDay(j.startedAt) : '') + kv('Completed', j.completedAt ? whenDay(j.completedAt) : '') +
@@ -546,7 +617,7 @@ function woScreen(j: Row): Screen {
     fullAppLink('this work order');
   return {
     title: j.number || 'Work order', back: true, big: false, body, tab: 'proj',
-    actions: '<button type="button" class="m-icbtn"' + toast(editToast) + ' aria-label="Edit work order">' + ic('pencil') + '</button>',
+    actions: '<button type="button" class="m-icbtn"' + editAt + ' aria-label="Edit work order">' + ic('pencil') + '</button>',
   };
 }
 
@@ -598,13 +669,13 @@ function invActions(i: Row): string {
     '<button type="button"' + toast('In the app this opens the live invoice, as the customer sees it.') + '>' + ic('eye') + '<span>Customer view</span></button>' +
     '<button type="button"' + toast('In the app this downloads the invoice PDF.') + '>' + ic('file-down') + '<span>PDF</span></button>' +
     '<button type="button"' + toast('In the app this copies the live invoice link.') + '>' + ic('link') + '<span>Copy link</span></button>' +
-    '<button type="button"' + toast('In the app this opens ' + n + ' to edit: lines, payment terms, due date and site.') + '>' + ic('pencil') + '<span>Edit</span></button></div>';
+    '<button type="button"' + (editTarget('invoice', i)?.attrs || toast('In the app this opens ' + n + ' to edit: lines, payment terms, due date and site.')) + '>' + ic('pencil') + '<span>Edit</span></button></div>';
   const sent = finalSentLabel(i);
-  const fin = '<label class="m-card m-final"><input type="checkbox"' + (i.finalInvoice ? ' checked' : '') +
+  const fin = '<label class="m-card m-final"><input type="checkbox" name="final-invoice"' + (i.finalInvoice ? ' checked' : '') +
     toast(i.finalInvoice ? 'In the app this turns Final off: the customer is asked for what the terms call for now.' : 'In the app this marks it the final invoice: the customer is asked for the whole remaining balance.') + '>' +
     '<span><b>Final invoice</b><small>' + (i.finalInvoice ? 'On — the customer is asked for the whole remaining balance' : 'Off — the customer is asked for what the terms call for now') + '</small>' +
     (sent ? '<small class="m-final-sent">✓ ' + esc(sent) + '</small>' : '') + '</span></label>';
-  const card = '<label class="m-card m-final"><input type="checkbox"' + (i.cardPayOff ? '' : ' checked') +
+  const card = '<label class="m-card m-final"><input type="checkbox" name="card-payments"' + (i.cardPayOff ? '' : ' checked') +
     toast(i.cardPayOff ? 'In the app this turns card payments on: the customer can pay by card on the live invoice.' : 'In the app this turns card payments off: the live invoice asks the customer to contact you to pay.') + '>' +
     '<span><b>Card payments</b><small>' + (i.cardPayOff ? 'Off — the live invoice asks the customer to contact us to pay' : 'On — the customer can pay by card on the live invoice') + '</small></span></label>';
   // Due now, set by hand: only before Final, while money is owed.
@@ -657,7 +728,7 @@ function invScreen(i: Row): Screen {
     fullAppLink('this invoice');
   return {
     title: i.number || 'Invoice', back: true, big: false, body, tab: 'proj',
-    actions: s !== 'void' ? '<button type="button" class="m-icbtn"' + toast(editToast) + ' aria-label="Edit invoice">' + ic('pencil') + '</button>' : '',
+    actions: s !== 'void' ? '<button type="button" class="m-icbtn"' + (editTarget('invoice', i)?.attrs || toast(editToast)) + ' aria-label="Edit invoice">' + ic('pencil') + '</button>' : '',
   };
 }
 

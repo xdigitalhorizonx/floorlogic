@@ -7,14 +7,17 @@
 // section comes near.
 import {
   TODAY, activeLeads, crewName, data, esc, getCustomer, ic, iconSprite, initials, streetOf,
-  fmtSurveyWindow, toast, go, type Row,
+  fmtSurveyWindow, systemSalesReps, toast, go, type Row,
 } from './html';
+import { createHash } from 'node:crypto';
 import { phoneWorld } from '../../data/phone-app/world';
 import type { Screen, Screens, Sheet, Sheets, TabKey } from './types';
 import { clientHint, clientScreens } from './screens-clients';
 import { projectHint, projectScreens } from './screens-projects';
+import { editorScreens } from './screens-editors';
 import { bellCount, bellSheet, opsHint, opsScreens } from './screens-ops';
-import { casparPanel } from './caspar';
+import { casparFab, casparPanel, casparScreenBody, casparWork } from './caspar';
+import { menuHtml, sheetHtml } from './chrome';
 import { calendarMain, levels, type CalDay, type CalendarData, type Scope } from './view';
 
 // ------------------------------------------------------------------ shell --
@@ -33,7 +36,7 @@ export function headerHtml(s: { title: string; back?: boolean; actions?: string 
   return '<div class="m-hd-row">' +
     (s.back ? '<button type="button" class="m-icbtn m-back" data-back aria-label="Back">' + ic('chevron-left') + '</button>' : BRAND) +
     '<div class="m-hd-title">' + esc(s.title || '') + '</div>' +
-    '<div class="m-hd-act">' + (s.actions || '') + bellBtn() + (s.back ? '' : '<button type="button" class="m-avatar"' + go('more') + ' aria-label="Account and settings">' + esc(initials(myName())) + '</button>') + '</div>' +
+    '<div class="m-hd-act">' + (s.actions || '') + bellBtn() + (s.back ? '' : '<button type="button" class="m-avatar"' + go('more') + ' aria-label="' + esc(initials(myName())) + ', account and settings">' + esc(initials(myName())) + '</button>') + '</div>' +
     '</div>';
 }
 /** What goes in the screen's main area: the big title, then the body (mobile.js render). */
@@ -49,7 +52,8 @@ export function tabsHtml(on: TabKey): string {
     menuTab('cli', 'm-tab-cli', 'users', 'Clients', newLeads ? '<b class="m-badge">' + newLeads + '</b>' : '') +
     '<button type="button" class="m-tab m-tab-new" data-sheet="create" aria-label="Create new">' + ic('plus') + '</button>' +
     menuTab('proj', 'm-tab-proj', 'folder', 'Projects') +
-    '<button type="button" class="m-tab m-tab-csp" data-caspar aria-label="Talk to Caspar">' + ic('sparkles') + '<span>Caspar</span></button>';
+    // Lit on her own page (and while her sheet is up: the island adds that).
+    '<button type="button" class="m-tab m-tab-csp' + (on === 'csp' ? ' on' : '') + '" data-caspar aria-label="Talk to Caspar"' + (on === 'csp' ? ' aria-current="page"' : '') + '>' + ic('sparkles') + '<span>Caspar</span></button>';
 }
 
 // ------------------------------------------------------------------ menus --
@@ -58,7 +62,8 @@ export interface Menu { title: string; items: MenuItem[] }
 function menuItem(route: string, icon: string, label: string, sub: string): MenuItem {
   return { route, html: ic(icon) + '<span><b>' + esc(label) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' };
 }
-function menus(): Record<Exclude<TabKey, ''>, Menu> {
+export type MenuKey = Exclude<TabKey, '' | 'csp'>;
+function menus(): Record<MenuKey, Menu> {
   const n = (calItems(TODAY, TODAY, 'company')[TODAY] || []).length;
   return {
     ops: { title: 'Operations', items: [
@@ -91,7 +96,8 @@ function createSheet(): Sheet {
       { icon: 'user-plus', label: 'New lead', sub: 'Someone who called or asked for an estimate', primary: true, attrs: toast('In the app this opens a new lead: name, phone, address and what they need.') },
       { icon: 'file-plus', label: 'New quote', sub: 'For a customer or a lead', attrs: toast('In the app this starts a quote: pick the customer or lead, then build it.') },
       { icon: 'users', label: 'New customer', attrs: toast('In the app this opens a new customer: name, phone, email and address.') },
-      { icon: 'sparkles', label: 'Build quote with Caspar', sub: 'Talk it through, type it, or scan a written quote', attrs: ' data-caspar' },
+      // M.tab('caspar'): her own page, a fresh start on her tab.
+      { icon: 'sparkles', label: 'Build quote with Caspar', sub: 'Talk it through, type it, or scan a written quote', attrs: ' data-tab="caspar"' },
     ]),
   };
 }
@@ -138,7 +144,7 @@ function repUser(repId: unknown, slotEmail?: unknown): string {
   const d = data();
   const byEmail = (e: unknown) => { const p = d.profiles.find((x) => x && x.active !== false && String(x.email || '').toLowerCase() === String(e || '').toLowerCase()); return p ? String(p.id) : ''; };
   if (repId) {
-    const rep = (d.settings.systemSalesReps || []).find((r: Row) => r && r.id === repId);
+    const rep = systemSalesReps().find((r: Row) => r && r.id === repId);
     if (rep) {
       if (rep.userId && d.profiles.some((p) => p.id === rep.userId)) return rep.userId;
       const v = byEmail(rep.email);
@@ -257,16 +263,24 @@ export interface PayloadScreen {
   n: string;
   /** 1 when the header has Back. */
   b?: 1;
+  /** What is docked at the bottom (an editor's Total and Save bar). */
+  f?: string;
+  /** 1: no bottom tabs (Caspar's round button stands in). */
+  x?: 1;
 }
 export interface PhonePayload {
   today: string;
   screens: Record<string, PayloadScreen>;
   sheets: Record<string, Sheet>;
-  menus: Record<Exclude<TabKey, ''>, Menu>;
+  menus: Record<MenuKey, Menu>;
   tabs: Record<string, string>;
   calendar: CalendarData;
-  /** The Caspar sheet's inside (mobile.js M.casparTab, at rest). */
+  /** The Caspar sheet's inside (mobile.js cdBuild + Caspar.mount): her start view. */
   caspar: string;
+  /** Her work view (caspar.js workHtml at rest), for "Rather type? Chat with Caspar instead". */
+  cspWork: string;
+  /** Her round button (mobile.js cdBuild), shown on screens without the bottom tabs. */
+  fab: string;
   /** ic('check', 'm-pop-ck'): the mark on the menu choice you are on. */
   check: string;
   /** ic('x'): a sheet's Close. */
@@ -282,22 +296,26 @@ export function phonePayload(): PhonePayload {
   const cal = calendarData();
   const all: Screens = {};
   const sheets: Sheets = { create: createSheet(), bell: bellSheet() };
-  for (const g of [clientScreens(), projectScreens(), opsScreens()]) {
+  for (const g of [clientScreens(), projectScreens(), editorScreens(), opsScreens()]) {
     Object.assign(all, g.screens);
     Object.assign(sheets, g.sheets);
   }
+  // mobile.js scrCaspar.
+  all.caspar = { title: 'Caspar', bigSub: 'Beta · your assistant in the app', body: casparScreenBody(myName()), tab: 'csp' };
   const screens: Record<string, PayloadScreen> = {
     calendar: { h: headerHtml({ title: 'Calendar' }), m: calendarMain(cal, TODAY.slice(0, 7), TODAY, 'company'), t: 'ops', n: 'Calendar' },
   };
-  for (const [k, s] of Object.entries(all)) screens[k] = { h: headerHtml(s), m: mainHtml(s), t: s.tab, n: s.title, ...(s.back ? { b: 1 as const } : {}) };
+  for (const [k, s] of Object.entries(all)) {
+    screens[k] = { h: headerHtml(s), m: mainHtml(s), t: s.tab, n: s.title, ...(s.back ? { b: 1 as const } : {}), ...(s.footer ? { f: levels(s.footer) } : {}), ...(s.noTabs ? { x: 1 as const } : {}) };
+  }
   for (const s of Object.values(sheets)) s.body = levels(s.body);
   const tabs: Record<string, string> = {};
-  for (const t of ['ops', 'cli', 'proj', ''] as TabKey[]) tabs[t] = tabsHtml(t);
-  const caspar = casparPanel();
+  for (const t of ['ops', 'cli', 'proj', 'csp', ''] as TabKey[]) tabs[t] = tabsHtml(t);
+  const caspar = levels(casparPanel(myName()));
   const check = ic('check', 'm-pop-ck');
   const close = ic('x');
   const m = menus();
-  built = { today: TODAY, screens, sheets, menus: m, tabs, calendar: cal, caspar, check, close, sprite: iconSprite() };
+  built = { today: TODAY, screens, sheets, menus: m, tabs, calendar: cal, caspar, cspWork: levels(casparWork()), fab: casparFab(), check, close, sprite: iconSprite() };
   return built;
 }
 
@@ -310,6 +328,12 @@ function spriteFor(html: string): string {
 }
 
 /** The phone as the page first draws it: the Calendar, its header and the tabs. */
+/** A short hash of the screens file, put on its URL (screens.json?v=…), so a browser or CDN that
+ *  kept an older build's file can never hand it to this build's page. */
+export function payloadVersion(): string {
+  return createHash('sha256').update(JSON.stringify(phonePayload())).digest('hex').slice(0, 12);
+}
+
 export function phoneShell(): { header: string; main: string; tabs: string; sprite: string } {
   const p = phonePayload();
   const s = p.screens.calendar;
@@ -319,25 +343,41 @@ export function phoneShell(): { header: string; main: string; tabs: string; spri
 
 /** Every piece of markup the phone can show, for tools/phone-css.mjs (which CSS rules to keep). */
 export function phoneMarkupForCss(): string {
+  return phoneTreeForCss();
+}
+
+/**
+ * Every state the phone can be in, drawn at once as ONE tree, the way the page and the island nest
+ * it: the page's screen box and shell (OnTheRoad.astro), every header, every screen's main area,
+ * every tab row (menus open and shut), every sheet and menu as the island wraps them (chrome.ts),
+ * a toast, Caspar's sheet, and the calendar states the island draws. tools/phone-css.mjs keeps a
+ * CSS rule only if it can match something in this tree, so it must hold everything that can be
+ * on the screen. (The app's state classes all sit on .pa together: that only ever keeps more.)
+ */
+export function phoneTreeForCss(): string {
   const p = phonePayload();
-  const parts: string[] = [
-    // The shell (OnTheRoad.astro) and what the island adds: sheets, menus, toasts, Caspar.
-    '<div class="pa m-sheet-open m-has-foot m-no-tabs" id="m-app"><header class="m-hd m-hd-scrolled" id="m-hd"></header><div class="m-main" id="m-main"></div><div class="m-foot" id="m-foot"></div><nav class="m-tabs" id="m-tabs"></nav><div id="m-layer"></div>' +
-      '<div class="toast-container" id="toast-container"><div class="toast info removing"><span></span><span></span></div></div></div>',
-    '<div class="m-sheet-wrap in out"><div class="m-scrim"></div><section class="m-sheet m-sheet-full"><div class="m-grab"></div><header class="m-sh-hd"><h2></h2><button class="m-icbtn"></button></header><div class="m-sh-body"></div></section></div>',
-    '<div class="m-sheet-wrap m-pop-wrap in out"><div class="m-scrim m-pop-scrim"></div><div class="m-pop"><button class="m-pop-i on"></button></div></div>',
-    '<section id="m-csp-sheet" class="open">' + p.caspar + '</section>',
-    p.check, p.close, p.calendar.add, p.calendar.icons.prev,
-  ];
-  for (const t of Object.values(p.tabs)) parts.push(t);
-  for (const m of Object.values(p.menus)) for (const it of m.items) parts.push(it.html);
-  for (const s of Object.values(p.screens)) parts.push(s.h, s.m);
-  for (const s of Object.values(p.sheets)) parts.push(s.body);
-  for (const sc of Object.values(p.calendar.days)) for (const d of Object.values(sc)) parts.push(d.rows);
-  // Calendar states the island draws: other days (empty, "Next: …"), Mine, a month with no today.
-  parts.push(calendarMain(p.calendar, '2027-01', '2027-01-05', 'mine'), calendarMain(p.calendar, '2026-12', '2026-12-30', 'company'));
-  // A site's access details (sitesSection): the sample shop's sites have none yet, but a site
-  // that does must still look like the app's.
-  parts.push('<div class="m-ct"><span class="m-ct-txt"><b></b><small></small><small class="m-site-acc"></small></span></div>');
-  return parts.join('\n');
+  const cal = p.calendar;
+  // Every sheet as the island wraps it, and one drawn full height too (chrome.ts sheetHtml can).
+  const sheetList = Object.values(p.sheets);
+  const sheets = [...sheetList, { ...sheetList[0], full: true }].map((s) => '<div class="m-sheet-wrap in out">' + sheetHtml(s, p.close) + '</div>').join('');
+  const menus = Object.values(p.menus).map((m) => '<div class="m-sheet-wrap m-pop-wrap in out">' + menuHtml(m.title, m.items, m.items[0]?.route || '', p.check) + '</div>').join('');
+  const days = Object.values(cal.days).flatMap((sc) => Object.values(sc).map((d) => '<div class="m-agenda">' + d.rows + '</div>')).join('');
+  const tabs = Object.values(p.tabs).map((t) => t + t.replace(/aria-expanded="false"/g, 'aria-expanded="true"')).join('');
+  return '<div class="road-device"><div class="pa-screen">' +
+    '<div class="pa m-sheet-open m-has-foot m-no-tabs" id="m-app" data-pa="" data-m-csp-fab="1" inert="">' + p.sprite +
+    '<header class="m-hd m-hd-scrolled" id="m-hd">' + Object.values(p.screens).map((s) => s.h).join('') + '</header>' +
+    '<div class="m-main" id="m-main" tabindex="-1">' + Object.values(p.screens).map((s) => s.m).join('') +
+      // Calendar states the island draws: other days (empty, "Next: …"), Mine, a month with no today.
+      calendarMain(cal, '2027-01', '2027-01-05', 'mine') + calendarMain(cal, '2026-12', '2026-12-30', 'company') + days +
+      // A site's access details (sitesSection): the sample shop's sites have none yet, but a site
+      // that does must still look like the app's.
+      '<div class="m-ct"><span class="m-ct-txt"><b></b><small></small><small class="m-site-acc"></small></span></div>' +
+    '</div>' +
+    '<div class="m-foot" id="m-foot">' + Object.values(p.screens).map((s) => s.f || '').join('') + '</div>' +
+    '<nav class="m-tabs" id="m-tabs">' + tabs + '</nav>' +
+    '<div id="m-layer">' + sheets + menus + '</div>' +
+    '<div class="toast-container" id="toast-container"><div class="toast info removing"><span></span><span></span></div></div>' +
+    '<section id="m-csp-sheet" class="open" role="dialog">' + p.caspar + '<div class="csp csp-panel csp-sheet csp-mobile">' + p.cspWork + '</div></section>' + p.fab.replace(' hidden', '') +
+    '<p class="sr-only" data-pa-live=""></p>' +
+    '</div></div></div>';
 }

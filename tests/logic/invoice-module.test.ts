@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { chain } from '../../src/data/sample-data';
 import { addDays, dueNowTotal, MONEY_RULES_355EDA6, PaymentTerms } from '../../src/lib/logic';
+import { paidLine } from '../../src/lib/logic/invoice-module';
 import { invoiceData as d } from '../../src/data/modules/invoice';
 import {
   ivmInitialState, ivmHeadDue, ivmPaperDue, ivmPhonePay, ivmPhoneTotals, ivmPhoneDue, ivmTakeView, ivmSetDueNow, ivmDueNowToast,
   ivmBreakdown, ivmTermPreview, ivmTaskDue, ivmPhoneReps, ivmDirty, ivmUpfront, ivmStatus, ivmCharge, ivmDue, ivmPayMethod,
-  ivmScreenTotal, finalToast, cardToast, savedToast, type IvmPay, type IvmState,
+  ivmScreenTotal, finalToast, cardToast, savedToast, ivmStepAge, ivmPayStep, ivmOverpayRefusal, ivmToday, type IvmPay, type IvmState,
 } from '../../src/lib/logic/invoice-module';
+import { paymentAmount, fmtMoney } from '../../src/lib/logic';
 
 const card = (amount: number, day: number): IvmPay => ({ amount, method: d.card.method, date: addDays(d.createdAt, day), cardBrand: d.card.brand, cardLast4: d.card.last4 });
 const at = (s: IvmState, age: number): IvmState => ({ ...s, age });
@@ -56,14 +58,14 @@ describe('Get paid — start (unpaid, right after the convert)', () => {
   const s = ivmInitialState(d);
   it('the fixed app: header and paper ask $1,450.97 now, one rounding rule everywhere', () => {
     expect(ivmHeadDue(d, s)).toEqual({ cap: 'Due Now', amount: '$1,450.97', big: true, tone: 'due', sub: 'balance $2,901.93 · of $2,901.93' });
-    expect(ivmPaperDue(d, s)).toMatchObject({ paid: '-$0.00', split: true, bal: '$2,901.93', dueNow: '$1,450.97', owe: true, note: '50% deposit — remaining $1,450.96 due upon completion', showAdj: true, adjTag: '' });
+    expect(ivmPaperDue(d, s)).toMatchObject({ paid: '$0.00', split: true, bal: '$2,901.93', dueNow: '$1,450.97', owe: true, note: '50% deposit — remaining $1,450.96 due upon completion', showAdj: true, adjTag: '' });
     expect(ivmUpfront(d, s)).toBe('→ $1,450.97 due upfront');
     expect(ivmStatus(d, s)).toBe('unpaid');
   });
   it('the customer page computes the same due as the chain, and the card is charged the same', () => {
     expect(ivmPhoneDue(d, s)).toEqual(chain.invoice.dueNow.created.screen);
     expect(ivmPaperDue(d, s).note).toBe(chain.invoice.dueNow.created.screenNote);
-    expect(ivmPhoneTotals(d, s)).toEqual({ tax: '$93.67', total: '$2,901.93', paid: '-$0.00', split: true, bal: '$2,901.93', dueNow: '$1,450.97', note: '50% deposit — remaining $1,450.96 due upon completion' });
+    expect(ivmPhoneTotals(d, s)).toEqual({ tax: '$93.67', total: '$2,901.93', paid: '$0.00', split: true, bal: '$2,901.93', dueNow: '$1,450.97', note: '50% deposit — remaining $1,450.96 due upon completion' });
     expect(ivmPhonePay(d, s)).toEqual({ kind: 'card', dueNow: '$1,450.97', note: '50% deposit — remaining $1,450.96 due upon completion', charge: 1450.97 });
   });
   it('one switch in money-rules.ts puts back 355eda6 (the golden $1,450.96)', () => {
@@ -185,5 +187,55 @@ describe('Get paid — tasks and the T&C list', () => {
     expect(ivmTermPreview(d.tcs[0]!.body)).toBe('Payment is due per the terms stated above. We accept check, credit card, and ACH transfer. Please reference the invoice number on all paymen…');
     expect(ivmTermPreview(d.tcs[1]!.body)).toBe(d.tcs[1]!.body);
     expect(s.b.tc).toEqual([true, true, true, false, false]);
+  });
+});
+
+describe('Get paid — Take Payment rules (rounding, overpaying, the story clock)', () => {
+  it('rounds the amount first and refuses anything not above zero (0.004 is not a $0.00 payment)', () => {
+    expect(paymentAmount('0.004')).toBeNull();
+    expect(paymentAmount('0')).toBeNull();
+    expect(paymentAmount('')).toBeNull();
+    expect(paymentAmount('-5')).toBeNull();
+    expect(paymentAmount('abc')).toBeNull();
+    expect(paymentAmount('0.005')).toBe(0.01);
+    expect(paymentAmount('1450.964')).toBe(1450.96);
+  });
+
+  it('never takes the balance below $0, and paid in full never reads $-0.00', () => {
+    const { s3 } = story();
+    expect(ivmStatus(d, s3)).toBe('paid');
+    expect(ivmOverpayRefusal(d, s3, 0.01)).toContain('paid in full');
+    const { s1 } = story();
+    const bal = ivmTakeView(d, s1).bal;
+    expect(ivmOverpayRefusal(d, s1, bal)).toBeNull();
+    expect(ivmOverpayRefusal(d, s1, bal + 0.01)).toBe(`That's more than the ${fmtMoney(bal)} balance.`);
+    expect(ivmOverpayRefusal(d, s1, 2000)).toBe(`That's more than the ${fmtMoney(bal)} balance.`);
+    const rows = ivmBreakdown(d, s3);
+    const due = rows.find((r) => r.label === 'Balance Due' || r.label === 'Balance')!;
+    expect(due.value).toBe('$0.00');
+    expect(rows.map((r) => r.value).join(' ')).not.toContain('-0.00');
+    expect(fmtMoney(-1e-9)).toBe('$0.00');
+    expect(fmtMoney(-0.004)).toBe('$0.00');
+    expect(fmtMoney(-12.5)).toBe('$-12.50');
+  });
+
+  it('moves the clock to each payment’s story day: deposit Fri Dec 18, check #2318 Mon Dec 28', () => {
+    const s0 = ivmInitialState(d);
+    expect(ivmPayStep(s0)).toBe('deposit');
+    expect(ivmToday(d, at(s0, ivmStepAge(d, s0, 'deposit')))).toBe(chain.dates.deposit);
+    const { s1 } = story();
+    expect(ivmPayStep(s1)).toBe('balance');
+    expect(ivmToday(d, at(s1, ivmStepAge(d, s1, 'balance')))).toBe(chain.dates.balance);
+    expect(d.checkNumber).toBe('2318');
+    // Never back: a clock already past the day stays put.
+    expect(ivmStepAge(d, at(s0, 20), 'deposit')).toBe(20);
+  });
+});
+
+describe('Get paid — the Paid row never reads -$0.00', () => {
+  it('shows $0.00 before any payment and a minus once money is in', () => {
+    expect(paidLine(0)).toBe('$0.00');
+    expect(paidLine(0.001)).toBe('$0.00');
+    expect(paidLine(1450.97)).toBe('-$1,450.97');
   });
 });

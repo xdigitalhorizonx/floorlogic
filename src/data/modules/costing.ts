@@ -7,6 +7,7 @@
  */
 import { chain, installers, products, supplies, thread } from '../sample-data';
 import type { WoStatus } from '../../lib/logic';
+import world from '../phone-app/world-rows.json';
 import type { JcmData } from '../../islands/job-costing';
 
 const wo = chain.workOrder;
@@ -44,6 +45,8 @@ export const costingData: JcmData = {
   scheduledDate: wo.scheduledDate,
   rep: { name: chain.rep.name, rate: chain.rep.commissionRate },
   installer: { id: crew.id, name: crew.name },
+  // Who is signed in to the shop (the phone world's session): "Recorded … by Dale Whitaker".
+  user: world.session.name,
   people: installers.map((i) => ({ id: i.id, name: i.name })),
   vendors: [...new Set([...products.map((p) => p.vendor), ...chain.jobCosts.pos.map((p) => p.vendor)])].sort((a, b) => a.localeCompare(b)),
   supplies: supplies.map((x) => ({ id: x.id, name: x.name, unitCost: x.unitCost, uom: x.uom })),

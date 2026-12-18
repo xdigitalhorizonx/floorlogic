@@ -10,7 +10,6 @@ export * from './cartons';
 export * from './roll';
 export * from './tax';
 export * from './quote-totals';
-export * from './quote-fixed';
 export * from './deposit';
 export * from './due-now';
 export * from './lead-pipeline';
