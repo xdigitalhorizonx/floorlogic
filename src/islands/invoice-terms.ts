@@ -1,236 +1,186 @@
 /**
- * "Get paid" — IN-330 in today's invoice screen (renderInvoiceBuilder, main L18331): Payment Terms
- * beside the Tax Rate, the due date (the same day next month — DocumentDates.invoiceDueDate), the
- * sections as the quote left them, the totals down to BALANCE DUE, the 💳 Payment Schedule (Down
- * Payment %), the ☐ Final Invoice toggle (toggleFinalInvoice L6496), 💰 Take Payment → Record
- * Payment (openTakePaymentModal L20865, recordPayment L21005) and the 💳 Payments card (L18364) —
- * beside the customer's live invoice and its PAYMENT card (q L1679-1745).
+ * "Get paid" — IN-5981 on the app's invoice screen (355eda6 renderInvoiceBuilder) beside Chuck
+ * Miller's live invoice (q.html) on his phone. The header's 💰 Take Payment, ☐ Final Invoice, 💾 Save,
+ * Due Now box and 💳 Card payments switch; the paper's Sales Rep and Payment Terms selects, totals
+ * down to DUE NOW, "✎ Change amount due now", Terms & Conditions and Down Payment %; the Invoice
+ * Tasks and Payments cards — and the customer's PAYMENT card, where the deposit is paid by card.
  *
- * What the customer is asked for comes from due-now.ts (`dueNowView` → `computeDueNow`, the rule
- * Stripe actually charges); the header badge follows the stored status `recordPayment` writes;
- * "Take Payment" shows while more than half a cent is owed. No card is ever charged here: the live
- * invoice's card form needs the shop's own Stripe account, so its pay button and the office's
- * Charge Card tab are shown inert, and say so. Fictional sample data; nothing is saved or sent.
+ * Every figure comes from src/lib/logic/invoice-module.ts (which asks payment-terms.ts). Builder
+ * edits (terms, %, reps, T&C) show on the screen at once and reach the live invoice on 💾 Save;
+ * Final, Card payments, due-now changes and payments are stored at once — as in the app. No card
+ * is charged and nothing is saved or sent: the phone's card form is the app's, minus Stripe.
  */
 import gsap from 'gsap';
+import { fmtMoney, fmtDate, fmtNum, fmtWeekdayShort, canTakePayment, paymentTypeLabel, paymentCardLine, paymentRecordedToast, RECORD_PAYMENT_METHODS, ENTER_VALID_AMOUNT, round2 } from '../lib/logic';
+import type { ISODate } from '../lib/logic';
 import {
-  dueNowView, invoiceStatus, canTakePayment, paymentTypeLabel, paymentRecordedToast, fmtMoney, fmtDate, fmtNum, fmtQty,
-  fmtWeekdayShort, addDays, round2, RECORD_PAYMENT_METHODS, ENTER_VALID_AMOUNT,
-} from '../lib/logic';
-import type { ISODate, InvoiceStatus, DueNowView, SectionKind } from '../lib/logic';
+  IVM_MAX_AGE, ivmInitialState, ivmToday, ivmPaid, ivmBalNow, ivmStatus, ivmStatusLabel, ivmPillClass, ivmDirty, ivmHeadDue, ivmBreakdown,
+  ivmPaperDue, ivmUpfront, ivmTermPreview, ivmTakeView, ivmSetDueNow, ivmDueNowToast, ivmDue, ivmPhonePay, ivmPhoneTotals, ivmPhoneReps,
+  ivmPayMethod, ivmTaskDue, ivmPhoneText, finalToast, cardToast, cardTitle, savedToast, DUE_NOW_EMPTY, DUE_NOW_FINAL_TOAST,
+  type IvmData, type IvmState, type IvmPay,
+} from '../lib/logic/invoice-module';
 import { withAppIcons } from '../data/modules/app-icons';
 import { appToaster } from '../data/modules/app-toast';
-
-export interface IvmLine {
-  kind: 'mat' | 'lab';
-  name: string;
-  /** Style (materials) or the labor's description. */
-  desc: string;
-  qty: number;
-  /** The invoice screen's UOM (the cost UOM for materials). */
-  uom: string;
-  /** What the customer's page prints (coverage UOM for materials). */
-  pUom: string;
-  rate: number;
-  /** Unrounded qty × price, as the app keeps it. */
-  amount: number;
-}
-export interface IvmSection {
-  title: string;
-  kind: SectionKind;
-  lines: IvmLine[];
-  /** Unrounded section sums. */
-  materials: number;
-  labor: number;
-}
-export interface IvmData {
-  number: string;
-  customer: string;
-  initials: string;
-  phone: string;
-  email: string;
-  city: string;
-  rep: { name: string; email: string };
-  shop: { name: string; address: string; city: string; phone: string; email: string };
-  /** Date-only issue day; the demo clock counts from here. */
-  createdAt: ISODate;
-  /** The same day next month (DocumentDates.invoiceDueDate). */
-  dueDate: ISODate;
-  /** Unrounded materials / labor sums. */
-  materials: number;
-  labor: number;
-  subtotal: number;
-  tax: number;
-  taxRate: number;
-  taxCounty: string;
-  total: number;
-  /** Unrounded subtotal + tax. */
-  rawTotal: number;
-  terms: string;
-  pct: number;
-  termsOptions: string[];
-  sections: IvmSection[];
-}
-export interface IvmPayment { amount: number; method: string; date: ISODate; checkNumber?: string }
-export interface IvmState {
-  terms: string;
-  pct: number;
-  /** Days since the invoice was made (the demo clock). */
-  age: number;
-  final: boolean;
-  payments: IvmPayment[];
-}
-
-export const IVM_MAX_AGE = 60;
-
-export function ivmInitialState(d: IvmData): IvmState {
-  return { terms: d.terms, pct: d.pct, age: 0, final: false, payments: [] };
-}
 
 export function esc(v: unknown): string {
   return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
-/** The demo clock's "today": the invoice's issue day + its age. */
-export const ivmToday = (d: IvmData, s: IvmState): ISODate => addDays(d.createdAt, s.age);
-/** Noon UTC on that day, so the age maths never depends on the viewer's time zone. */
-const noonMs = (iso: ISODate): number => Date.parse(`${iso}T12:00:00Z`);
-export const ivmPaid = (s: IvmState): number => round2(s.payments.reduce((a, p) => a + p.amount, 0));
-/** What the invoice screen shows as Balance Due (`balNow`, main L18361) — negative when overpaid, as in the app. */
-export const ivmBalance = (d: IvmData, s: IvmState): number => round2(d.total - ivmPaid(s));
-/** The status `recordPayment` stores (paid ≥ total → paid, anything paid → deposit) — the header badge reads it. */
-export const ivmStatus = (d: IvmData, s: IvmState): InvoiceStatus => invoiceStatus(d.total, s.payments);
-export const ivmStatusLabel = (st: InvoiceStatus): string => st.charAt(0).toUpperCase() + st.slice(1);
-/** The invoice screen's header badge (main L18376): paid green, deposit amber, unpaid GREY. */
-export const ivmPillClass = (st: InvoiceStatus): string => `a-pill ${st === 'paid' ? 'a-green' : st === 'deposit' ? 'a-amber' : 'a-gray'}`;
-
-export function ivmView(d: IvmData, s: IvmState): DueNowView {
-  return dueNowView(
-    { total: d.total, paid: ivmPaid(s), terms: s.terms, downPaymentPct: s.pct, finalInvoice: s.final, createdAt: d.createdAt },
-    noonMs(ivmToday(d, s)),
-  );
-}
-
-/** 💳 Payment Schedule line (main L18375 + L18461): (subtotal + tax) × % — the screen's unrounded figures, fmt$. */
-export function ivmUpfront(d: IvmData, s: IvmState): string {
-  const amt = (d.materials + d.labor + d.materials * d.taxRate) * (s.pct / 100);
-  return `→ ${fmtMoney(amt)} due upfront`;
-}
-
-/** The demo clock line: "Thu, Oct 15, 2026 · invoice 0 days old". */
+/** The demo clock line: "Thu, Dec 17, 2026 · invoice 0 days old". */
 export function ivmClockText(d: IvmData, s: IvmState): string {
   const t = ivmToday(d, s);
   return `${fmtWeekdayShort(t)}, ${t.slice(0, 4)} · invoice ${s.age} day${s.age === 1 ? '' : 's'} old`;
 }
 
-/** Header: 💰 Take Payment while money is owed, else "✅ Paid in Full" (main L18382). */
+// ---------------------------------------------------------------- office --
+
+/** The header's totals button (`_ibDueBtnInner`). */
+export function renderIvmHeadDue(d: IvmData, s: IvmState): string {
+  const v = ivmHeadDue(d, s);
+  return `<span class="ivm-due-cap">${v.cap}</span>`
+    + `<span class="ivm-due-val num is-${v.tone}${v.big ? ' is-big' : ''}">${v.amount}<span class="ivm-due-caret" aria-hidden="true">▾</span></span>`
+    + `<span class="ivm-due-sub num">${esc(v.sub)}</span>`;
+}
+
+/** 💰 Take Payment while more than half a cent is owed, else "✅ Paid in Full". */
 export function renderIvmAct(d: IvmData, s: IvmState): string {
-  return canTakePayment(ivmBalance(d, s))
+  return canTakePayment(ivmBalNow(d, s))
     ? '<button type="button" class="a-btn a-success a-btn-sm ivm-take" data-ivm-take>💰 Take Payment</button>'
     : '<span class="ivm-paidtext" data-ivm-paidtext tabindex="-1">✅ Paid in Full</span>';
 }
 
-/** The header's "Balance Due" box (`.hdr-totals-btn`, main L18388): red while owed, green otherwise, "of $total". */
-export function renderIvmBal(d: IvmData, s: IvmState): string {
-  const bal = ivmBalance(d, s);
-  return '<span class="ivm-hbal-cap">Balance Due</span>'
-    + `<span class="ivm-hbal-val num${bal > 0 ? ' is-due' : ''}">${fmtMoney(bal)}</span>`
-    + `<span class="ivm-hbal-of">of <span class="num">${fmtMoney(d.total)}</span></span>`;
+/** The totals breakdown (the docked totals panel is not swept for icons: plain emoji). */
+export function renderIvmBreak(d: IvmData, s: IvmState): string {
+  return '<div class="ivm-break-h">Invoice Total</div><div class="ivm-break-b">' + ivmBreakdown(d, s).map((r) => r.divider
+    ? '<hr class="ivm-break-sep">'
+    : `<div class="ivm-break-r${r.highlight ? ' is-hl' : ''}${r.tone ? ` t-${r.tone}` : ''}"><span class="ivm-break-l">${esc(r.label)}</span><span class="ivm-break-v num">${esc(r.value)}</span></div>`).join('') + '</div>';
 }
 
-/** The paper's totals (main L18444-18454): Paid in green, BALANCE DUE red while owed, green when not. */
-export function renderIvmTotals(d: IvmData, s: IvmState): string {
-  const bal = ivmBalance(d, s);
-  return `<tr><td>Materials</td><td class="num">${fmtMoney(d.materials)}</td></tr>`
-    + `<tr><td>Labor</td><td class="num">${fmtMoney(d.labor)}</td></tr>`
-    + `<tr><td>Subtotal</td><td class="num">${fmtMoney(d.subtotal)}</td></tr>`
-    + `<tr><td>Tax</td><td class="num">${fmtMoney(d.tax)}</td></tr>`
-    + `<tr class="ivm-grand"><td>Total</td><td class="num">${fmtMoney(d.total)}</td></tr>`
-    // The app prints "-$0.00" before any payment; the site drops the minus until something is paid.
-    + `<tr class="ivm-paid"><td>Paid</td><td class="num">${ivmPaid(s) > 0 ? '-' : ''}${fmtMoney(ivmPaid(s))}</td></tr>`
-    + `<tr class="ivm-bal${bal > 0 ? ' is-due' : ''}"><td>Balance Due</td><td class="num">${fmtMoney(bal)}</td></tr>`;
+/** The paper's rows under TOTAL (`_ibDueRowsHTML` + `_ibDueAdjRowHTML`). */
+export function renderIvmDueRows(d: IvmData, s: IvmState): string {
+  const v = ivmPaperDue(d, s);
+  let h = `<tr class="ivm-t-paid"><td>Paid</td><td class="num">${v.paid}</td></tr>`;
+  if (v.split) {
+    h += `<tr class="ivm-t-bal"><td>Balance</td><td class="num">${v.bal}</td></tr>`
+      + `<tr class="ivm-t-due${v.owe ? ' is-owe' : ''}"><td>DUE NOW</td><td class="num">${v.dueNow}</td></tr>`
+      + `<tr class="ivm-t-note"><td colspan="2">${esc(v.note)}</td></tr>`;
+  } else {
+    h += `<tr class="ivm-t-due${v.owe ? ' is-owe' : ' is-clear'}"><td>BALANCE DUE</td><td class="num">${v.bal}</td></tr>`;
+  }
+  if (v.showAdj) {
+    h += '<tr class="ivm-t-adj"><td colspan="2">'
+      + (v.adjTag ? `<span class="ivm-adjtag">${esc(v.adjTag)}</span>` : '')
+      + '<button type="button" class="ivm-adjbtn" data-ivm-dnbtn title="Change what this invoice asks for now. The balance stays the same; the rest is due on the final invoice.">✎ Change amount due now</button></td></tr>';
+  }
+  return h;
 }
 
-/** 💳 Payments card (paymentsHTML, main L18364): " #2318" after a check, "Paid to date". */
+/** The Terms & Conditions checklist rows (`_invTermsChecklistHTML`). */
+export function renderIvmTerms(d: IvmData, s: IvmState): string {
+  return d.tcs.map((t, i) => {
+    const on = !!s.b.tc[i];
+    return `<label class="ivm-tc-row${on ? ' is-on' : ''}"><input type="checkbox" class="ivm-tc-cb" data-tc="${i}"${on ? ' checked' : ''}>`
+      + `<span class="ivm-tc-txt"><span class="ivm-tc-top"><span class="ivm-tc-n" aria-hidden="true">${i + 1}</span><strong>${esc(t.title)}</strong>${t.defaultOn ? '<span class="a-pill a-gray ivm-tc-def">Default On</span>' : ''}</span>`
+      + `<span class="ivm-tc-prev">${esc(ivmTermPreview(t.body))}</span></span></label>`;
+  }).join('');
+}
+
+/** ✅ Invoice Tasks: the follow-up the convert made. */
+export function renderIvmTask(d: IvmData, s: IvmState): string {
+  const due = ivmTaskDue(d, s);
+  const head = '<div class="ivm-task-h"><span class="ivm-task-ic" aria-hidden="true">✅</span><h5 class="ivm-task-t" id="ivm-task-h">Invoice Tasks</h5>'
+    + `<span class="ivm-task-c">${s.taskDone ? 0 : 1} pending · ${s.taskDone ? 1 : 0} done</span></div>`;
+  if (s.taskDone) {
+    return head + `<details class="ivm-task-done"><summary>Show 1 completed</summary><div class="ivm-task-drow">✓ ${esc(d.task.title)}</div></details>`;
+  }
+  return head + `<div class="ivm-task-row is-${due.status}"><button type="button" class="a-btn a-success a-btn-sm ivm-task-ok" data-ivm-taskdone title="Mark complete" aria-label="Mark complete: ${esc(d.task.title)}">✓</button>`
+    + `<div class="ivm-task-main"><div class="ivm-task-title">${esc(d.task.title)}</div><div class="ivm-task-sub">${esc(due.text)} · For: 🧑‍💼 ${esc(d.task.owner)}</div></div>`
+    + '<button type="button" class="a-btn a-outline a-btn-sm ivm-task-open" data-ivm-say="In the app, Open shows the task with its notes and history.">Open</button></div>';
+}
+
+/** 💳 Payments card (`paymentsHTML`): card and check numbers in grey, "Paid to date". */
 export function renderIvmPays(d: IvmData, s: IvmState): string {
-  const take = canTakePayment(ivmBalance(d, s)) ? '<button type="button" class="a-btn a-success a-btn-sm" data-ivm-take2>💰 Take Payment</button>' : '';
+  const take = canTakePayment(ivmBalNow(d, s)) ? '<button type="button" class="a-btn a-success a-btn-sm" data-ivm-take>💰 Take Payment</button>' : '';
   const head = `<div class="ivm-pays-h"><h5 id="ivm-pays-h">💳 Payments</h5>${take}</div>`;
   if (!s.payments.length) return head + '<p class="ivm-nopay">No payments recorded yet.</p>';
-  const rows = s.payments.map((p) => `<tr><td>${fmtDate(p.date)}</td><td>${esc(p.method || '—')}${p.checkNumber ? `<span class="ivm-chk"> #${esc(p.checkNumber)}</span>` : ''}</td><td class="r num ivm-green">${fmtMoney(p.amount)}</td></tr>`).join('');
+  const rows = s.payments.map((p) => {
+    const m = ivmPayMethod(p);
+    return `<tr><td>${fmtDate(p.date)}</td><td>${esc(m.method)}${m.card ? `<span class="ivm-pm-card"> · ${esc(m.card)}</span>` : ''}${m.check ? `<span class="ivm-pm-chk">${esc(m.check)}</span>` : ''}</td><td class="r num ivm-green">${fmtMoney(p.amount)}</td></tr>`;
+  }).join('');
   return head + '<div class="ivm-ptwrap"><table class="ivm-ptable" aria-labelledby="ivm-pays-h"><thead><tr><th scope="col">Date</th><th scope="col">Method</th><th scope="col" class="r">Amount</th></tr></thead>'
     + `<tbody>${rows}<tr class="ivm-ptd"><td colspan="2">Paid to date</td><td class="r num ivm-green">${fmtMoney(ivmPaid(s))}</td></tr></tbody></table></div>`;
 }
 
-const SEC_ICON: Record<SectionKind, string> = { pickOne: '🔘', required: '📋', optional: '⭐' };
+// ------------------------------------------------------------- the phone --
 
-/** One section card on the invoice screen (`_ibSecHeader` + rows + `_ibSecTotals`, main L18520-18552), read-only. */
-export function renderIvmSection(d: IvmData, i: number): string {
-  const sec = d.sections[i]!;
-  const tax = sec.materials * d.taxRate;
-  const rows = sec.lines.map((l) => `<tr><td class="ivm-c-item"><span class="ivm-ln ivm-ln-${l.kind}">${esc(l.name)}</span>${l.desc ? `<span class="ivm-ld">${esc(l.desc)}</span>` : ''}</td>`
-    + `<td class="c num ivm-c-qty" data-label="Qty">${fmtQty(l.qty)} <span class="ivm-uom">${esc(l.uom)}</span></td><td class="r num ivm-c-price" data-label="Price">${fmtMoney(l.rate)}</td><td class="r num ivm-c-total" data-label="Total">${fmtMoney(l.amount)}</td></tr>`).join('');
-  return `<div class="ivm-band${sec.kind === 'optional' ? ' ivm-band-opt' : ''}"><span class="ivm-band-ic" aria-hidden="true">${SEC_ICON[sec.kind]}</span><h5 class="ivm-band-t" id="ivm-sec-t-${i}">${esc(sec.title)}</h5></div>`
-    + `<div class="ivm-secbody"><div class="ivm-twrap"><table class="ivm-tbl" aria-labelledby="ivm-sec-t-${i}"><thead><tr><th scope="col">Line Items</th><th scope="col" class="c">Qty <span class="ivm-th-sub">/ UOM</span></th><th scope="col" class="r">Price</th><th scope="col" class="r">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`
-    + '<div class="ivm-sectot"><div class="ivm-sectot-h">Section Totals</div><table><tbody>'
-    + `<tr class="ivm-sectot-tax"><td>Sales Tax</td><td class="num">${fmtMoney(tax)}</td></tr>`
-    + `<tr><td>${esc(sec.title)} Subtotal</td><td class="num">${fmtMoney(sec.materials + sec.labor + tax)}</td></tr></tbody></table></div></div>`;
+export type IvmPhase = 'ssr' | 'ready' | 'processing' | 'done';
+
+/** SALES REP(S) under the shop's details — the saved reps. */
+export function renderIvmPhoneRep(d: IvmData, s: IvmState): string {
+  const v = ivmPhoneReps(d, s);
+  if (!v.reps.length) return '';
+  const one = (r: { name: string; email: string }) => `<div class="ivm-q-rep-n">${esc(r.name)}</div><span class="ivm-q-rep-e">${esc(r.email)}</span>`;
+  return `<div class="ivm-q-rep"><div class="ivm-q-rep-l">${v.label}</div>${one(v.reps[0]!)}${v.reps[1] ? `<div class="ivm-q-rep2">${one(v.reps[1])}</div>` : ''}</div>`;
 }
 
-/** The same section on the customer's page (q.html `__qRenderSec`): its line table and the subtotal before tax. */
-export function renderIvmPSection(d: IvmData, i: number): string {
-  const sec = d.sections[i]!;
-  const rows = sec.lines.map((l) => `<tr><td>${esc(l.name)}</td><td>${esc(l.desc)}</td><td class="num">${esc(fmtNum(l.qty))}</td><td class="num">${esc(l.pUom)}</td><td class="num">${fmtMoney(l.rate)}</td><td class="num">${fmtMoney(l.amount)}</td></tr>`).join('');
-  return `<div class="ivm-q-sh" id="ivm-p-sec-t-${i}">${esc(sec.title.toUpperCase())}</div>`
-    + `<div class="ivm-q-ltwrap"><table class="ivm-q-lt" aria-labelledby="ivm-p-sec-t-${i}"><thead><tr><th scope="col">Line Items</th><th scope="col">Description</th><th scope="col" class="num">Qty</th><th scope="col" class="num">UOM</th><th scope="col" class="num">Price</th><th scope="col" class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`
-    + `<table class="ivm-q-lt ivm-q-sectot"><tbody><tr><td>${esc(sec.title)} Subtotal</td><td class="num">${fmtMoney(sec.materials + sec.labor)}</td></tr></tbody></table>`;
+/** Job notes + PAYMENT TERMS, and the totals down to DUE NOW (q `.bot`). */
+export function renderIvmPhoneBot(d: IvmData, s: IvmState): string {
+  const t = ivmPhoneTotals(d, s);
+  const terms = s.saved.terms.trim() ? `<div class="ivm-q-pterms"><span class="ivm-q-lbl">PAYMENT TERMS</span>${esc(s.saved.terms)}</div>` : '';
+  const rows = t.split
+    ? `<div class="ivm-q-row"><span>Balance</span><span>${t.bal}</span></div><div class="ivm-q-row ivm-q-grand"><span>DUE NOW</span><span>${t.dueNow}</span></div><div class="ivm-q-row ivm-q-dnote"><span>${esc(t.note)}</span></div>`
+    : `<div class="ivm-q-row ivm-q-grand"><span>BALANCE DUE</span><span>${t.bal}</span></div>`;
+  return `<div class="ivm-q-jd"><div class="ivm-q-jdh">JOB NOTES</div><div class="ivm-q-jdb">${esc(d.jobNotes)}</div>${terms}</div>`
+    + `<div class="ivm-q-totals"><div class="ivm-q-row"><span>Sales Tax</span><span>${t.tax}</span></div><div class="ivm-q-row ivm-q-grand"><span>TOTAL</span><span>${t.total}</span></div>`
+    + `<div class="ivm-q-row"><span>Amount Paid</span><span>${t.paid}</span></div>${rows}</div>`;
 }
 
-/** The customer's live invoice below the lines (q L1451, L1664-1745): terms, totals, PAYMENT, PAYMENTS. */
-export function renderIvmPhone(d: IvmData, s: IvmState): string {
-  const paid = ivmPaid(s);
-  const bal = ivmBalance(d, s);
-  const v = ivmView(d, s);
-  let card: string;
-  if (v.kind === 'paid') {
-    card = `<div class="ivm-q-pay-done" data-ivm-paybox><div class="ivm-q-big">${esc(v.title)}</div><div class="ivm-q-metax">${esc(v.meta)}</div></div>`;
-  } else if (v.kind === 'none') {
-    // q L1716: the first sentence, a line break, then the balance in bold.
-    const cut = v.text.indexOf('. ') + 1;
-    const first = v.text.slice(0, cut);
-    const tail = esc(v.text.slice(cut + 1)).replace(/\$-?[\d,]+\.\d{2}/, (m) => `<strong>${m}</strong>`);
-    card = `<div class="ivm-q-pay-none" data-ivm-paybox>${esc(first)}<br>${tail}</div>`;
-  } else {
-    card = `<div class="ivm-q-pay-card" data-ivm-paybox><div class="ivm-q-due-row"><span class="ivm-q-due-lbl">${esc(v.label)}</span><span class="ivm-q-due-amt" data-ivm-due>${esc(v.amount)}</span></div>`
-      + `<div class="ivm-q-due-sub">${esc(v.sub)}</div>`
-      + '<div class="ivm-q-el">Stripe’s card form loads here on the live invoice. This sample has no Stripe account, so nothing can be paid.</div>'
-      + `<button type="button" class="ivm-q-pay-btn" disabled>${esc(v.button)}</button>`
-      + '<div class="ivm-q-pay-note">🔒 Secure card payment powered by Stripe</div></div>';
+/**
+ * The PAYMENT card. 'ssr' is q.html's first paint (the page's own due, "Loading secure card form…");
+ * from 'ready' on, the card form is up and — as in the app once the server replies — the amount
+ * and button show what the card is charged (the stored total's due).
+ */
+export function renderIvmPhonePay(d: IvmData, s: IvmState, phase: IvmPhase, paidAmt = 0): string {
+  const head = '<div class="ivm-q-payh">PAYMENT</div>';
+  if (phase === 'done') {
+    return head + `<div class="ivm-q-pay-done" data-ivm-paybox tabindex="-1"><div class="ivm-q-big">✓ Payment received — thank you!</div><div class="ivm-q-metax">${fmtMoney(paidAmt)} by card. This page will refresh shortly.</div></div>`;
   }
-  const terms = s.terms.trim() ? `<div class="ivm-q-pterms"><span class="ivm-q-lbl">PAYMENT TERMS</span>${esc(s.terms)}</div>` : '';
+  const v = ivmPhonePay(d, s);
+  if (v.kind === 'done') return head + '<div class="ivm-q-pay-done" data-ivm-paybox tabindex="-1"><div class="ivm-q-big">✓ Paid in Full</div><div class="ivm-q-metax">Thank you — no balance remains on this invoice.</div></div>';
+  if (v.kind === 'none') return head + `<div class="ivm-q-pay-none" data-ivm-paybox tabindex="-1">No payment is due right now.<br>The remaining balance of <strong>${v.bal}</strong> ${esc(v.when)}.</div>`;
+  if (v.kind === 'cardoff') return head + `<div class="ivm-q-pay-none" data-ivm-paybox tabindex="-1"><strong>${v.dueNow}</strong> is due now.<br>Online card payment isn’t available for this invoice — please contact us to pay at ${esc(d.shop.phone)}.</div>`;
+  const live = phase !== 'ssr';
+  const amt = live ? fmtMoney(v.charge) : v.dueNow;
+  const el = live
+    ? `<div class="ivm-q-el-demo">Stripe’s secure card form opens here in the app. This demo pays with a sample card, ${esc(cardLine(d))} — no card is charged.</div>`
+    : '<div class="ivm-q-el-load">Loading secure card form…</div>';
+  const btn = phase === 'processing' ? 'Processing…' : `💳 Pay ${amt} by Card`;
+  return head + `<div class="ivm-q-pay-card" data-ivm-paybox tabindex="-1"><div class="ivm-q-due-row"><span class="ivm-q-due-lbl">Due Now</span><span class="ivm-q-due-amt">${amt}</span></div>`
+    + `<div class="ivm-q-due-sub">${esc(v.note)}</div><div class="ivm-q-el">${el}</div>`
+    + `<button type="button" class="ivm-q-pay-btn" data-ivm-paybtn${live && phase === 'ready' ? '' : ' disabled'}${phase === 'processing' ? ' aria-busy="true"' : ''}>${btn}</button>`
+    + '<div class="ivm-q-pay-note">🔒 Secure card payment powered by Stripe</div></div>';
+}
+
+const cardLine = (d: IvmData): string => paymentCardLine({ cardBrand: d.card.brand, cardLast4: d.card.last4 });
+
+/** PAYMENTS on the live invoice: "Credit Card (Online) · Visa ••••4242", "Check #2318". */
+export function renderIvmPhonePays(s: IvmState): string {
   const ps = s.payments.filter((p) => p.amount !== 0);
-  const pays = ps.length
-    ? '<div class="ivm-q-sh">PAYMENTS</div><div class="ivm-q-ltwrap"><table class="ivm-q-lt"><thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col" class="num">Amount</th></tr></thead><tbody>'
-      + ps.map((p) => `<tr><td>${esc(fmtDate(p.date))}</td><td>${esc(paymentTypeLabel(p))}</td><td class="num">${fmtMoney(p.amount)}</td></tr>`).join('')
-      + '</tbody></table></div>'
-    : '';
-  return `<div class="ivm-q-bot">${terms}<div class="ivm-q-totals">`
-    + `<div class="ivm-q-row"><span>Sales Tax</span><span>${fmtMoney(d.tax)}</span></div>`
-    + `<div class="ivm-q-row ivm-q-grand"><span>TOTAL</span><span>${fmtMoney(d.total)}</span></div>`
-    + `<div class="ivm-q-row"><span>Amount Paid</span><span>${paid > 0 ? '-' : ''}${fmtMoney(paid)}</span></div>`
-    + `<div class="ivm-q-row ivm-q-grand"><span>BALANCE DUE</span><span data-ivm-cbal>${fmtMoney(bal)}</span></div></div></div>`
-    + `<div class="ivm-q-payh">PAYMENT</div>${card}${pays}`;
+  if (!ps.length) return '';
+  return '<div class="ivm-q-sh" id="ivm-q-pays-h">PAYMENTS</div><div class="ivm-q-ltwrap"><table class="ivm-q-lt" aria-labelledby="ivm-q-pays-h"><thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col" class="num">Amount</th></tr></thead><tbody>'
+    + ps.map((p) => `<tr><td>${esc(fmtDate(p.date))}</td><td>${esc(paymentTypeLabel(p))}</td><td class="num">${fmtMoney(p.amount)}</td></tr>`).join('')
+    + '</tbody></table></div>';
 }
 
-/** One line for screen readers: what the customer is asked for now. */
-export function ivmViewText(v: DueNowView): string {
-  if (v.kind === 'paid') return 'The customer’s invoice reads Paid in Full.';
-  if (v.kind === 'none') return `The customer’s invoice: ${v.text}`;
-  return `The customer’s invoice asks for ${v.amount} now — ${v.sub}.`;
+/** One phone line for the lines table (q `__qRenderSec`, bundles as bold "Name — Areas: …" rows). */
+export function renderIvmPhoneLines(d: IvmData): string {
+  return d.bundles.map((b) => `<tr class="ivm-q-bnd"><td>${esc(b.name)}${b.areas ? ` — Areas: ${esc(b.areas)}` : ''}</td><td></td><td></td><td></td><td></td><td></td></tr>`
+    + b.lines.map((l) => `<tr class="ivm-q-ln"><td>${esc(l.name)}</td><td>${esc(l.desc)}</td><td class="num">${esc(fmtNum(l.qty))}</td><td class="num">${esc(l.uom)}</td><td class="num">${fmtMoney(l.rate)}</td><td class="num">${fmtMoney(l.amount)}</td></tr>`).join('')).join('');
 }
 
-// ----------------------------------------------------------- the island --
+// ------------------------------------------------------------- the island --
 
-const TASK_DONE = 'Done: terms switched and the check is on the books.';
+const TASK_DONE = 'Done: IN-5981 is paid in full — deposit by card, balance by check.';
 
 export function initInvoiceModules(): void {
   document.querySelectorAll<HTMLElement>('[data-ivm]').forEach(initOne);
@@ -248,18 +198,30 @@ function initOne(root: HTMLElement): void {
   const pill = $('[data-ivm-pill]');
   const act = $('[data-ivm-act]');
   const finalBtn = $<HTMLButtonElement>('[data-ivm-final]');
-  const balBox = $('[data-ivm-bal]');
+  const dueBtn = $<HTMLButtonElement>('[data-ivm-duebtn]');
+  const brk = $('[data-ivm-break]');
+  const cardBtn = $<HTMLButtonElement>('[data-ivm-card]');
+  const saveBtn = $<HTMLButtonElement>('[data-ivm-save]');
+  const rep = $<HTMLSelectElement>('[data-ivm-rep]');
+  const rep2 = $<HTMLSelectElement>('[data-ivm-rep2]');
   const terms = $<HTMLSelectElement>('[data-ivm-terms]');
+  const dueRows = $('[data-ivm-duerows]');
+  const tcBox = $('[data-ivm-tc]');
   const pct = $<HTMLInputElement>('[data-ivm-pct]');
   const upfront = $('[data-ivm-upfront]');
-  const totals = $('[data-ivm-totals]');
+  const taskBox = $('[data-ivm-task]');
   const pays = $('[data-ivm-pays]');
   const age = $<HTMLInputElement>('[data-ivm-age]');
   const clock = $('[data-ivm-clock]');
-  const phone = $('[data-ivm-phone]');
+  const pRep = $('[data-ivm-prep]');
+  const pBot = $('[data-ivm-pbot]');
+  const pPay = $('[data-ivm-ppay]');
+  const pPays = $('[data-ivm-ppays]');
   const phoneScroll = $('[data-ivm-pscroll]');
   const phoneScreen = $('[data-ivm-pscreen]');
   const liveCap = $('[data-ivm-livecap]');
+  const unsaved = $('[data-ivm-unsaved]');
+  const qToast = $('[data-ivm-qtoast]');
   const body = $('[data-ivm-body]');
   const dlg = $<HTMLDialogElement>('[data-ivm-dlg]');
   const toastEl = $('[data-ivm-toast]');
@@ -267,8 +229,14 @@ function initOne(root: HTMLElement): void {
   const task = $('[data-task]');
   const reset = $<HTMLButtonElement>('[data-ivm-reset]');
   const taskText = task.textContent || '';
-  let termsChanged = false;
-  let checkRecorded = false;
+
+  // The live invoice: 'ready' once the card form is up; a card payment shows its thank-you until
+  // the page refreshes (4 s, q.html), drawn from the state it loaded with.
+  let phase: IvmPhase = 'ready';
+  let phoneState: IvmState | null = null;
+  let paidAmt = 0;
+  let payTimer = 0;
+  let refreshTimer = 0;
 
   const fx = { smooth: false, open: (_el: Element) => {}, flash: (_el: Element | null) => {} };
   gsap.matchMedia().add({ motion: '(prefers-reduced-motion: no-preference)', reduce: '(prefers-reduced-motion: reduce)' }, (ctx) => {
@@ -279,13 +247,21 @@ function initOne(root: HTMLElement): void {
     fx.flash = (el) => { if (el) gsap.fromTo(el, { backgroundColor: 'rgba(0,116,211,.16)' }, { backgroundColor: 'rgba(0,116,211,0)', duration: 0.9, ease: 'power1.out', clearProps: 'backgroundColor' }); };
   });
 
-  // The app's showToast; lifted above the Take Payment window while it is open.
   const toast = appToaster(toastEl, dlg);
   let liveTimer = 0;
   function announce(msg: string): void {
     window.clearTimeout(liveTimer);
     live.textContent = '';
     liveTimer = window.setTimeout(() => { live.textContent = msg; }, 80);
+  }
+  // q.html's own toast (dark pill, top centre of the page) for the phone's Download PDF.
+  let qTimer = 0;
+  function phoneToast(msg: string): void {
+    window.clearTimeout(qTimer);
+    qToast.textContent = msg;
+    qToast.classList.add('is-on');
+    qTimer = window.setTimeout(() => qToast.classList.remove('is-on'), 3000);
+    announce(msg);
   }
 
   /** Scroll the phone's own screen (never the page) so `first` … `last` is in view. */
@@ -304,200 +280,368 @@ function initOne(root: HTMLElement): void {
     if (Math.abs(target - cur) > 2) sc.scrollTo({ top: target, behavior: fx.smooth ? 'smooth' : 'auto' });
   }
 
+  const phoneOf = (): IvmState => phoneState ?? s;
   /** What the PAYMENT card says, as one key — so a change can be shown. */
-  const payKey = (): string => { const v = ivmView(d, s); return v.kind === 'due' ? `due:${v.amount}:${v.sub}` : v.kind === 'none' ? `none:${v.text}` : 'paid'; };
+  const payKey = (): string => `${phase}|${JSON.stringify(ivmPhonePay(d, phoneOf()))}`;
   function showPayChange(): void {
-    const box = phone.querySelector('[data-ivm-paybox]');
-    // The PAYMENT bar and its card together, so the customer's new "Due Now" is in view.
-    phoneReveal(phone.querySelector('.ivm-q-payh'), box);
+    const box = pPay.querySelector('[data-ivm-paybox]');
+    phoneReveal(pPay.querySelector('.ivm-q-payh'), box);
     fx.flash(box);
     liveCap.classList.remove('is-sync');
     void liveCap.offsetWidth;
     liveCap.classList.add('is-sync');
   }
 
+  function renderPhone(): void {
+    const ps = phoneOf();
+    const focusedPay = pPay.contains(document.activeElement);
+    pRep.innerHTML = renderIvmPhoneRep(d, ps);
+    pBot.innerHTML = renderIvmPhoneBot(d, ps);
+    pPay.innerHTML = renderIvmPhonePay(d, ps, phase, paidAmt);
+    pPays.innerHTML = renderIvmPhonePays(ps);
+    if (focusedPay) {
+      const btn = pPay.querySelector<HTMLButtonElement>('[data-ivm-paybtn]');
+      (btn && !btn.disabled ? btn : pPay.querySelector<HTMLElement>('[data-ivm-paybox]'))?.focus({ preventScroll: true });
+    }
+  }
+
   function render(): void {
     const st = ivmStatus(d, s);
-    pill.className = ivmPillClass(st);
+    pill.className = `${ivmPillClass(st)} ivm-pill`;
     pill.textContent = ivmStatusLabel(st);
+    const hadTake = act.contains(document.activeElement);
     act.innerHTML = withAppIcons(renderIvmAct(d, s));
-    balBox.innerHTML = renderIvmBal(d, s);
+    if (hadTake) act.querySelector<HTMLElement>('[data-ivm-take], [data-ivm-paidtext]')?.focus({ preventScroll: true });
+    dueBtn.innerHTML = withAppIcons(renderIvmHeadDue(d, s));
+    if (!brk.hidden) brk.innerHTML = renderIvmBreak(d, s);
     finalBtn.classList.toggle('is-final', s.final);
     finalBtn.setAttribute('aria-pressed', String(s.final));
     finalBtn.textContent = `${s.final ? '☑' : '☐'} Final Invoice`;
-    if (terms.value !== s.terms) terms.value = s.terms;
-    if (document.activeElement !== pct && Number(pct.value) !== s.pct) pct.value = String(s.pct);
-    upfront.textContent = ivmUpfront(d, s);
-    totals.innerHTML = renderIvmTotals(d, s);
+    cardBtn.classList.toggle('card-off', s.cardOff);
+    cardBtn.setAttribute('aria-checked', String(!s.cardOff));
+    cardBtn.title = cardTitle(s.cardOff);
+    if (rep.value !== s.b.rep) rep.value = s.b.rep;
+    if (rep2.value !== s.b.rep2) rep2.value = s.b.rep2;
+    if (terms.value !== s.b.terms) terms.value = s.b.terms;
+    const dnFocused = dueRows.contains(document.activeElement);
+    dueRows.innerHTML = withAppIcons(renderIvmDueRows(d, s));
+    if (dnFocused) dueRows.querySelector<HTMLElement>('[data-ivm-dnbtn]')?.focus({ preventScroll: true });
+    tcBox.querySelectorAll<HTMLInputElement>('[data-tc]').forEach((cb) => {
+      const on = !!s.b.tc[Number(cb.dataset.tc)];
+      cb.checked = on;
+      cb.closest('.ivm-tc-row')?.classList.toggle('is-on', on);
+    });
+    if (document.activeElement !== pct && Number(pct.value) !== s.b.pct) pct.value = String(s.b.pct);
+    upfront.innerHTML = withAppIcons(esc(ivmUpfront(d, s)));
+    const taskFocus = taskBox.contains(document.activeElement);
+    const openDone = !!taskBox.querySelector('details[open]');
+    taskBox.innerHTML = withAppIcons(renderIvmTask(d, s));
+    if (openDone) taskBox.querySelector('details')?.setAttribute('open', '');
+    if (taskFocus) taskBox.querySelector<HTMLElement>('summary, [data-ivm-taskdone]')?.focus({ preventScroll: true });
+    const payFocus = pays.contains(document.activeElement);
     pays.innerHTML = withAppIcons(renderIvmPays(d, s));
+    if (payFocus) (pays.querySelector<HTMLElement>('[data-ivm-take]') ?? act.querySelector<HTMLElement>('[data-ivm-take], [data-ivm-paidtext]'))?.focus({ preventScroll: true });
     if (Number(age.value) !== s.age) age.value = String(s.age);
     clock.textContent = ivmClockText(d, s);
     age.setAttribute('aria-valuetext', ivmClockText(d, s));
-    phone.innerHTML = renderIvmPhone(d, s);
-    reset.hidden = !(s.payments.length || s.terms !== d.terms || s.final || s.age || s.pct !== d.pct);
-    if (termsChanged && checkRecorded && !task.classList.contains('is-done')) {
-      task.classList.add('is-done');
-      task.textContent = TASK_DONE;
-    }
+    unsaved.hidden = !ivmDirty(s);
+    renderPhone();
+    reset.hidden = !(s.payments.length || s.final || s.cardOff || s.adjust != null || s.age || s.versions || ivmDirty(s) || s.taskDone);
+    const paid = st === 'paid';
+    task.classList.toggle('is-done', paid);
+    task.textContent = paid ? TASK_DONE : taskText;
   }
 
   /** Re-render; when what the customer is asked for changed, show it on the phone; tell screen readers. */
   let viewTimer = 0;
-  function changed(prefix = ''): void {
+  function changed(prefix = '', speakPhone = true): void {
     const before = payKey();
     render();
     if (payKey() !== before) showPayChange();
     window.clearTimeout(viewTimer);
-    viewTimer = window.setTimeout(() => announce(`${prefix}${ivmViewText(ivmView(d, s))}`), 350);
+    viewTimer = window.setTimeout(() => announce(`${prefix}${speakPhone ? ivmPhoneText(d, phoneOf()) : ''}`), 350);
   }
+  const screenText = (): string => {
+    const v = ivmHeadDue(d, s);
+    return `Invoice screen: ${v.cap} ${v.amount}, ${v.sub}. `;
+  };
 
-  // ---- controls ----
-  terms.addEventListener('change', () => {
-    s.terms = terms.value;
-    if (s.terms !== d.terms) termsChanged = true;
-    changed(`Payment terms: ${s.terms || 'none'}. `);
-  });
-  pct.addEventListener('change', () => {
-    // The app stores +value (blank → 0); the input's own range is 0–100.
-    const n = Number(pct.value);
-    s.pct = Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
-    pct.value = String(s.pct);
-    changed(`Down payment ${s.pct}%, ${ivmUpfront(d, s).replace('→ ', '')}. `);
-  });
-  age.addEventListener('input', () => {
-    s.age = Math.max(0, Math.min(IVM_MAX_AGE, Math.round(Number(age.value) || 0)));
-    changed(`${ivmClockText(d, s)}. `);
-  });
+  // ---- header ----
   finalBtn.addEventListener('click', () => {
-    // toggleFinalInvoice (main L6496): patched in place, and its toast.
     s.final = !s.final;
-    const msg = s.final
-      ? `☑ ${d.number} marked as final — the live invoice now asks for the full remaining balance`
-      : `${d.number} is no longer final — the live invoice asks for the deposit portion again`;
+    const msg = finalToast(d.number, s.final);
     changed(`${msg}. `);
     toast(msg);
   });
-  act.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-ivm-take]')) openTakePayment(); });
-  pays.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-ivm-take2]')) openTakePayment(); });
+  cardBtn.addEventListener('click', () => {
+    s.cardOff = !s.cardOff;
+    const msg = cardToast(d.number, s.cardOff);
+    changed(`${msg}. `);
+    toast(msg);
+  });
+  saveBtn.addEventListener('click', () => {
+    // saveInvoiceVersion: flush the builder's edits, then snapshot a version (the last 3 kept).
+    s.saved = { ...s.b, tc: [...s.b.tc] };
+    s.versions = Math.min(3, s.versions + 1);
+    const msg = savedToast(s.versions);
+    changed(`${msg}. `);
+    toast(msg);
+  });
+  function setBreak(open: boolean): void {
+    brk.hidden = !open;
+    dueBtn.setAttribute('aria-expanded', String(open));
+    if (open) brk.innerHTML = renderIvmBreak(d, s);
+  }
+  dueBtn.addEventListener('click', () => setBreak(brk.hidden));
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !brk.hidden && !dlg.open) { setBreak(false); dueBtn.focus({ preventScroll: true }); }
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (brk.hidden) return;
+    const t = e.target as Node;
+    if (!brk.contains(t) && !dueBtn.contains(t)) setBreak(false);
+  });
 
-  // ---- Take Payment (main L20865) — a native modal <dialog> inside the module's .app ----
+  // ---- builder edits (the screen follows at once; the live invoice on Save) ----
+  terms.addEventListener('change', () => {
+    s.b.terms = terms.value;
+    changed(`Payment terms ${s.b.terms || 'cleared'} — not saved yet. ${screenText()}`, false);
+  });
+  pct.addEventListener('change', () => {
+    // ibSetDownPayment stores +value (blank → 0); the field's own range is 0–100.
+    const n = Number(pct.value);
+    s.b.pct = Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
+    pct.value = String(s.b.pct);
+    changed(`Down payment ${s.b.pct}% — not saved yet. ${ivmUpfront(d, s).replace('→ ', '')}. ${screenText()}`, false);
+  });
+  rep.addEventListener('change', () => { s.b.rep = rep.value; changed('Sales rep changed — not saved yet. ', false); });
+  rep2.addEventListener('change', () => { s.b.rep2 = rep2.value; changed('Sales rep 2 changed — not saved yet. ', false); });
+  tcBox.addEventListener('change', (e) => {
+    const cb = (e.target as HTMLElement).closest<HTMLInputElement>('[data-tc]');
+    if (!cb) return;
+    s.b.tc[Number(cb.dataset.tc)] = cb.checked;
+    changed(`${d.tcs[Number(cb.dataset.tc)]!.title} ${cb.checked ? 'on' : 'off'} the PDF — not saved yet.`, false);
+  });
+  age.addEventListener('input', () => {
+    s.age = Math.max(0, Math.min(IVM_MAX_AGE, Math.round(Number(age.value) || 0)));
+    changed(`${ivmClockText(d, s)}. ${screenText()}`);
+  });
+
+  // ---- clicks: Take Payment, due now, task, honest notes ----
+  root.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const say = t.closest<HTMLElement>('[data-ivm-say]');
+    if (say && root.contains(say)) {
+      const msg = say.dataset.ivmSay!;
+      if (say.closest('[data-ivm-pscreen]')) phoneToast(msg);
+      else { toast(msg, 'info'); announce(msg); }
+      return;
+    }
+    if (t.closest('[data-ivm-take]')) { openTakePayment(); return; }
+    if (t.closest('[data-ivm-dnbtn]')) { openDueNow(); return; }
+    if (t.closest('[data-ivm-taskdone]')) {
+      s.taskDone = true;
+      const msg = `✅ Task completed: ${d.task.title}`;
+      render();
+      taskBox.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true });
+      toast(msg);
+      announce(msg);
+      return;
+    }
+    const payBtn = t.closest<HTMLButtonElement>('[data-ivm-paybtn]');
+    if (payBtn && !payBtn.disabled) payByCard();
+  });
+
+  // The job-notes toolbar: one tab stop, arrows move (role=toolbar).
+  root.querySelectorAll<HTMLElement>('[role="toolbar"]').forEach((bar) => {
+    bar.addEventListener('keydown', (e) => {
+      const k = e.key;
+      if (k !== 'ArrowRight' && k !== 'ArrowLeft' && k !== 'Home' && k !== 'End') return;
+      const items = Array.from(bar.querySelectorAll<HTMLElement>('button'));
+      const cur = items.indexOf(document.activeElement as HTMLElement);
+      if (cur < 0) return;
+      e.preventDefault();
+      const next = k === 'Home' ? 0 : k === 'End' ? items.length - 1 : (cur + (k === 'ArrowRight' ? 1 : items.length - 1)) % items.length;
+      items.forEach((b, i) => { b.tabIndex = i === next ? 0 : -1; });
+      items[next]!.focus();
+    });
+  });
+
+  // ---- the customer pays the deposit (or the balance) by card on the live invoice ----
+  function payByCard(): void {
+    const v = ivmPhonePay(d, s);
+    if (v.kind !== 'card' || phase !== 'ready') return;
+    phase = 'processing';
+    renderPhone();
+    pPay.querySelector<HTMLElement>('[data-ivm-paybox]')?.focus({ preventScroll: true });
+    announce('Processing the card payment…');
+    payTimer = window.setTimeout(() => {
+      // The charge is the server's (the stored total); the webhook writes the payment row.
+      const before = { ...s, payments: [...s.payments] };
+      const pay: IvmPay = { amount: v.charge, method: d.card.method, date: ivmToday(d, s), cardBrand: d.card.brand, cardLast4: d.card.last4 };
+      s.payments.push(pay);
+      paidAmt = pay.amount;
+      phoneState = before;
+      phase = 'done';
+      render();
+      pPay.querySelector<HTMLElement>('[data-ivm-paybox]')?.focus({ preventScroll: true });
+      fx.flash(dueBtn);
+      fx.flash(pays);
+      const hd = ivmHeadDue(d, s);
+      announce(`Payment received — ${d.customer} paid ${fmtMoney(pay.amount)} by card (${cardLine(d)}). On the invoice screen: ${ivmStatusLabel(ivmStatus(d, s))}, ${hd.cap} ${hd.amount}, ${hd.sub}.`);
+      refreshTimer = window.setTimeout(() => {
+        // q.html reloads 4 s after a payment: the page now reads the new balance.
+        phoneState = null;
+        phase = 'ready';
+        changed('The live invoice refreshed. ');
+      }, 4000);
+    }, 900);
+  }
+
+  // ---- dialogs: Take Payment and Amount due now (native modal <dialog> inside the .app) ----
   let opener: HTMLElement | null = null;
   function closeModal(focusEl?: HTMLElement | null): void {
     if (!dlg.open) return;
     dlg.close();
     dlg.innerHTML = '';
-    const back = focusEl ?? (opener && opener.isConnected ? opener : null) ?? root.querySelector<HTMLElement>('[data-ivm-take], [data-ivm-paidtext]');
+    const back = focusEl ?? (opener && opener.isConnected ? opener : null)
+      ?? root.querySelector<HTMLElement>('[data-ivm-dnbtn]') ?? root.querySelector<HTMLElement>('[data-ivm-take], [data-ivm-paidtext]');
     back?.focus({ preventScroll: true });
     opener = null;
   }
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeModal(); });
   dlg.addEventListener('mousedown', (e) => { if (e.target === dlg) closeModal(); });
-
-  function openTakePayment(): void {
+  function openDlg(html: string, labelId: string, width: string): HTMLElement {
     const active = document.activeElement as HTMLElement | null;
     opener = active && root.contains(active) ? active : null;
-    const bal = Math.max(0, ivmBalance(d, s));
-    const methods = RECORD_PAYMENT_METHODS.map((m) => `<option>${m}</option>`).join('');
-    dlg.setAttribute('aria-labelledby', 'ivm-tp-h');
-    dlg.style.setProperty('--dlg-w', '520px');
-    dlg.innerHTML = `<div class="a-dlg">${withAppIcons(`
-      <div class="a-dlg-h"><h4 id="ivm-tp-h">💰 Take Payment — ${esc(d.number)}</h4><button type="button" class="a-x" data-close aria-label="Close">✕</button></div>
-      <div class="a-dlg-b">
-        <div class="a-tabs" role="tablist" aria-label="How to take the payment"><button type="button" class="a-tab" role="tab" id="ivm-tab-rec" aria-selected="true" aria-controls="ivm-pane-rec" data-tp-tab="rec">📝 Record Payment</button><button type="button" class="a-tab" role="tab" id="ivm-tab-card" aria-selected="false" aria-controls="ivm-pane-card" data-tp-tab="card" tabindex="-1">💳 Charge Card</button></div>
-        <div id="ivm-pane-rec" role="tabpanel" aria-labelledby="ivm-tab-rec" class="ivm-pane">
-          <div class="a-field"><label for="ivm-tp-amt">Amount</label><input class="a-input num" id="ivm-tp-amt" type="number" step="0.01" inputmode="decimal" value="${bal.toFixed(2)}"></div>
-          <div class="a-field"><label for="ivm-tp-method">Method</label><select class="a-select" id="ivm-tp-method">${methods}</select></div>
-          <div class="a-field" data-tp-chk hidden><label for="ivm-tp-chk">Check #</label><input class="a-input" id="ivm-tp-chk" type="text" placeholder="e.g. 1042" autocomplete="off"></div>
-          <div class="a-field"><label for="ivm-tp-date">Date</label><input class="a-input" id="ivm-tp-date" type="date" value="${ivmToday(d, s)}"></div>
-        </div>
-        <div id="ivm-pane-card" role="tabpanel" aria-labelledby="ivm-tab-card" class="ivm-pane" hidden>
-          <div class="ivm-cardbox"><p><strong>No card can be charged on this page.</strong></p><p>In FloorLogic this tab opens Stripe’s card form, connected to the shop’s own Stripe account. This sample has no Stripe account.</p></div>
-        </div>
-      </div>
-      <div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Cancel</button><button type="button" class="a-btn a-primary" data-tp-save>Record Payment</button></div>`)}</div>`;
+    setBreak(false);
+    dlg.setAttribute('aria-labelledby', labelId);
+    dlg.style.setProperty('--dlg-w', width);
+    dlg.innerHTML = `<div class="a-dlg">${withAppIcons(html)}</div>`;
     dlg.showModal();
     const box = dlg.querySelector<HTMLElement>('.a-dlg')!;
     fx.open(box);
+    return box;
+  }
+
+  function openTakePayment(): void {
+    const v = ivmTakeView(d, s);
+    const methods = RECORD_PAYMENT_METHODS.map((m) => `<option>${m}</option>`).join('');
+    const box = openDlg(`
+      <div class="a-dlg-h"><h4 id="ivm-tp-h">💰 Take Payment — ${esc(d.number)}</h4><button type="button" class="a-x" data-close aria-label="Close">✕</button></div>
+      <div class="a-dlg-b">
+        <div class="ivm-tp-strip"><div class="ivm-tp-strip-t"><div><strong>Due now: <span class="num" data-tp-due>${fmtMoney(v.dueNow)}</span></strong> <span class="ivm-tp-dot">·</span> Balance <span class="num">${fmtMoney(v.bal)}</span></div><div class="ivm-tp-note">${esc(v.note)}</div></div>${v.split ? `<div class="ivm-tp-quick"><button type="button" class="a-btn a-outline a-btn-sm" data-tp-set="${v.dueNow}">Due now</button><button type="button" class="a-btn a-outline a-btn-sm" data-tp-set="${v.bal}">Full balance</button></div>` : ''}</div>
+        <div class="a-tabs ivm-tp-tabs"><span class="a-tab ivm-tp-tab">📝 Record Payment</span></div>
+        <div class="a-field"><label for="ivm-tp-amt">Amount</label><input class="a-input num" id="ivm-tp-amt" type="number" step="0.01" inputmode="decimal" value="${v.amount.toFixed(2)}"></div>
+        <div class="a-field"><label for="ivm-tp-method">Method</label><select class="a-select" id="ivm-tp-method">${methods}</select></div>
+        <div class="a-field" data-tp-chk hidden><label for="ivm-tp-chk">Check #</label><input class="a-input" id="ivm-tp-chk" type="text" placeholder="e.g. 1042" autocomplete="off"></div>
+        <div class="a-field"><label for="ivm-tp-date">Date</label><input class="a-input" id="ivm-tp-date" type="date" value="${ivmToday(d, s)}"></div>
+      </div>
+      <div class="a-dlg-f"><button type="button" class="a-btn a-outline" data-close>Cancel</button><button type="button" class="a-btn a-primary" data-tp-save>Record Payment</button></div>`, 'ivm-tp-h', '560px');
     const amtIn = box.querySelector<HTMLInputElement>('#ivm-tp-amt')!;
-    amtIn.focus({ preventScroll: true });
     const method = box.querySelector<HTMLSelectElement>('#ivm-tp-method')!;
     const chkRow = box.querySelector<HTMLElement>('[data-tp-chk]')!;
-    const saveBtn = box.querySelector<HTMLButtonElement>('[data-tp-save]')!;
+    amtIn.focus({ preventScroll: true });
+    amtIn.select();
     // payToggleCheckNo: the Check # field shows only for a check.
     method.addEventListener('change', () => { chkRow.hidden = method.value !== 'Check'; });
-    const tabs = Array.from(box.querySelectorAll<HTMLButtonElement>('[data-tp-tab]'));
-    const setTab = (k: string, focus = false) => {
-      tabs.forEach((t) => { const on = t.dataset.tpTab === k; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
-      box.querySelector<HTMLElement>('#ivm-pane-rec')!.hidden = k !== 'rec';
-      box.querySelector<HTMLElement>('#ivm-pane-card')!.hidden = k !== 'card';
-      // _switchTakePayTab (main L20866): "💳 Charge Card" stays disabled until Stripe's form is ready — here, always.
-      saveBtn.innerHTML = withAppIcons(k === 'rec' ? 'Record Payment' : '💳 Charge Card');
-      saveBtn.disabled = k !== 'rec';
-    };
-    box.querySelector('[role="tablist"]')!.addEventListener('keydown', (e) => {
-      const k = (e as KeyboardEvent).key;
-      if (k !== 'ArrowRight' && k !== 'ArrowLeft' && k !== 'Home' && k !== 'End') return;
-      e.preventDefault();
-      const cur = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
-      const next = k === 'Home' ? 0 : k === 'End' ? tabs.length - 1 : (cur + (k === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
-      setTab(tabs[next]!.dataset.tpTab!, true);
-    });
     box.addEventListener('click', (e) => {
-      const t = (e.target as HTMLElement).closest('button');
-      if (!t) return;
-      if (t.matches('[data-tp-tab]')) { setTab(t.dataset.tpTab!); return; }
-      if (t.matches('[data-close]')) { closeModal(); return; }
-      if (!t.matches('[data-tp-save]') || t.disabled) return;
-      // recordPayment (main L21005)
+      const b = (e.target as HTMLElement).closest('button');
+      if (!b) return;
+      if (b.matches('[data-close]')) { closeModal(); return; }
+      if (b.matches('[data-tp-set]')) {
+        // _takePaySetAmt: rounded, never below zero.
+        amtIn.value = Math.max(0, round2(Number(b.dataset.tpSet))).toFixed(2);
+        amtIn.focus();
+        return;
+      }
+      if (!b.matches('[data-tp-save]')) return;
+      // recordPayment: +value; nothing or ≤ 0 is refused.
       const amt = Number(amtIn.value);
       if (!amt || amt <= 0) { toast(ENTER_VALID_AMOUNT, 'warning'); announce(ENTER_VALID_AMOUNT); amtIn.focus(); return; }
       const chk = box.querySelector<HTMLInputElement>('#ivm-tp-chk')!.value.trim();
       const day = box.querySelector<HTMLInputElement>('#ivm-tp-date')!.value as ISODate;
-      const pay: IvmPayment = { amount: round2(amt), method: method.value, date: day || ivmToday(d, s) };
+      const pay: IvmPay = { amount: amt, method: method.value, date: day || ivmToday(d, s) };
       if (pay.method === 'Check' && chk) pay.checkNumber = chk;
       const before = payKey();
       s.payments.push(pay);
-      if (pay.method === 'Check') checkRecorded = true;
       const st = ivmStatus(d, s);
       render();
       if (payKey() !== before) showPayChange();
-      // Paid in full hides Take Payment, so focus lands on the "✅ Paid in Full" note instead.
       closeModal(root.querySelector<HTMLElement>(st === 'paid' ? '[data-ivm-paidtext]' : '[data-ivm-take]'));
       const msg = paymentRecordedToast(pay.amount, d.number);
       toast(msg);
-      announce(`${msg}. Invoice ${ivmStatusLabel(st)}. Balance due ${fmtMoney(ivmBalance(d, s))}. ${ivmViewText(ivmView(d, s))}`);
+      const hd = ivmHeadDue(d, s);
+      announce(`${msg}. ${ivmStatusLabel(st)}: ${hd.cap} ${hd.amount}, ${hd.sub}. ${ivmPhoneText(d, phoneOf())}`);
     });
+    amtIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); box.querySelector<HTMLButtonElement>('[data-tp-save]')!.click(); } });
+  }
+
+  function openDueNow(): void {
+    // openDueNowModal: a Final invoice always asks the whole balance.
+    if (s.final) { toast(DUE_NOW_FINAL_TOAST, 'warning'); announce(DUE_NOW_FINAL_TOAST); return; }
+    const due = ivmDue(d, s);
+    const box = openDlg(`
+      <div class="a-dlg-h"><h4 id="ivm-dn-h">Amount due now</h4><button type="button" class="a-x" data-close aria-label="Close">✕</button></div>
+      <div class="a-dlg-b">
+        <p class="ivm-dn-line">${esc(d.number)} · the terms ask for <strong>${fmtMoney(due.termsDueNow)}</strong> now · balance <strong>${fmtMoney(due.bal)}</strong></p>
+        <div class="a-field"><label for="ivm-dn-amt">Due now</label><input class="a-input num" id="ivm-dn-amt" type="number" step="0.01" min="0" max="${Math.max(0, due.bal).toFixed(2)}" inputmode="decimal" value="${due.dueNow.toFixed(2)}" aria-describedby="ivm-dn-help ivm-dn-err"></div>
+        <p class="ivm-dn-help" id="ivm-dn-help">The balance stays ${fmtMoney(due.bal)}. What is not due now is due on the final invoice.</p>
+        <p class="ivm-dn-err" id="ivm-dn-err" role="alert" hidden></p>
+      </div>
+      <div class="a-dlg-f ivm-dn-f">${due.adjust ? `<button type="button" class="a-btn a-outline" data-dn-reset>Follow the terms (${fmtMoney(due.termsDueNow)})</button>` : '<span></span>'}<div class="ivm-dn-fr"><button type="button" class="a-btn a-outline" data-close>Cancel</button><button type="button" class="a-btn a-primary" data-dn-save>Save</button></div></div>`, 'ivm-dn-h', '440px');
+    const amtIn = box.querySelector<HTMLInputElement>('#ivm-dn-amt')!;
+    const err = box.querySelector<HTMLElement>('#ivm-dn-err')!;
+    amtIn.focus({ preventScroll: true });
+    amtIn.select();
+    const save = (resetTerms: boolean) => {
+      const v = resetTerms ? null : amtIn.value.trim();
+      if (!resetTerms && v === '') { err.textContent = DUE_NOW_EMPTY; err.hidden = false; amtIn.focus(); return; }
+      const r = ivmSetDueNow(d, s, v);
+      if ('error' in r) { err.textContent = r.error; err.hidden = false; amtIn.focus(); return; }
+      const before = payKey();
+      s.adjust = r.adjust;
+      render();
+      if (payKey() !== before) showPayChange();
+      closeModal();
+      const msg = ivmDueNowToast(d.number, r);
+      toast(msg);
+      announce(`${msg}. ${ivmPhoneText(d, phoneOf())}`);
+    };
+    box.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (!b) return;
+      if (b.matches('[data-close]')) closeModal();
+      else if (b.matches('[data-dn-save]')) save(false);
+      else if (b.matches('[data-dn-reset]')) save(true);
+    });
+    amtIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(false); } });
   }
 
   reset.addEventListener('click', () => {
-    closeModal(terms);
+    window.clearTimeout(payTimer);
+    window.clearTimeout(refreshTimer);
+    closeModal(age);
+    setBreak(false);
     s = ivmInitialState(d);
-    termsChanged = false;
-    checkRecorded = false;
-    task.classList.remove('is-done');
-    task.textContent = taskText;
+    phase = 'ready';
+    phoneState = null;
+    paidAmt = 0;
     render();
     phoneScroll.scrollTop = 0;
     body.scrollTop = 0;
-    announce(`Started over. ${ivmViewText(ivmView(d, s))}`);
-    terms.focus({ preventScroll: true });
+    announce(`Started over. ${screenText()}${ivmPhoneText(d, s)}`);
+    age.focus({ preventScroll: true });
   });
 
-  // The customer's page is laid out at a 430 px phone viewport and zoomed (CSS zoom < 1 keeps text
-  // crisp — no transform) to the drawn screen; InvoiceModule.astro has the no-JS steps.
+  // The customer's page is laid out at a 390 px phone viewport (the reference renders') and zoomed
+  // to the drawn screen — CSS zoom below 1 re-lays the text out at size, it is never scaled up.
   const fitPhone = () => {
     const w = phoneScroll.clientWidth;
-    if (w > 0) phoneScreen.style.setProperty('--ivm-qz', String(Math.floor((w / 430) * 10000) / 10000));
+    if (w > 0) phoneScreen.style.setProperty('--ivm-qz', String(Math.min(1, Math.floor((w / 390) * 10000) / 10000)));
   };
-  // Toasts dock right under the sticky invoice header, whatever its height.
-  const head = root.querySelector<HTMLElement>('.ivm-top');
-  const fitHead = () => { if (head) root.style.setProperty('--ivm-head', `${Math.round(head.offsetHeight)}px`); };
   fitPhone();
-  fitHead();
-  if ('ResizeObserver' in window) {
-    new ResizeObserver(fitPhone).observe(phoneScroll);
-    if (head) new ResizeObserver(fitHead).observe(head);
-  }
+  if ('ResizeObserver' in window) new ResizeObserver(fitPhone).observe(phoneScroll);
 
   render();
   root.classList.add('is-live');

@@ -1,36 +1,265 @@
 ---
 /**
- * "Get paid" — IN-330 in today's invoice screen (renderInvoiceBuilder, main L18331): the header's
- * 💰 Take Payment / ✅ Paid in Full, ☐ Final Invoice and Balance Due; the paper's Bill To (Tax Rate +
- * Payment Terms), Invoice Number / Issued / Due Date, the sections, the totals and the 💳 Payment
- * Schedule; the 💳 Payments card — beside the customer's live invoice (q.html) and its PAYMENT card.
- * Server-renders the starting picture; the island (src/islands/invoice-terms.ts) drives it with
- * due-now.ts. Sample data only (src/data/modules/invoice.ts ← src/data/sample-data.ts); no network.
+ * "Get paid" — IN-5981 on the app's invoice screen (355eda6 renderInvoiceBuilder) beside Chuck
+ * Miller's live invoice (q.html?inv=1) on his phone, right after the convert on demo today.
+ * The office frame is the 816 px app (56 px rail + 760 px main); its HTML is built here and run
+ * through withAppIcons like the app's icon sweep. The island (src/islands/invoice-terms.ts)
+ * drives it; every figure comes from src/lib/logic (invoice-module.ts → payment-terms.ts).
+ * Sample data only (src/data/modules/invoice.ts ← src/data/sample-data.ts); no network.
  */
-import { invoiceData as d } from '../../data/modules/invoice';
-import { fmtDate, taxRatePill } from '../../lib/logic';
+import { invoiceData as d, IVM_PHONE_TIME, IVM_SVG } from '../../data/modules/invoice';
+import { fmtDate, fmtMoney, sectionTotals, taxRatePill } from '../../lib/logic';
 import {
-  ivmInitialState, ivmUpfront, ivmClockText, ivmPillClass, ivmStatus, ivmStatusLabel, renderIvmAct, renderIvmBal, renderIvmTotals,
-  renderIvmPays, renderIvmPhone, renderIvmSection, renderIvmPSection, IVM_MAX_AGE,
+  IVM_MAX_AGE, ivmInitialState, ivmStatus, ivmStatusLabel, ivmPillClass, ivmUpfront, ivmScreenTotal, ivmCharge, FINAL_TITLE, cardTitle,
+  type IvmLine, type IvmBundle,
+} from '../../lib/logic/invoice-module';
+import {
+  esc, ivmClockText, renderIvmHeadDue, renderIvmAct, renderIvmDueRows, renderIvmTerms, renderIvmTask, renderIvmPays,
+  renderIvmPhoneRep, renderIvmPhoneBot, renderIvmPhonePay, renderIvmPhonePays, renderIvmPhoneLines,
 } from '../../islands/invoice-terms';
 import { appRailHtml, withAppIcons } from '../../data/modules/app-icons';
 
 const s = ivmInitialState(d);
 const st = ivmStatus(d, s);
 const json = JSON.stringify(d).replace(/</g, '\\u003c');
-const taxPct = taxRatePill(d.taxRate, false);
+const first = d.customer.split(/\s+/)[0];
+const shopLine = `${d.shop.address}, ${d.shop.city}`;
+/** The paper's date fields (type=date inputs in the app) read MM/DD/YYYY. */
+const mdy = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}`;
+const fix2 = (n: number) => n.toFixed(2);
+const say = (msg: string) => ` data-ivm-say="${esc(msg)}"`;
+// The footnote's figure: what every screen and the card charge ask now (money-rules.ts, fixed app).
+const chargeDue = fmtMoney(ivmCharge(d, s));
+const sub = d.materials + d.labor;
+const tax = d.materials * d.taxRate;
+// money-rules.ts `sectionSubtotal`: pre-tax with no Sales Tax row (fixed app), or 355eda6's.
+const secTot = sectionTotals(d.materials, d.labor, tax);
+
+const repOpts = (sel: string) => '<option value="">— None —</option>'
+  + d.reps.map((r) => `<option value="${esc(r.id)}"${r.id === sel ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+const termOpts = '<option value="">— Select —</option>'
+  + d.termsOptions.map((t) => `<option${t === s.b.terms ? ' selected' : ''}>${esc(t)}</option>`).join('');
+
+const PDF_PILL = (col: string) => `<button type="button" class="ivm-pdfpill" aria-label="${esc(col)}: shown in PDF"${say(`In the app, this pill shows or hides ${col} on the PDF.`)}>👁 in PDF</button>`;
+const TB = say('In the app, the toolbar formats the job notes.');
+
+function lineRow(l: IvmLine): string {
+  const mat = l.kind === 'mat';
+  const info = (mat
+    ? `<button type="button" class="ivm-lk"${say('In the app, Material Info shows the product’s details, cost and stock.')}>ⓘ Material Info</button><span class="ivm-bar" aria-hidden="true">|</span>${l.available ? `<span class="ivm-avail">${esc(l.available)}</span>` : ''}`
+    : `<button type="button" class="ivm-lk"${say('In the app, Labor Info shows the labor item’s details.')}>ⓘ Labor Info</button>`)
+    + '<span class="ivm-dot" aria-hidden="true">·</span>'
+    + `<button type="button" class="ivm-lk" title="Say where this line's work is — e.g. stairs, loft, 3 bedrooms"${say('In the app, 📍 Add areas says where this line’s work is — e.g. stairs, loft, 3 bedrooms.')}>📍 Add areas</button>`;
+  return `<tr class="ivm-ln-row is-${l.kind}">`
+    + `<th scope="row" class="ivm-c-item"><span class="ivm-fake ivm-ln">${esc(l.name)}</span><span class="ivm-ln-info">${info}</span></th>`
+    + `<td class="ivm-c-desc" data-label="Description"><span class="ivm-fake${l.desc ? '' : ' is-ph'}">${esc(l.desc || 'Details')}</span></td>`
+    + `<td class="ivm-c-qty" data-label="Qty / UOM"><span class="ivm-qty"><span class="ivm-fake num">${fix2(l.qty)}</span><span class="ivm-fake ivm-fsel" title="UOM">▾</span></span></td>`
+    + `<td class="ivm-c-price" data-label="Price"><span class="ivm-money"><span class="ivm-cur" aria-hidden="true">$</span><span class="ivm-fake num ivm-price">${fix2(l.rate)}</span></span>`
+    + `<button type="button" class="ivm-cost" title="Click to edit cost — never shown to customer"${say('In the app, click the cost to edit it — the cost is never shown to the customer.')}>💰 Cost ${fmtMoney(l.cost)}</button></td>`
+    + `<td class="ivm-c-total" data-label="Total"><span class="ivm-money"><span class="ivm-cur" aria-hidden="true">$</span><span class="ivm-fake num is-total">${fix2(l.amount)}</span></span></td></tr>`;
+}
+
+function bundleHtml(b: IvmBundle, i: number): string {
+  return `<div class="ivm-bnd" role="group" aria-labelledby="ivm-bnd-${i}">`
+    + `<div class="ivm-bnd-head"><button type="button" class="ivm-bnd-tab" aria-label="Bundle total: hidden on the customer’s invoice"${say('In the app, this sets whether the bundle’s total shows on the customer’s invoice and PDF.')}>📦 <span class="ivm-bnd-hid">🚫 Total hidden</span> ▾</button>`
+    + `<span class="ivm-fake ivm-bnd-name" id="ivm-bnd-${i}">${esc(b.name)}</span>`
+    + `<span class="ivm-bnd-al">Areas</span><span class="ivm-fake ivm-bnd-areas">${esc(b.areas)}</span></div>`
+    + `<table class="ivm-lt" aria-labelledby="ivm-bnd-${i}"><colgroup><col class="ivm-w-item"><col class="ivm-w-desc"><col class="ivm-w-qty"><col class="ivm-w-price"><col class="ivm-w-total"></colgroup>`
+    + '<thead class="sr-only"><tr><th scope="col">Line item</th><th scope="col">Description</th><th scope="col">Qty / UOM</th><th scope="col">Price</th><th scope="col">Total</th></tr></thead>'
+    + `<tbody>${b.lines.map(lineRow).join('')}</tbody></table>`
+    + `<div class="ivm-bnd-foot"><button type="button" class="ivm-ghost"${say(`In the app, this adds a line item to the ${b.name} bundle.`)}>+ Add line item</button></div></div>`;
+}
+
+// Glyph buttons: the glyph is hidden from assistive tech and the name is sr-only text (no name/label mismatch).
+const rt = (glyph: string, name: string, cls = '', first = false) => `<button type="button" class="ivm-rt${cls ? ` ${cls}` : ''}" tabindex="${first ? 0 : -1}"${TB}><span aria-hidden="true">${glyph}</span><span class="sr-only">${name}</span></button>`;
+const toolbar = ['B', 'I', 'U', 'S'].map((k, i) => rt(k, ['Bold', 'Italic', 'Underline', 'Strikethrough'][i]!, `ivm-rt-${k}`, i === 0)).join('')
+  + '<span class="ivm-rt-sep" aria-hidden="true"></span>'
+  + `<button type="button" class="ivm-rt ivm-rt-size" tabindex="-1" aria-label="Font size"${TB}>Size<span aria-hidden="true">▾</span></button>`
+  + '<span class="ivm-rt-sep" aria-hidden="true"></span><span class="ivm-rt-hi" aria-hidden="true">Hi:</span>'
+  + [['Yellow', '#fef08a'], ['Green', '#bbf7d0'], ['Blue', '#bae6fd'], ['Pink', '#fbcfe8'], ['Orange', '#fed7aa']].map(([n, c]) => `<button type="button" class="ivm-rt ivm-sw" tabindex="-1" style="--sw:${c}" aria-label="Highlight ${n!.toLowerCase()}"${TB}></button>`).join('')
+  + `<button type="button" class="ivm-rt ivm-sw is-none" tabindex="-1" aria-label="Remove highlight"${TB}>✕</button>`
+  + '<span class="ivm-rt-sep" aria-hidden="true"></span>'
+  + rt('•≡', 'Bulleted list')
+  + rt('1≡', 'Numbered list')
+  + '<span class="ivm-rt-sep" aria-hidden="true"></span>'
+  + rt('T<sub>x</sub>', 'Clear formatting', 'ivm-rt-tx');
+
+const officeHtml = `
+<div class="app-top ivm-top">
+  <div class="ivm-r1">
+    <div class="ivm-who">
+      <button type="button" class="ivm-back"${say('In the app, ← Back returns to the invoice list.')}>← Back</button>
+      <button type="button" class="ivm-cust" title="${esc(d.customer)}"${say(`In the app, the customer chip opens ${d.customer}’s account.`)}><span class="ivm-cust-av" aria-hidden="true">${esc(d.initials)}</span><span class="ivm-cust-name">${esc(d.customer)}</span><span class="ivm-ctag">Customer</span></button>
+      <button type="button" class="ivm-eye" aria-label="Opened 0 times"${say('In the app, 👁 lists each time the customer opened the live invoice.')}>👁 0</button>
+    </div>
+    <div class="ivm-tools">
+      <button type="button" class="ivm-hbtn ivm-final" data-ivm-final aria-pressed="false" title="${esc(FINAL_TITLE)}">☐ Final Invoice</button>
+      <button type="button" class="ivm-hbtn"${say('In the app, Share opens Preview PDF, Export PDF, Email, SMS and Copy Customer Link.')}>📤 Share <span class="ivm-caret" aria-hidden="true">▾</span></button>
+      <button type="button" class="ivm-hbtn ivm-save" data-ivm-save title="Save this invoice and snapshot a version">💾 Save</button>
+      <button type="button" class="ivm-gearbtn" aria-label="Invoice settings"${say('In the app, ⚙ links to the project, quote and work order, and holds Change amount due now…, Duplicate, Discard changes and Delete.')}>${IVM_SVG.gear}</button>
+    </div>
+  </div>
+  <div class="ivm-r2">
+    <div class="ivm-money-col">
+      <div class="ivm-r2-act" data-ivm-act>${renderIvmAct(d, s)}</div>
+      <div class="ivm-r2-due">
+        <button type="button" class="ivm-due" data-ivm-duebtn aria-expanded="false" aria-controls="ivm-break" title="Show the invoice totals">${renderIvmHeadDue(d, s)}</button>
+        <div class="ivm-break" id="ivm-break" data-ivm-break role="region" aria-label="Invoice totals" hidden></div>
+      </div>
+    </div>
+    <div class="ivm-r2-title">
+      <h4 class="ivm-title"><span class="ivm-title-t">🧾 Invoice</span><span class="ivm-title-n">${esc(d.number)}</span><span class="${ivmPillClass(st)} ivm-pill" data-ivm-pill>${ivmStatusLabel(st)}</span></h4>
+      <button type="button" class="ivm-ver"${say('In the app, this lists saved versions — Click 💾 Save to snapshot a version.')}>📋 Current Version <span aria-hidden="true">▾</span></button>
+    </div>
+    <span class="ivm-r2-pad" aria-hidden="true"></span>
+  </div>
+  <div class="ivm-r3">
+    <div class="ivm-undo" role="group" aria-label="Undo and redo"><button type="button" disabled aria-label="Undo" title="Undo">${IVM_SVG.undo}</button><button type="button" disabled aria-label="Redo" title="Redo">${IVM_SVG.redo}</button></div>
+    <span class="ivm-docname" title="Document name">${esc(d.docName)}</span>
+    <button type="button" class="ivm-cardsw" role="switch" aria-checked="true" data-ivm-card title="${esc(cardTitle(false))}"><span class="ivm-cardsw-t">💳 Card payments</span><span class="ivm-sw-track" aria-hidden="true"><span class="ivm-sw-knob"></span></span></button>
+  </div>
+</div>
+<div class="a-tdock"><div class="a-toast ivm-toast" data-ivm-toast aria-hidden="true"></div></div>
+<div class="app-body ivm-body" data-ivm-body tabindex="0" role="region" aria-label="Invoice ${esc(d.number)}, scrolls">
+  <div class="ivm-paper">
+    <div class="ivm-lh">
+      <div class="ivm-lh-l">
+        <div class="ivm-logo">${IVM_SVG.logo}</div>
+        <dl class="ivm-shop">
+          <dt>Address</dt><dd>${esc(d.shop.address)}<br>${esc(d.shop.city)}</dd>
+          <dt>Website</dt><dd>${esc(d.shop.website)}</dd>
+          <dt>Phone</dt><dd>${esc(d.shop.phone)}</dd>
+          <dt>License</dt><dd>${esc(d.shop.license)}</dd>
+        </dl>
+      </div>
+      <div class="ivm-lh-r">
+        <div class="ivm-qn-box"><div class="ivm-qn-h">Invoice Number</div><div class="ivm-qn-n">${esc(d.number)}</div></div>
+        <div class="ivm-qn-meta">
+          <span class="ivm-lbl">Issued</span><span class="ivm-fake ivm-date">${mdy(d.createdAt)}</span>
+          <span class="ivm-lbl">Due Date</span><span class="ivm-fake ivm-date">${mdy(d.dueDate)}</span>
+          <label class="ivm-lbl" for="ivm-rep">Sales Rep</label><select class="ivm-sel" id="ivm-rep" data-ivm-rep>${repOpts(s.b.rep)}</select>
+          <label class="ivm-lbl" for="ivm-rep2">Sales Rep 2</label><select class="ivm-sel" id="ivm-rep2" data-ivm-rep2>${repOpts(s.b.rep2)}</select>
+        </div>
+      </div>
+    </div>
+
+    <div class="ivm-info">
+      <div class="ivm-box">
+        <div class="ivm-box-h">Bill To</div>
+        <div class="ivm-box-b">
+          <div class="ivm-bill-top"><span class="ivm-bill-name">${esc(d.customer)}</span><span class="ivm-bill-btns">
+            <button type="button" class="ivm-mini" title="View full details for this customer"${say('In the app, 👁 View shows the customer’s full details.')}>👁 View</button>
+            <button type="button" class="ivm-mini"${say('In the app, Change picks a different customer for this invoice.')}>${IVM_SVG.refresh} Change</button></span></div>
+          <div class="ivm-bill-line"><strong>Address:</strong> ${esc(d.address)}</div>
+          <div class="ivm-bill-line"><strong>Phone:</strong>${esc(d.phone)}</div>
+          <div class="ivm-bill-line"><strong>Email:</strong>${esc(d.email)}</div>
+          <div class="ivm-taxrow">
+            <div><div class="ivm-lbl">Tax Rate</div><div class="ivm-pillbox"><strong>${esc(taxRatePill(d.taxRate, false))}</strong><small>${esc(d.taxCounty)}</small></div></div>
+            <div><label class="ivm-lbl" for="ivm-terms">Payment Terms</label><select class="ivm-sel" id="ivm-terms" data-ivm-terms>${termOpts}</select></div>
+          </div>
+        </div>
+      </div>
+      <div class="ivm-box">
+        <div class="ivm-box-h">Site Details</div>
+        <div class="ivm-box-b ivm-site">
+          <span class="ivm-lbl">Label</span><span class="ivm-fake">${esc(d.site.label)}</span>
+          <span class="ivm-lbl">Contact</span><span class="ivm-fake">${esc(d.site.contact)}</span>
+          <span class="ivm-lbl">Address</span><span class="ivm-site-addr"><span class="ivm-fake ivm-1l">${esc(d.site.address)}</span><span class="ivm-fake${d.site.address2 ? '' : ' is-ph'}">${esc(d.site.address2 || 'Suite / Unit (optional)')}</span></span>
+          <div class="ivm-propnote"><span class="ivm-propnote-h">📍 Property notes / access</span><span class="ivm-fake ivm-propnote-b is-ph">Gate codes, lockbox, parking, etc.</span></div>
+        </div>
+      </div>
+    </div>
+
+    <section class="ivm-sec" aria-labelledby="ivm-sec-t">
+      <div class="ivm-sec-bar">
+        <span class="ivm-sec-drag" title="Drag to reorder this section" aria-hidden="true">⇅</span><span class="ivm-sec-ic" aria-hidden="true">📋</span>
+        <span class="ivm-sec-t" id="ivm-sec-t">${esc(d.sectionTitle)}</span>
+        <span class="ivm-sec-acts">
+          <button type="button" class="ivm-sec-btn" title="One click: create a Materials bundle and a Labor bundle, sort every line item in this section into the right one"${say('In the app, this sorts every line into a Materials bundle and a Labor bundle.')}>📦 Bundle Materials &amp; Labor</button>
+          <button type="button" class="ivm-sec-btn" title="Add a bundle — a parent line item whose child items roll up into a single line on the customer quote &amp; PDF"${say('In the app, + Bundle adds a parent line whose items roll up into one line on the customer’s invoice and PDF.')}>📦 + Bundle</button>
+          <button type="button" class="ivm-sec-btn ivm-sec-menu" title="Section actions" aria-label="Section actions"${say('In the app, ⋮ opens the section’s actions.')}>⋮</button>
+        </span>
+      </div>
+      <div class="ivm-sec-body">
+        <div class="ivm-colh">
+          <span class="ivm-colh-c"><span class="ivm-colh-l">Line Items</span></span>
+          <span class="ivm-colh-c">${PDF_PILL('the Description column')}<span class="ivm-colh-l">Description</span></span>
+          <span class="ivm-colh-c">${PDF_PILL('the Qty / UOM column')}<span class="ivm-colh-l">Qty <small>/ UOM</small></span></span>
+          <span class="ivm-colh-c">${PDF_PILL('the Price column')}<span class="ivm-colh-l">Price</span></span>
+          <span class="ivm-colh-c">${PDF_PILL('the Total column')}<span class="ivm-colh-l">Total</span></span>
+        </div>
+        ${d.bundles.map(bundleHtml).join('')}
+        <button type="button" class="ivm-addline"${say('In the app, this adds a line item to the section.')}>+ Add line item</button>
+        <div class="ivm-sectot">
+          <div class="ivm-sectot-h"><span>Section Totals</span>${PDF_PILL('the section totals')}</div>
+          ${secTot.salesTaxRow == null ? '' : `<div class="ivm-sectot-r"><span>Sales Tax</span><span class="num">${fmtMoney(secTot.salesTaxRow)}</span></div>`}
+          <div class="ivm-sectot-r is-sub"><span>${esc(d.sectionTitle)} Subtotal</span><span class="num">${fmtMoney(secTot.subtotal)}</span></div>
+        </div>
+      </div>
+    </section>
+    <div class="ivm-addsec-w"><button type="button" class="ivm-addsec"${say('In the app, this adds another section, or an option the customer can pick.')}>+ Add Section / Option</button></div>
+
+    <div class="ivm-card ivm-notes">
+      <div class="ivm-card-h" id="ivm-jn-h">📝 Job Notes</div>
+      <div class="ivm-card-b">
+        <div class="ivm-editor">
+          <div class="ivm-rtbar" role="toolbar" aria-label="Job notes formatting">${toolbar}</div>
+          <div class="ivm-jn" role="textbox" aria-readonly="true" aria-multiline="true" aria-labelledby="ivm-jn-h">${esc(d.jobNotes)}</div>
+        </div>
+      </div>
+    </div>
+
+    <table class="ivm-tot" aria-label="Invoice ${esc(d.number)} totals">
+      <tbody>
+        <tr><td>Materials</td><td class="num">${fmtMoney(d.materials)}</td></tr>
+        <tr><td>Labor</td><td class="num">${fmtMoney(d.labor)}</td></tr>
+        <tr><td>Subtotal</td><td class="num">${fmtMoney(sub)}</td></tr>
+        <tr><td>Tax</td><td class="num">${fmtMoney(tax)}</td></tr>
+        <tr class="ivm-t-grand"><td>TOTAL</td><td class="num">${fmtMoney(ivmScreenTotal(d))}</td></tr>
+      </tbody>
+      <tbody data-ivm-duerows>${renderIvmDueRows(d, s)}</tbody>
+    </table>
+
+    <div class="ivm-card ivm-tcs">
+      <div class="ivm-card-h" id="ivm-tc-h">📜 Terms &amp; Conditions</div>
+      <div class="ivm-card-b">
+        <p class="ivm-tc-info">💡 Check terms to include them on the PDF. <button type="button" class="ivm-lk ivm-tc-link"${say('In the app, this opens System Lists to edit the wording of the terms.')}>Edit wording in System Lists</button>.</p>
+        <div class="ivm-tc-list" role="group" aria-labelledby="ivm-tc-h" data-ivm-tc>${renderIvmTerms(d, s)}</div>
+      </div>
+    </div>
+
+    <div class="ivm-card ivm-sched">
+      <div class="ivm-card-h">💳 Payment Schedule</div>
+      <div class="ivm-card-b ivm-sched-b">
+        <label class="ivm-sched-l" for="ivm-pct">Down Payment:</label>
+        <input class="ivm-pct num" id="ivm-pct" type="number" min="0" max="100" step="1" inputmode="numeric" value="${s.b.pct}" data-ivm-pct>
+        <span class="ivm-sched-pc" aria-hidden="true">%</span>
+        <span class="ivm-upfront num" data-ivm-upfront>${esc(ivmUpfront(d, s))}</span>
+      </div>
+    </div>
+
+    <div class="ivm-foot">${esc(d.shop.name)} | ${esc(shopLine)} | ${esc(d.shop.phone)}<em>Thank you for choosing ${esc(d.shop.name)}!</em></div>
+  </div>
+
+  <section class="app-card ivm-task" aria-labelledby="ivm-task-h" data-ivm-task>${renderIvmTask(d, s)}</section>
+  <section class="app-card ivm-inotes" aria-labelledby="ivm-in-h">
+    <div class="ivm-inotes-h"><h5 id="ivm-in-h"><span class="ivm-inotes-ic" aria-hidden="true">🔒</span>Internal Notes <span class="ivm-inotes-sub">(not shown to customer)</span></h5><button type="button" class="ivm-inotes-add"${say('In the app, + Add writes a note only your team sees.')}>+ Add</button></div>
+    <button type="button" class="ivm-inotes-b"${say('In the app, internal notes are for your team and are never shown to the customer.')}>Click anywhere to add a note</button>
+  </section>
+  <section class="app-card ivm-pays" aria-labelledby="ivm-pays-h" data-ivm-pays>${renderIvmPays(d, s)}</section>
+</div>`;
 ---
 <article class="mod ivm" aria-labelledby="ivm-title" data-ivm>
   <header class="mod-head">
-    <div><span class="mod-kicker">Get paid</span><h3 id="ivm-title">Paid on your terms.</h3></div>
-    <p class="mod-task" data-task>Try it: switch the terms, then record a check.</p>
+    <div><span class="mod-kicker">Get paid</span><h3 id="ivm-title">Deposit by card. Balance by check. Paid in full.</h3></div>
+    <p class="mod-task" data-task>Try it: pay the deposit on {first}’s phone, tick Final Invoice, then record check #{d.checkNumber}.</p>
   </header>
 
   <div class="mod-ctl ivm-clock">
     <label class="ivm-clock-l" for="ivm-age"><span aria-hidden="true">📅</span> Demo clock</label>
     <input class="ivm-clock-r" type="range" id="ivm-age" min="0" max={IVM_MAX_AGE} step="1" value={s.age} data-ivm-age aria-describedby="ivm-age-hint" aria-valuetext={ivmClockText(d, s)} />
     <output class="ivm-clock-o" for="ivm-age" data-ivm-clock>{ivmClockText(d, s)}</output>
-    <small class="ivm-clock-h" id="ivm-age-hint">Drag to age the invoice and watch Net terms come due.</small>
+    <small class="ivm-clock-h" id="ivm-age-hint">Drag to age the invoice — Net terms come due and the follow-up task falls due.</small>
   </div>
 
   <div class="ivm-stage">
@@ -39,81 +268,7 @@ const taxPct = taxRatePill(d.taxRate, false);
       <div class="app ivm-app" role="region" aria-label={`FloorLogic invoice ${d.number} (sample data)`}>
         <div class="app-frame ivm-frame">
           <div class="app-rail" aria-hidden="true" set:html={appRailHtml('invoices')} />
-          <div class="app-main">
-            <div class="app-top ivm-top">
-              <div class="ivm-top-main">
-                <div class="ivm-top-l">
-                  <span class="ivm-top-title" set:html={withAppIcons('🧾 Invoice')} />
-                  <span class="ivm-top-num">{d.number}</span>
-                  <span class={ivmPillClass(st)} data-ivm-pill>{ivmStatusLabel(st)}</span>
-                </div>
-                <div class="ivm-top-meta">
-                  <span class="ivm-cust" title={d.customer}><span class="ivm-cust-av" aria-hidden="true">{d.initials}</span><span class="ivm-cust-name">{d.customer}</span><span class="ivm-ctag">Customer</span></span>
-                  <span class="ivm-act" data-ivm-act set:html={withAppIcons(renderIvmAct(d, s))} />
-                </div>
-              </div>
-              <div class="ivm-top-r">
-                <button type="button" class="ivm-final" data-ivm-final aria-pressed="false" title="When active, the live invoice asks the customer for 100% of the remaining balance instead of just the deposit">☐ Final Invoice</button>
-                <div class="ivm-hbal" data-ivm-bal set:html={renderIvmBal(d, s)} />
-              </div>
-            </div>
-            <div class="a-tdock"><div class="a-toast ivm-toast" data-ivm-toast aria-hidden="true"></div></div>
-
-            <div class="app-body ivm-body" data-ivm-body>
-              <div class="ivm-paper">
-                <div class="ivm-info">
-                  <div class="ivm-box">
-                    <div class="ivm-box-h">Bill To</div>
-                    <div class="ivm-box-b">
-                      <div class="ivm-bill-name">{d.customer}</div>
-                      <div class="ivm-bill-line"><b>Address:</b> {d.city}</div>
-                      <div class="ivm-bill-line"><b>Phone:</b> {d.phone}</div>
-                      {d.email && <div class="ivm-bill-line"><b>Email:</b> {d.email}</div>}
-                      <div class="ivm-taxrow">
-                        <div><div class="ivm-lbl">Tax Rate</div><div class="ivm-pillbox"><strong>{taxPct}</strong><small>{d.taxCounty}</small></div></div>
-                        <div>
-                          <label class="ivm-lbl" for="ivm-terms">Payment Terms</label>
-                          <select class="ivm-terms" id="ivm-terms" data-ivm-terms>
-                            <option value="">— Select —</option>
-                            {d.termsOptions.map((t) => <option value={t} selected={t === s.terms}>{t}</option>)}
-                          </select>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="ivm-qn">
-                    <div class="ivm-qn-box"><div class="ivm-qn-h">Invoice Number</div><div class="ivm-qn-n">{d.number}</div></div>
-                    <dl class="ivm-qn-meta">
-                      <dt>Issued</dt><dd>{fmtDate(d.createdAt)}</dd>
-                      <dt>Due Date</dt><dd>{fmtDate(d.dueDate)}</dd>
-                      <dt>Sales Rep</dt><dd>{d.rep.name}</dd>
-                      <dt>Sales Rep 2</dt><dd>— None —</dd>
-                    </dl>
-                  </div>
-                </div>
-
-                {d.sections.map((_, i) => (
-                  <section class="ivm-sec" aria-labelledby={`ivm-sec-t-${i}`} set:html={withAppIcons(renderIvmSection(d, i))} />
-                ))}
-
-                <div class="ivm-bottom">
-                  <table class="ivm-tot" aria-label={`Invoice ${d.number} totals`}><tbody data-ivm-totals set:html={renderIvmTotals(d, s)} /></table>
-                  <div class="ivm-sched">
-                    <div class="ivm-sched-h" set:html={withAppIcons('💳 Payment Schedule')} />
-                    <div class="ivm-sched-b">
-                      <label class="ivm-sched-l" for="ivm-pct">Down Payment:</label>
-                      <input class="ivm-pct num" id="ivm-pct" type="number" min="0" max="100" step="1" inputmode="numeric" value={s.pct} data-ivm-pct />
-                      <span class="ivm-sched-pc" aria-hidden="true">%</span>
-                      <span class="ivm-upfront num" data-ivm-upfront>{ivmUpfront(d, s)}</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="ivm-foot">{d.shop.name} | {d.shop.address}, {d.shop.city} | {d.shop.phone}<em>Thank you for choosing {d.shop.name}!</em></div>
-              </div>
-
-              <section class="app-card ivm-pays" aria-labelledby="ivm-pays-h" data-ivm-pays set:html={withAppIcons(renderIvmPays(d, s))} />
-            </div>
-          </div>
+          <div class="app-main ivm-main" set:html={withAppIcons(officeHtml)} />
         </div>
         <dialog class="a-modal" data-ivm-dlg></dialog>
       </div>
@@ -121,28 +276,28 @@ const taxPct = taxRatePill(d.taxRate, false);
 
     <!-- ================= The customer's phone: the live invoice (q.html?inv=1) ================= -->
     <div class="ivm-p">
-      <p class="ivm-pcap" data-ivm-livecap><span class="ivm-livedot" aria-hidden="true"></span>Live invoice · what {d.customer} see</p>
+      <p class="ivm-pcap" data-ivm-livecap><span class="ivm-livedot" aria-hidden="true"></span><span>Live invoice · what {first} sees</span></p>
+      <p class="ivm-unsaved" data-ivm-unsaved hidden>Your edits reach this page when you Save.</p>
       <div class="ivm-phone">
         <div class="ivm-screen" data-ivm-pscreen>
           <div class="ivm-island" aria-hidden="true"></div>
           <div class="ivm-status" aria-hidden="true">
-            <span>9:41</span>
+            <span>{IVM_PHONE_TIME}</span>
             <span class="ivm-status-ic">
               <svg viewBox="0 0 18 12" width="18" height="12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
               <svg viewBox="0 0 24 24" width="16" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.86a10 10 0 0 1 14 0"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/></svg>
               <svg viewBox="0 0 27 13" width="25" height="12"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-opacity=".4"/><rect x="2.5" y="2.5" width="19" height="8" rx="2" fill="currentColor"/><path d="M25 4.5v4a2 2 0 0 0 0-4z" fill="currentColor" fill-opacity=".45"/></svg>
             </span>
           </div>
-          <div class="ivm-pscroll" data-ivm-pscroll role="region" aria-label={`The customer's phone: live invoice ${d.number}`} tabindex="0">
+          <div class="ivm-qtoast" data-ivm-qtoast aria-hidden="true"></div>
+          <div class="ivm-pscroll" data-ivm-pscroll role="region" aria-label={`${first}’s phone: live invoice ${d.number}`} tabindex="0">
             <div class="ivm-q">
+              <div class="ivm-q-dlbar"><button type="button" class="ivm-q-dl" data-ivm-say="In the app, ⬇︎ Download PDF saves this invoice as a PDF.">⬇︎ Download PDF</button></div>
               <div class="ivm-q-wrap">
                 <div class="ivm-q-paper">
                   <div class="ivm-q-header">
                     <div class="ivm-q-top">
-                      <div class="ivm-q-logo">
-                        <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><rect x="18.2" y="25" width="3.6" height="9" rx="1.4" fill="#7a5a3a"/><path d="M20 3.5c5.4 4.8 10.2 9.6 10.2 15.3 0 4-2.9 6.7-6.6 6.7h-7.2c-3.7 0-6.6-2.7-6.6-6.7C9.8 13.1 14.6 8.3 20 3.5z" fill="#3f6b4f"/><path d="M20 12.2c3.9 3.4 7 6.6 7 10.3 0 2.6-1.9 4.3-4.3 4.3h-5.4c-2.4 0-4.3-1.7-4.3-4.3 0-3.7 3.1-6.9 7-10.3z" fill="#5a8a68"/><path d="M5 36.5h30" stroke="#c4a87c" stroke-width="2.2" stroke-linecap="round"/></svg>
-                        <span class="ivm-q-logo-t"><b>Pinyon</b><small>Flooring Co.</small></span>
-                      </div>
+                      <div class="ivm-q-logo" set:html={IVM_SVG.logo} />
                       <div class="ivm-q-topr">
                         <div class="ivm-q-qbox"><div class="ivm-q-qbox-h">INVOICE NUMBER</div><div class="ivm-q-qbox-n">{d.number}</div></div>
                         <div class="ivm-q-dates">
@@ -157,7 +312,7 @@ const taxPct = taxRatePill(d.taxRate, false);
                         <dt>PHONE</dt><dd>{d.shop.phone}</dd>
                         <dt>EMAIL</dt><dd>{d.shop.email}</dd>
                       </dl>
-                      <div class="ivm-q-rep"><div class="ivm-q-rep-l">SALES REP</div><div class="ivm-q-rep-n">{d.rep.name}</div><span class="ivm-q-rep-e">{d.rep.email}</span></div>
+                      <div data-ivm-prep set:html={renderIvmPhoneRep(d, s)} />
                     </div>
                   </div>
                   <div class="ivm-q-bs">
@@ -165,23 +320,32 @@ const taxPct = taxRatePill(d.taxRate, false);
                       <div class="ivm-q-box-h">BILL TO</div>
                       <dl>
                         <dt>NAME</dt><dd>{d.customer}</dd>
-                        <dt>ADDRESS</dt><dd>{d.city}</dd>
+                        <dt>ADDRESS</dt><dd>{d.address}</dd>
                         <dt>PHONE</dt><dd>{d.phone}</dd>
-                        {d.email && <><dt>EMAIL</dt><dd>{d.email}</dd></>}
+                        <dt>EMAIL</dt><dd>{d.email}</dd>
                       </dl>
                     </div>
                     <div class="ivm-q-box">
                       <div class="ivm-q-box-h">SITE DETAILS</div>
                       <dl>
-                        <dt>CONTACT</dt><dd>{d.customer}</dd>
-                        <dt>ADDRESS</dt><dd>{d.city}</dd>
+                        <dt>CONTACT</dt><dd>{d.site.contact}</dd>
+                        <dt>ADDRESS</dt><dd>{d.site.address}</dd>
                         <dt>PHONE</dt><dd>{d.phone}</dd>
                       </dl>
                     </div>
                   </div>
-                  {d.sections.map((_, i) => <div class="ivm-q-sec" set:html={renderIvmPSection(d, i)} />)}
-                  <div data-ivm-phone set:html={renderIvmPhone(d, s)} />
-                  <div class="ivm-q-footer">{d.shop.name} | {d.shop.address}, {d.shop.city} | {d.shop.phone}<em>Thank you for choosing {d.shop.name}!</em></div>
+                  <div class="ivm-q-sh" id="ivm-q-sec-h">{d.sectionTitle.toUpperCase()}</div>
+                  <div class="ivm-q-ltwrap" role="region" aria-labelledby="ivm-q-sec-h" tabindex="0">
+                    <table class="ivm-q-lt">
+                      <thead><tr><th scope="col">Line Items</th><th scope="col">Description</th><th scope="col" class="num">Qty</th><th scope="col" class="num">UOM</th><th scope="col" class="num">Price</th><th scope="col" class="num">Total</th></tr></thead>
+                      <tbody set:html={renderIvmPhoneLines(d)} />
+                    </table>
+                  </div>
+                  <div class="ivm-q-sectot"><span>{d.sectionTitle} Subtotal</span><span>{fmtMoney(sub)}</span></div>
+                  <div class="ivm-q-bot" data-ivm-pbot set:html={renderIvmPhoneBot(d, s)} />
+                  <div class="ivm-q-pay" data-ivm-ppay set:html={renderIvmPhonePay(d, s, 'ssr')} />
+                  <div data-ivm-ppays set:html={renderIvmPhonePays(s)} />
+                  <div class="ivm-q-footer">{d.shop.name} | {shopLine} | {d.shop.phone}<em>Thank you for choosing {d.shop.name}!</em></div>
                 </div>
               </div>
             </div>
@@ -193,7 +357,7 @@ const taxPct = taxRatePill(d.taxRate, false);
   </div>
 
   <p class="sr-only" data-ivm-live aria-live="polite"></p>
-  <p class="mod-foot">Same rules as the app: what the live invoice asks for follows the payment terms, the deposit % and Final Invoice; Net terms come due by the invoice’s age. Sample invoice for fictional customers — nothing is charged, saved or sent. <button type="button" class="ivm-reset" data-ivm-reset hidden>Start over</button></p>
+  <p class="mod-foot">Same rules as the app: what the live invoice asks for follows the payment terms, the down payment % and Final Invoice, and terms edits reach it when you Save. Money follows the fixed app (provisional): one rounding rule, so the invoice screen, the live invoice and the card charge all ask {chargeDue} now. Sample invoice for a fictional customer — no card is charged, nothing is saved or sent. <button type="button" class="ivm-reset" data-ivm-reset hidden>Start over</button></p>
   <script type="application/json" data-ivm-data set:html={json}></script>
 </article>
 
@@ -206,11 +370,12 @@ const taxPct = taxRatePill(d.taxRate, false);
 
 <style is:global>
   /* ================= InvoiceModule (.ivm-) — DOM is patched by script, so global + prefixed ================= */
-  .ivm { --ivm-primary: #0074d3; --ivm-green: #047857; }
+  .ivm { --ivm-primary: #0074d3; --ivm-green: #047857; --ivm-red: #dc2626; }
   .ivm [hidden] { display: none !important; }
   .ivm .mod-head h3 { text-wrap: balance; }
   .ivm .mod-foot { line-height: 1.55; max-width: 92ch; }
-  .ivm-mono, .ivm-top-num, .ivm-chk { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .ivm .num { font-variant-numeric: tabular-nums; }
+  .ivm :is(button, select, input, summary, [tabindex]):focus-visible { outline: 3px solid var(--dot); outline-offset: 2px; }
 
   /* ---------- Demo clock (a site control, outside the frame) ---------- */
   .ivm-clock { margin-bottom: 16px; }
@@ -225,227 +390,393 @@ const taxPct = taxRatePill(d.taxRate, false);
     .ivm-p { position: sticky; top: var(--app-stick); }
   }
   .ivm-b { position: relative; min-width: 0; }
+  .ivm .app-main.ivm-main { container: ivmtop / inline-size; min-width: 0; }
 
-  /* ---------- Invoice header (main L18378-18389): title + badge, customer + Take Payment; Final Invoice + Balance Due ---------- */
-  .ivm .app-top.ivm-top { position: sticky; top: var(--app-stick); z-index: 4; min-height: 60px; padding: 9px 14px; gap: 12px; box-shadow: 0 8px 18px -16px rgba(15,23,42,.45); }
-  .ivm-top-main { display: grid; gap: 7px; min-width: 0; flex: 1 1 auto; }
-  .ivm-top-l { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .ivm-top-title { display: inline-flex; align-items: center; gap: 5px; font: 800 19px/1.1 var(--font-app); color: var(--ivm-primary); letter-spacing: -.01em; white-space: nowrap; }
-  .ivm-top-num { font-size: 13.5px; font-weight: 700; line-height: 1; color: #6b7280; letter-spacing: .04em; }
-  .ivm-top-l .a-pill { font-size: 10px; }
-  .ivm-top-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
-  .ivm-cust { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 3px 9px 3px 3px; border: 1px solid var(--app-border); border-radius: 999px; background: #fff; }
-  .ivm-cust-av { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #2563eb, #1e40af); color: #fff; font: 700 11px/1 var(--font-app); letter-spacing: .02em; }
-  .ivm-cust-name { min-width: 0; font: 600 13px/1.25 var(--font-app); color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ivm-ctag { flex: none; padding: 0 6px; border-radius: 8px; background: #b6d7a8; color: #1f2d1a; font-size: 10px; line-height: 1.5; }
-  .ivm-act { display: inline-flex; }
+  /* ---------- Invoice header (renderInvoiceBuilder at the 816 px app: who + tools, money + title, undo · name · card) ---------- */
+  .ivm .app-top.ivm-top { display: grid; gap: 8px; height: auto; min-height: 0; padding: 12px 14px 10px; font-family: var(--font-app); }
+  .ivm-r1 { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .ivm-who, .ivm-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  .ivm-tools { margin-left: auto; }
+  .ivm-back { padding: 6px 4px; border: 0; background: none; color: #475569; font: 500 13px/1.2 var(--font-app); white-space: nowrap; cursor: pointer; }
+  .ivm-back:hover { color: #0f172a; }
+  .ivm-cust { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 10px 4px 4px; border: 1px solid var(--app-border); border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.05); cursor: pointer; font-family: var(--font-app); }
+  .ivm-cust:hover { border-color: #bfdbfe; }
+  .ivm-cust-av { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #1e40af); color: #fff; font: 700 11px/1 var(--font-app); letter-spacing: .02em; }
+  .ivm-cust-name { min-width: 0; color: #0f172a; font: 600 13px/1.25 var(--font-app); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ivm-ctag { flex: none; padding: 0 6px; border-radius: 8px; background: #b6d7a8; color: #1f2d1a; font-size: 10px; line-height: 1.6; }
+  .ivm-eye { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border: 0; border-radius: 999px; background: #f3f4f6; color: #4b5563; font: 700 11px/1.5 var(--font-app); cursor: pointer; }
+  .ivm-hbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 8px 14px; border: 1px solid var(--app-border); border-radius: 8px; background: #fff; color: #1e3a8a; font: 600 13px/1.2 var(--font-app); white-space: nowrap; cursor: pointer; }
+  .ivm-hbtn:hover { border-color: #bfdbfe; background: #eff6ff; }
+  .ivm-caret { color: #64748b; font-size: 10px; }
+  .ivm-final.is-final, .ivm-final.is-final:hover { border-color: var(--ivm-green); background: var(--ivm-green); color: #fff; box-shadow: 0 2px 8px rgba(16,185,129,.35); }
+  .ivm-save, .ivm-save:hover { border-color: #2563eb; background: #2563eb; color: #fff; }
+  .ivm-save:hover { border-color: #1d4ed8; background: #1d4ed8; }
+  .ivm-gearbtn { display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid var(--app-border); border-radius: 8px; background: #fff; color: #475569; cursor: pointer; }
+  .ivm-gearbtn:hover { background: #f1f5f9; }
+  .ivm-r2 { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
+  .ivm-money-col { display: grid; justify-items: start; gap: 8px; min-width: 0; }
+  .ivm-r2-act { display: flex; padding-left: 58px; }
   .ivm-take { min-height: 32px; }
   .ivm-paidtext { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 6px; color: var(--ivm-green); font: 600 13px/1.3 var(--font-app); }
   .ivm-paidtext:focus { outline: none; }
   .ivm-paidtext:focus-visible { outline: 3px solid var(--dot); outline-offset: 2px; }
-  .ivm-top-r { flex: none; margin-left: auto; display: flex; align-items: center; gap: 10px; }
-  /* .hdr-final-btn (main L1469): 13px/600 #1e3a8a, radius 8; on = green with a soft glow (the app's #10B981, one step darker for AA) */
-  .ivm-final { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 13px; border: 1px solid var(--app-border); border-radius: 8px; background: #fff; color: #1e3a8a; font: 600 13px/1.2 var(--font-app); white-space: nowrap; cursor: pointer; transition: border-color .15s, color .15s, background-color .15s, box-shadow .15s; }
-  .ivm-final:hover { border-color: #047857; background: #ecfdf5; color: #047857; }
-  .ivm-final.is-final, .ivm-final.is-final:hover { border-color: #047857; background: #047857; color: #fff; box-shadow: 0 2px 8px rgba(16,185,129,.35); }
-  /* .hdr-totals-btn (main L1483): Balance Due, red while owed, green otherwise, "of $total" */
-  .ivm-hbal { display: inline-flex; flex-direction: column; align-items: flex-end; padding: 5px 12px 6px; border: 1px solid #bfdbfe; border-radius: 12px; background: linear-gradient(135deg, #eff6ff, #f0f9ff); line-height: 1.1; font-family: var(--font-app); }
-  .ivm-hbal-cap { font-size: 9.5px; font-weight: 700; line-height: 1.2; text-transform: uppercase; letter-spacing: .06em; color: #1e3a8a; }
-  .ivm-hbal-val { margin-top: 1px; font-size: 19px; font-weight: 700; line-height: 1.15; color: var(--ivm-green); }
-  .ivm-hbal-val.is-due { color: #dc2626; }
-  .ivm-hbal-of { margin-top: 1px; font-size: 10px; color: #6b7280; }
-  .ivm .a-tdock { top: calc(var(--app-stick) + var(--ivm-head, 64px)); }
-  .ivm .ivm-toast { top: 10px; }
-  .ivm .ivm-body { padding: 14px; background: var(--app-bg); display: grid; gap: 14px; align-content: start; }
+  .ivm-r2-title { display: grid; justify-items: center; gap: 6px; min-width: 0; text-align: center; }
+  .ivm .ivm-title { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin: 0; font: 800 24px/1.15 var(--font-app); }
+  .ivm-title-t { display: inline-flex; align-items: center; gap: 6px; color: var(--ivm-primary); letter-spacing: -.01em; white-space: nowrap; }
+  .ivm-title-n { color: #4b5563; font: 700 15px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .04em; }
+  .ivm-pill { font-size: 10.5px; }
+  .ivm-ver { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 2px 8px 2px 7px; border: 1px solid var(--app-border); border-radius: 999px; background: #fff; color: #475569; font: 600 10px/1 var(--font-app); cursor: pointer; }
+  .ivm-r2-due { position: relative; }
+  .ivm-due { display: inline-flex; flex-direction: column; align-items: flex-end; min-width: 186px; padding: 6px 14px 7px; border: 1px solid #bfdbfe; border-radius: 12px; background: linear-gradient(135deg, #eff6ff, #f0f9ff); font-family: var(--font-app); line-height: 1.1; cursor: pointer; text-align: right; }
+  .ivm-due:hover { border-color: #93c5fd; }
+  .ivm-due-cap { color: #1e3a8a; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .ivm-due-val { display: inline-flex; align-items: baseline; gap: 6px; margin-top: 2px; color: #4b5563; font-size: 18px; font-weight: 700; }
+  .ivm-due-val.is-big { font-size: 26px; letter-spacing: -.01em; }
+  .ivm-due-val.is-due { color: var(--ivm-red); }
+  .ivm-due-val.is-ok { color: var(--ivm-green); }
+  .ivm-due-caret { color: #1e3a8a; font-size: 13px; opacity: .6; }
+  .ivm-due-sub { margin-top: 3px; color: #475569; font-size: 10.5px; white-space: nowrap; }
+  .ivm-break { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; min-width: 280px; max-width: 340px; padding: 12px 0 14px; border: 1px solid #bfdbfe; border-radius: 12px; background: #fff; box-shadow: 0 18px 40px -12px rgba(15,23,42,.35); font-family: var(--font-app); text-align: left; }
+  .ivm-break-h { margin: 0 18px 6px; padding-bottom: 8px; border-bottom: 1px solid var(--app-border); color: #4b5563; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .ivm-break-r { display: flex; justify-content: space-between; gap: 14px; padding: 5px 18px; font-size: 13px; }
+  .ivm-break-l { color: #334155; }
+  .ivm-break-v { color: #0f172a; font-weight: 700; white-space: nowrap; }
+  .ivm-break-r.is-hl { margin: 6px 8px; padding: 8px 10px; border: 1px solid #bfdbfe; border-radius: 8px; background: linear-gradient(135deg, #eff6ff, #dbeafe); }
+  .ivm-break-r.is-hl .ivm-break-l { align-self: center; color: #1e3a8a; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .ivm-break-r.is-hl .ivm-break-v { color: var(--ivm-primary); font-size: 18px; }
+  .ivm-break-r.t-mat .ivm-break-l { color: #b45309; }
+  .ivm-break-r.t-lab .ivm-break-l, .ivm-break-r.t-ok .ivm-break-v { color: var(--ivm-green); }
+  .ivm-break-r.t-due .ivm-break-v, .ivm-break-r.t-loss .ivm-break-v { color: var(--ivm-red); }
+  .ivm-break-r.t-none .ivm-break-v { color: #4b5563; }
+  .ivm-break-r.t-margin .ivm-break-v { color: var(--ivm-primary); }
+  .ivm-break-sep { margin: 6px 14px; border: 0; border-top: 1px solid var(--app-border); }
+  .ivm-r3 { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
+  .ivm-undo { display: inline-flex; justify-self: start; height: 30px; margin-left: 104px; overflow: hidden; border: 1px solid var(--app-border); border-radius: 8px; background: #fff; }
+  .ivm-undo button { display: inline-grid; place-items: center; width: 34px; padding: 0; border: 0; background: none; color: #334155; }
+  .ivm-undo button + button { border-left: 1px solid var(--app-border); }
+  .ivm-undo button:disabled { color: #b6c0cd; cursor: default; }
+  .ivm-docname { min-width: 0; max-width: 320px; color: #111827; font: 600 13px/1.3 var(--font-app); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  /* .hdr-final-btn.hdr-card-toggle: the Final button's look, 12px; .card-off = red. Off track #6b7280 (app #d1d5db) for 3:1. */
+  .ivm-cardsw { display: inline-flex; align-items: center; justify-self: end; gap: 7px; padding: 5px 10px; border: 1px solid var(--app-border); border-radius: 8px; background: #fff; color: #1e3a8a; font: 600 12px/1.2 var(--font-app); white-space: nowrap; cursor: pointer; }
+  .ivm-sw-track { position: relative; flex: none; width: 28px; height: 16px; border-radius: 9px; background: var(--ivm-green); transition: background-color .15s; }
+  .ivm-sw-knob { position: absolute; top: 2px; left: 14px; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .15s; }
+  .ivm-cardsw.card-off { border-color: #fca5a5; background: #fef2f2; color: #b91c1c; }
+  .ivm-cardsw.card-off .ivm-sw-track { background: #6b7280; }
+  .ivm-cardsw.card-off .ivm-sw-knob { left: 2px; }
+  @container ivmtop (max-width: 700px) {
+    .ivm-r1, .ivm-who, .ivm-tools { justify-content: center; }
+    .ivm-tools { margin: 0 auto; }
+    .ivm-r2 { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+    .ivm-r2-title { order: -1; }
+    .ivm-r2-pad { display: none; }
+    .ivm-money-col { justify-items: center; }
+    .ivm-r2-act { padding-left: 0; }
+    .ivm-r3 { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name name' 'undo card'; }
+    .ivm-docname { grid-area: name; justify-self: center; max-width: 100%; }
+    .ivm-undo { grid-area: undo; margin-left: 0; }
+    .ivm-cardsw { grid-area: card; }
+    .ivm-break { left: 50%; translate: -50% 0; max-width: min(340px, calc(100cqw - 28px)); }
+    .ivm .ivm-title { font-size: 20px; }
+  }
+  .ivm .a-tdock .ivm-toast { top: 10px; }
+  /* The resting toast waits 24px to the right (translateX): clip the dock sideways so it never widens the page. */
+  .ivm .a-tdock { overflow-x: clip; }
+  .ivm .ivm-body { display: grid; gap: 16px; align-content: start; padding: 16px; background: var(--app-bg); }
+  .ivm .ivm-body:focus-visible { outline: 3px solid var(--dot); outline-offset: -3px; }
 
-  /* ---------- The invoice paper (Arial, like the app's doc-paper) ---------- */
-  .ivm-paper { container: ivmpaper / inline-size; background: #fff; border-radius: 10px; padding: 16px; font-family: Arial, Helvetica, sans-serif; color: #111827; box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 0 0 1px rgba(15,23,42,.06); }
-  .ivm-info { display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 14px; align-items: start; margin-bottom: 18px; }
-  .ivm-box { border: 1px solid #bfdbfe; border-radius: 4px; background: #fff; }
-  .ivm-box-h { padding: 4px 10px; border-radius: 3px 3px 0 0; background: var(--ivm-primary); color: #fff; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  /* ---------- The invoice paper (Arial, the app's doc paper) ---------- */
+  .ivm-paper { container: ivmpaper / inline-size; padding: 22px 20px 18px; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px rgba(15,23,42,.08), 0 0 0 1px rgba(15,23,42,.04); color: #111827; font-family: Arial, Helvetica, sans-serif; }
+  .ivm-fake { display: block; min-height: 30px; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 4px; background: #fff; color: #111; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+  .ivm-fake.is-ph { color: #6b7280; }
+  .ivm-1l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ivm-lbl { display: block; color: #4b5563; font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+  .ivm-sel { width: 100%; min-height: 24px; padding: 2px 4px; border: 1px solid #9ca3af; border-radius: 3px; background: #fff; color: #111; font: 12px/1.3 Arial, Helvetica, sans-serif; cursor: pointer; }
+  .ivm-sel:hover { border-color: #60a5fa; }
+  .ivm-lh { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; margin-bottom: 22px; }
+  .ivm-lh-l { min-width: 0; }
+  .ivm-logo { margin-bottom: 14px; }
+  .ivm-logo svg { display: block; width: auto; height: 45px; }
+  .ivm-shop { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 4px 8px; margin: 0; }
+  .ivm-shop dt { padding-top: 2px; color: #4b5563; font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .ivm-shop dd { margin: 0; color: #444; font-size: 11px; line-height: 1.45; }
+  .ivm-lh-r { flex: none; width: 260px; }
+  .ivm-qn-box { width: 170px; margin: 0 0 10px auto; overflow: hidden; border: 1px solid var(--ivm-primary); border-radius: 2px; text-align: center; }
+  .ivm-qn-h { padding: 5px 10px; background: var(--ivm-primary); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .ivm-qn-n { padding: 9px 10px; color: var(--ivm-primary); font-size: 16px; font-weight: 700; }
+  .ivm-qn-meta { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; gap: 4px 0; }
+  .ivm-date { min-height: 24px; padding: 3px 6px; border-color: #9ca3af; font-size: 12px; font-weight: 700; }
+  .ivm-info { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: stretch; margin-bottom: 26px; }
+  .ivm-box { border: 1px solid #bfdbfe; border-radius: 2px; background: #fff; }
+  .ivm-box-h, .ivm-card-h { padding: 5px 10px; background: var(--ivm-primary); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .ivm-card-h { display: flex; align-items: center; gap: 6px; }
   .ivm-box-b { padding: 10px; font-size: 12px; }
-  .ivm-bill-name { margin-bottom: 4px; font-size: 13px; font-weight: 600; }
-  .ivm-bill-line { margin-top: 2px; color: #4b5563; overflow-wrap: anywhere; }
-  .ivm-bill-line b { color: #374151; }
-  .ivm-taxrow { display: flex; gap: 10px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #d1d5db; }
-  .ivm-taxrow > div { flex: 1; min-width: 0; }
-  .ivm-lbl { display: block; margin-bottom: 3px; font-size: 9px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
-  .ivm-pillbox { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 32px; padding: 5px 8px; border: 1px solid #e5e7eb; border-radius: 3px; background: #f3f4f6; font-size: 12px; }
-  .ivm-pillbox small { font-size: 9.5px; color: #6b7280; font-weight: 500; text-align: right; }
-  .ivm-terms { width: 100%; min-height: 32px; padding: 5px 6px; border: 1px solid #d1d5db; border-radius: 3px; background: #fff; color: #111; font: 12px/1.3 Arial, Helvetica, sans-serif; cursor: pointer; }
-  .ivm-terms:hover { border-color: #93c5fd; }
-  .ivm-terms:focus { outline: none; border-color: var(--ivm-primary); box-shadow: 0 0 0 3px rgba(0,116,211,.2); }
-  .ivm-qn-box { overflow: hidden; margin-bottom: 10px; border: 1px solid #bfdbfe; border-radius: 4px; text-align: center; }
-  .ivm-qn-h { padding: 4px 10px; background: var(--ivm-primary); color: #fff; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
-  .ivm-qn-n { padding: 6px 10px; color: var(--ivm-primary); font-size: 16px; font-weight: 700; }
-  .ivm-qn-meta { display: grid; grid-template-columns: 78px 1fr; column-gap: 8px; row-gap: 5px; margin: 0; font-size: 11px; color: #374151; }
-  .ivm-qn-meta dt { padding-top: 1px; color: #6b7280; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
-  .ivm-qn-meta dd { margin: 0; font-weight: 700; }
+  .ivm-bill-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .ivm-bill-name { font-size: 13px; font-weight: 700; }
+  .ivm-bill-btns { display: inline-flex; gap: 5px; }
+  .ivm-mini { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid #d1d5db; border-radius: 999px; background: #fff; color: #374151; font: 600 10px/1.5 var(--font-app); cursor: pointer; }
+  .ivm-mini:hover { border-color: #93c5fd; color: #1e3a8a; }
+  .ivm-bill-line { margin-top: 4px; color: #111827; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+  .ivm-taxrow { display: flex; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #d1d5db; }
+  .ivm-taxrow > div { flex: 1; display: grid; gap: 6px; align-content: start; min-width: 0; }
+  .ivm-pillbox { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 30px; padding: 5px 8px; border: 1px solid #e5e7eb; border-radius: 3px; background: #f3f4f6; font-size: 12px; }
+  .ivm-pillbox small { color: #4b5563; font-size: 9px; text-align: right; }
+  .ivm-taxrow .ivm-sel { min-height: 30px; }
+  .ivm-site { display: grid; grid-template-columns: 70px minmax(0, 1fr); align-items: center; gap: 6px 4px; }
+  .ivm-site .ivm-fake { min-height: 26px; padding: 4px 6px; font-size: 12px; }
+  .ivm-site-addr { display: grid; gap: 4px; min-width: 0; }
+  .ivm-propnote { grid-column: 1 / -1; display: grid; gap: 4px; margin-top: 4px; padding: 6px 8px 8px; border: 1px solid #fcd34d; border-radius: 4px; background: #fef3c7; }
+  .ivm-propnote-h { color: #92400e; font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .ivm-propnote-b { min-height: 46px; }
 
-  /* Section card (_ibSecHeader, main L18530): band #0074D3 (Pick One, required) / #9333EA (optional) */
-  .ivm-sec { margin-bottom: 18px; }
-  .ivm-band { display: flex; align-items: center; gap: 7px; min-height: 32px; padding: 5px 10px; border-radius: 4px 4px 0 0; background: var(--ivm-primary); color: #fff; }
-  .ivm-band-opt { background: #9333ea; }
-  .ivm-band-ic { display: inline-flex; font-size: 13px; line-height: 1; }
-  .ivm .ivm-band-t { min-width: 0; margin: 0; color: #fff; font: 700 10.5px/1.3 Arial, Helvetica, sans-serif; text-transform: uppercase; letter-spacing: .06em; overflow-wrap: anywhere; }
-  .ivm-secbody { padding: 10px 12px 8px; border: 1px solid #bfdbfe; border-top: 0; border-radius: 0 0 4px 4px; background: #fafbfc; }
-  .ivm-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .ivm-tbl th { padding: 7px 8px; border-bottom: 2px solid #e5e7eb; color: #6b7280; font-size: 10.5px; font-weight: 700; text-align: left; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
-  .ivm-th-sub { font-weight: 600; color: #9ca3af; }
-  .ivm-tbl td { padding: 9px 8px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
-  .ivm-tbl .c { text-align: center; }
-  .ivm-tbl .r { text-align: right; white-space: nowrap; }
-  .ivm-tbl th:nth-child(2) { width: 150px; }
-  .ivm-tbl th:nth-child(3) { width: 92px; }
-  .ivm-tbl th:nth-child(4) { width: 104px; }
-  .ivm-ln { display: block; font-size: 13px; font-weight: 500; line-height: 1.35; }
-  .ivm-ln-mat { color: var(--ivm-primary); }
-  .ivm-ln-lab { color: #9333ea; }
-  .ivm-ld { display: block; margin-top: 2px; color: #6b7280; font-size: 11.5px; line-height: 1.35; }
-  .ivm-uom { color: #6b7280; font-size: 11px; }
-  .ivm-c-total { color: var(--ivm-green); font-weight: 700; }
-  .ivm-sectot { margin-top: 8px; font-size: 12px; }
-  .ivm-sectot-h { padding: 0 8px 4px; color: #6b7280; font-size: 10px; font-weight: 700; text-align: right; text-transform: uppercase; letter-spacing: .06em; }
-  .ivm-sectot table { width: 100%; border-collapse: collapse; }
-  .ivm-sectot td { padding: 4px 8px; color: #374151; font-weight: 700; text-align: right; }
-  .ivm-sectot td:last-child { width: 110px; color: #111; white-space: nowrap; }
-  .ivm-sectot tr.ivm-sectot-tax td { color: #6b7280; font-weight: 400; }
-  .ivm-sectot tr.ivm-sectot-tax td:last-child { color: #374151; font-weight: 600; }
+  /* Section (_ibSecHeader + rows): bar, column heads, bundles, lines, section totals */
+  .ivm-sec { overflow: hidden; border: 1px solid #bfdbfe; border-radius: 4px; }
+  .ivm-sec-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 6px 10px; background: var(--ivm-primary); color: #fff; }
+  .ivm-sec-drag { color: #fff; font-size: 13px; cursor: grab; }
+  .ivm-sec-ic { display: inline-flex; font-size: 12px; }
+  .ivm-sec-t { flex: 0 1 220px; min-width: 0; padding: 3px 8px; border-radius: 3px; background: #fff; color: #111827; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ivm-sec-acts { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+  .ivm-sec-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 3px 9px; border: 1.5px solid rgba(255,255,255,.55); border-radius: 6px; background: rgba(255,255,255,.18); color: #fff; font: 600 11px/1.2 var(--font-app); white-space: nowrap; cursor: pointer; }
+  .ivm-sec-btn:hover { background: rgba(255,255,255,.3); }
+  .ivm-sec-menu { min-width: 28px; justify-content: center; font-size: 14px; }
+  .ivm-sec-body { padding: 8px 8px 12px; background: #f8fafc; }
+  .ivm-colh { display: grid; grid-template-columns: 31% 28% 15% 13% 13%; align-items: end; padding: 4px 10px 8px; }
+  .ivm-colh-c { display: grid; gap: 6px; justify-items: start; padding-right: 6px; }
+  .ivm-colh-c:nth-child(n+3) { justify-items: end; }
+  .ivm-colh-l { color: #4b5563; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+  .ivm-colh-l small { color: #4b5563; font-size: 9px; font-weight: 600; }
+  .ivm-pdfpill { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border: 1px solid #86efac; border-radius: 999px; background: #dcfce7; color: #166534; font: 700 9.5px/1.5 var(--font-app); letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: pointer; }
+  .ivm-bnd { margin: 0 0 10px; overflow: hidden; border: 2px solid #a5b4fc; border-radius: 10px; background: #fff; }
+  .ivm-bnd-head { display: flex; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid #e0e7ff; background: #f8f9ff; }
+  .ivm-bnd-tab { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 3px 6px; border: 1px solid #a5b4fc; border-radius: 6px; background: #fff; color: #4338ca; font: 600 10px/1.4 var(--font-app); cursor: pointer; }
+  .ivm-bnd-hid { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border: 1px solid #fca5a5; border-radius: 999px; background: #fee2e2; color: #b91c1c; font-weight: 700; }
+  .ivm-bnd-name { flex: 1 1 30%; min-width: 0; border-color: #e5e7eb; background: #f3f4f6; color: #1e1b4b; font-weight: 700; }
+  .ivm-bnd-al { flex: none; color: #4338ca; font-size: 12px; font-weight: 600; }
+  .ivm-bnd-areas { flex: 1 1 45%; min-width: 0; border-color: #e5e7eb; background: #f3f4f6; }
+  .ivm-bnd-foot { padding: 8px 10px; border-top: 1px solid #ede9fe; background: #f5f3ff; }
+  .ivm-lt { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .ivm-w-item { width: 31%; } .ivm-w-desc { width: 28%; } .ivm-w-qty { width: 15%; } .ivm-w-price { width: 13%; } .ivm-w-total { width: 13%; }
+  .ivm-lt th, .ivm-lt td { padding: 10px 6px 10px 0; border-bottom: 1px solid #eef0f3; text-align: left; vertical-align: top; font-weight: 400; }
+  .ivm-lt th:first-child { padding-left: 10px; }
+  .ivm-lt td:last-child { padding-right: 10px; }
+  .ivm-lt tr:last-child > * { border-bottom: 0; }
+  .ivm-ln { font-size: 13px; }
+  .is-mat .ivm-ln { color: var(--ivm-primary); }
+  .is-lab .ivm-ln { color: #7e22ce; }
+  /* 24px line boxes: the link buttons get a 24px-tall hit area (WCAG 2.5.8) and wrapped rows never overlap. */
+  .ivm-ln-info { display: flex; flex-wrap: wrap; align-items: center; gap: 0 5px; margin-top: 1px; color: #4b5563; font-size: 11px; line-height: 24px; }
+  .ivm-lk { padding: 0; border: 0; background: none; color: #4b5563; font: inherit; text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; }
+  .ivm-lk:hover { color: #1d4ed8; }
+  .ivm-bar { color: #9ca3af; }
+  .ivm-dot { color: #6b7280; }
+  .ivm-qty { display: flex; gap: 4px; }
+  .ivm-qty .num { flex: 1; min-width: 0; background: #f3f4f6; text-align: right; }
+  .ivm-fsel { flex: none; width: 20px; padding: 6px 0; color: #4b5563; font-size: 10px; text-align: center; }
+  .ivm-money { display: flex; align-items: center; gap: 4px; }
+  .ivm-money .ivm-fake { flex: 1; min-width: 0; text-align: right; }
+  .ivm-cur { color: var(--ivm-green); font-size: 12px; font-weight: 700; }
+  .ivm-price { background: #f3f4f6; color: #047857; }
+  .ivm-cost { display: block; margin: 5px 0 0 auto; padding: 0; border: 0; background: none; color: #4b5563; font: 400 11px/1.4 var(--font-app); text-align: right; text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; }
+  .ivm-fake.is-total { border-color: #bbf7d0; background: #ecfdf5; color: var(--ivm-green); font-weight: 700; }
+  .ivm-ghost { padding: 5px 12px; border: 1.5px dashed #c4b5fd; border-radius: 6px; background: #fff; color: #6d28d9; font: 700 12px/1.3 var(--font-app); cursor: pointer; }
+  .ivm-addline { margin: 6px 0 0 8px; padding: 6px 14px; border: 1.5px dashed #93c5fd; border-radius: 6px; background: #fff; color: #1d4ed8; font: 700 12.5px/1.3 var(--font-app); cursor: pointer; }
+  .ivm-sectot { margin-top: 12px; border-top: 1px solid #e5e7eb; font-size: 12.5px; }
+  .ivm-sectot-h { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px 4px; color: #4b5563; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .ivm-sectot-r { display: flex; justify-content: flex-end; gap: 24px; padding: 7px 14px 7px 4px; border-top: 1px solid #e5e7eb; color: #4b5563; }
+  .ivm-sectot-r .num { min-width: 92px; color: #111827; font-weight: 700; text-align: right; }
+  .ivm-sectot-r.is-sub { border-bottom: 1px solid #e5e7eb; color: #111827; font-weight: 700; }
+  .ivm-addsec-w { display: flex; justify-content: center; margin: 24px 0; }
+  .ivm-addsec { padding: 8px 18px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #111827; font: 500 13px/1.3 var(--font-app); cursor: pointer; }
+  .ivm-addsec:hover { border-color: #93c5fd; }
 
-  /* Totals (main L18444-18454) and the 💳 Payment Schedule (L18458-18462) */
-  .ivm-bottom { display: grid; gap: 18px; margin-top: 6px; }
-  .ivm-tot { justify-self: end; width: min(100%, 360px); border-collapse: collapse; font-size: 13px; }
-  .ivm-tot td { padding: 5px 12px; text-align: right; color: #555; }
-  .ivm-tot td:last-child { width: 130px; padding-right: 16px; color: #111; white-space: nowrap; }
-  .ivm-tot tr.ivm-grand td { padding: 10px 12px; border-top: 2px solid var(--ivm-primary); background: #e8f0fe; color: var(--ivm-primary); font-weight: 800; }
-  .ivm-tot tr.ivm-grand td:first-child { border-radius: 0 0 0 6px; font-size: 16px; text-transform: uppercase; letter-spacing: .02em; }
-  .ivm-tot tr.ivm-grand td:last-child { border-radius: 0 0 6px 0; padding-right: 16px; font-size: 18px; }
-  .ivm-tot tr.ivm-paid td, .ivm-tot tr.ivm-paid td:last-child { color: var(--ivm-green); }
-  .ivm-tot tr.ivm-bal td { padding: 8px 12px; background: #f0fff4; color: var(--ivm-green); font-weight: 700; transition: background-color .3s, color .3s; }
-  .ivm-tot tr.ivm-bal td:first-child { font-size: 14px; text-transform: uppercase; letter-spacing: .02em; }
-  .ivm-tot tr.ivm-bal td:last-child { padding-right: 16px; font-size: 16px; font-weight: 800; color: var(--ivm-green); }
-  .ivm-tot tr.ivm-bal.is-due td, .ivm-tot tr.ivm-bal.is-due td:last-child { background: #fff5f5; color: #dc2626; }
-  .ivm-sched-h { display: flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 4px 4px 0 0; background: var(--ivm-primary); color: #fff; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
-  .ivm-sched-b { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 12px 16px; border: 1px solid #bfdbfe; border-top: 0; border-radius: 0 0 4px 4px; background: #fff; color: #555; font-size: 12px; }
-  .ivm-sched-l { color: #333; font-weight: 600; }
-  .ivm-pct { width: 64px; min-height: 32px; padding: 3px 6px; border: 1px solid #d1d5db; border-radius: 3px; background: #fff; color: #111; font: 13px/1.2 Arial, Helvetica, sans-serif; text-align: center; }
-  .ivm-pct:focus { outline: none; border-color: var(--ivm-primary); box-shadow: 0 0 0 3px rgba(0,116,211,.2); }
-  .ivm-sched-pc { color: #333; font-weight: 600; }
-  .ivm-upfront { color: #6b7280; font-size: 11.5px; }
-  .ivm-foot { margin-top: 20px; padding-top: 14px; border-top: 1px solid #eee; color: #666; font-size: 11px; line-height: 1.5; text-align: center; }
+  /* Job notes, totals, T&C and the payment schedule */
+  .ivm-card { margin-bottom: 24px; border: 1px solid #bfdbfe; border-radius: 2px; background: #fff; }
+  .ivm-card-b { padding: 12px; font-size: 12px; }
+  .ivm-editor { overflow: hidden; border: 1px solid #e5e7eb; border-radius: 8px; }
+  .ivm-rtbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 8px; border-bottom: 1px solid #e5e7eb; background: #f3f4f6; }
+  .ivm-rt { position: relative; display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border: 1px solid transparent; border-radius: 4px; background: none; color: #111827; font: 700 12px/1 Arial, Helvetica, sans-serif; cursor: pointer; }
+  .ivm-rt:hover { border-color: #d1d5db; background: #fff; }
+  .ivm-rt-I { font-style: italic; font-weight: 400; } .ivm-rt-U { text-decoration: underline; font-weight: 400; } .ivm-rt-S { text-decoration: line-through; font-weight: 400; }
+  .ivm-rt-size { display: inline-flex; gap: 30px; min-width: 94px; justify-content: space-between; border-color: #d1d5db; background: #fff; font-weight: 400; }
+  .ivm-rt-sep { width: 1px; height: 18px; margin: 0 2px; background: #d1d5db; }
+  .ivm-rt-hi { color: #4b5563; font-size: 11px; }
+  .ivm-sw { min-width: 18px; width: 18px; height: 18px; padding: 0; border: 1px solid rgba(0,0,0,.12); background: var(--sw); }
+  .ivm-sw.is-none { background: #fff; color: #6b7280; font-size: 10px; font-weight: 400; }
+  .ivm-rt-tx { font-weight: 400; }
+  .ivm-jn { min-height: 120px; padding: 12px; color: #111827; font-size: 13px; line-height: 1.5; }
+  .ivm-tot { width: 100%; margin: 4px 0 26px; border-collapse: collapse; font-size: 13px; }
+  .ivm-tot td { padding: 6px 12px; border-bottom: 1px solid #e5e7eb; color: #374151; text-align: right; }
+  .ivm-tot td.num { width: 140px; padding-right: 16px; color: #111827; white-space: nowrap; }
+  .ivm-tot .ivm-t-grand td { padding: 14px 12px; border-top: 2px solid var(--ivm-primary); background: #e8f0fe; color: var(--ivm-primary); font: 900 18px/1.2 'Arial Black', Arial, Helvetica, sans-serif; }
+  .ivm-tot .ivm-t-grand td.num { padding-right: 16px; color: var(--ivm-primary); font-size: 20px; }
+  .ivm-tot .ivm-t-paid td, .ivm-tot .ivm-t-paid td.num { color: var(--ivm-green); }
+  .ivm-tot .ivm-t-due td { padding: 12px; background: #f0fdf4; color: var(--ivm-green); font-size: 15px; font-weight: 700; }
+  .ivm-tot .ivm-t-due td.num { color: var(--ivm-green); font-size: 18px; font-weight: 800; }
+  .ivm-tot .ivm-t-due.is-owe td, .ivm-tot .ivm-t-due.is-owe td.num { background: #fff5f5; color: var(--ivm-red); }
+  .ivm-tot .ivm-t-due:not(.is-owe):not(.is-clear) td, .ivm-tot .ivm-t-due:not(.is-owe):not(.is-clear) td.num { background: #f3f4f6; color: #4b5563; }
+  .ivm-tot .ivm-t-note td { padding: 6px 16px; color: #4b5563; font-size: 11px; }
+  .ivm-tot .ivm-t-adj td { padding: 6px 16px 8px; }
+  .ivm-adjtag { display: inline-block; margin-right: 8px; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 10.5px; font-weight: 700; }
+  .ivm-adjbtn { padding: 3px 9px; border: 1px solid #9ca3af; border-radius: 4px; background: #fff; color: #111827; font: 400 11.5px/1.4 var(--font-app); cursor: pointer; }
+  .ivm-adjbtn:hover { border-color: #60a5fa; background: #eff6ff; }
+  .ivm-tc-info { margin: 0 0 10px; padding: 7px 10px; border: 1px solid #bfdbfe; border-radius: 4px; background: #eff6ff; color: #1e3a8a; font-size: 11.5px; line-height: 1.5; }
+  .ivm-tc-link { color: #1d4ed8; font-weight: 700; text-decoration: underline; }
+  .ivm-tc-list { display: grid; gap: 6px; }
+  .ivm-tc-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 4px; background: #fff; cursor: pointer; }
+  .ivm-tc-row.is-on { border-color: #d8b4fe; background: #faf5ff; }
+  .ivm-tc-cb { flex: none; width: 15px; height: 15px; margin: 2px 0 0; accent-color: #2563eb; cursor: pointer; }
+  .ivm-tc-txt { display: grid; gap: 4px; min-width: 0; }
+  .ivm-tc-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+  .ivm-tc-n { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 4px; background: #6b7280; color: #fff; font-size: 10px; font-weight: 700; }
+  .ivm-tc-row.is-on .ivm-tc-n { background: #7c3aed; }
+  .ivm-tc-def { padding: 2px 8px; font-size: 9px; letter-spacing: .08em; }
+  .ivm-tc-prev { color: #374151; font-size: 11px; line-height: 1.5; }
+  .ivm-sched-b { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 14px 16px; color: #374151; }
+  .ivm-sched-l { color: #111827; font-size: 13px; font-weight: 700; }
+  .ivm-pct { width: 60px; min-height: 28px; padding: 3px 6px; border: 1px solid #d1d5db; border-radius: 3px; background: #fff; color: #111; font: 14px/1.2 Arial, Helvetica, sans-serif; text-align: center; }
+  .ivm-sched-pc { color: #111827; font-weight: 700; }
+  .ivm-upfront { color: #4b5563; font-size: 11.5px; }
+  .ivm-foot { padding-top: 16px; border-top: 1px solid #e5e7eb; color: #4b5563; font-size: 11px; line-height: 1.6; text-align: center; }
   .ivm-foot em { display: block; }
 
-  /* 💳 Payments card (paymentsHTML, main L18364) */
-  .ivm-pays { padding: 16px 18px; font-family: var(--font-app); }
-  .ivm-pays-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-  .ivm .ivm-pays-h h5 { display: inline-flex; align-items: center; gap: 6px; font: 600 14px/1.3 var(--font-app); }
-  .ivm-nopay { margin: 0; padding: 6px 0; color: var(--app-muted); font-size: 13px; }
+  /* Cards under the paper: Invoice Tasks, Internal Notes, Payments */
+  .ivm-task, .ivm-inotes, .ivm-pays { padding: 16px 20px; border-radius: 12px; font-family: var(--font-app); }
+  .ivm-task { border-left: 4px solid #0074d3; }
+  .ivm-task-h { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .ivm-task-ic { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #eff6ff; font-size: 12px; }
+  .ivm .ivm-task-t { margin: 0; color: #374151; font: 700 12px/1.3 var(--font-app); letter-spacing: .06em; text-transform: uppercase; }
+  .ivm-task-c { color: #6b7280; font-size: 11.5px; }
+  .ivm-task-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--app-border); border-radius: 8px; background: #fff; }
+  .ivm-task-ok { min-width: 34px; justify-content: center; border-radius: 6px; }
+  .ivm-task-main { flex: 1; min-width: 0; }
+  .ivm-task-title { color: #111827; font-size: 14px; font-weight: 600; }
+  .ivm-task-sub { margin-top: 3px; color: #4b5563; font-size: 11.5px; }
+  .ivm-task-row.is-today .ivm-task-sub { color: #b45309; font-weight: 600; }
+  .ivm-task-row.is-overdue { border-color: #fecaca; background: #fef2f2; }
+  .ivm-task-row.is-overdue .ivm-task-sub { color: #b91c1c; font-weight: 700; }
+  .ivm-task-done summary { color: #4b5563; font-size: 12px; cursor: pointer; }
+  .ivm-task-drow { margin-top: 6px; color: #4b5563; font-size: 12.5px; text-decoration: line-through; }
+  .ivm-inotes-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .ivm .ivm-inotes-h h5 { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0; color: #374151; font: 700 12px/1.3 var(--font-app); letter-spacing: .06em; text-transform: uppercase; }
+  .ivm-inotes-ic { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fee2e2; font-size: 11px; }
+  .ivm-inotes-sub { color: #6b7280; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+  .ivm-inotes-add { padding: 3px 10px; border: 0; border-radius: 6px; background: #0074d3; color: #fff; font: 700 11px/1.5 var(--font-app); cursor: pointer; }
+  .ivm-inotes-add:hover { background: #005ba8; }
+  .ivm-inotes-b { display: block; width: 100%; padding: 22px 14px; border: 1px dashed #d1d5db; border-radius: 8px; background: #f3f4f6; color: #4b5563; font: italic 400 13px/1.4 var(--font-app); text-align: center; cursor: pointer; }
+  .ivm-pays-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .ivm .ivm-pays-h h5 { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: #111827; font: 700 16px/1.3 var(--font-app); }
+  .ivm-nopay { margin: 0; padding: 4px 0; color: #4b5563; font-size: 13.5px; }
   .ivm-ptwrap { overflow-x: auto; }
   .ivm-ptable { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .ivm-ptable th { padding: 6px 10px; border-bottom: 2px solid var(--app-border); color: var(--app-muted); font-size: 11px; font-weight: 700; text-align: left; text-transform: uppercase; letter-spacing: .04em; }
+  .ivm-ptable th { padding: 6px 10px; border-bottom: 2px solid var(--app-border); color: #4b5563; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-align: left; text-transform: uppercase; }
   .ivm-ptable td { padding: 8px 10px; border-bottom: 1px solid var(--app-border); white-space: nowrap; }
   .ivm-ptable .r { text-align: right; }
   .ivm-ptd td { background: #f3f4f6; font-weight: 700; text-align: right; }
   .ivm-green { color: var(--ivm-green); font-weight: 600; }
-  .ivm-chk { color: var(--app-muted); font-size: 11px; }
+  .ivm-pm-card, .ivm-pm-chk { color: #4b5563; font-size: 11.5px; }
+  .ivm-pm-chk { margin-left: 4px; }
 
-  /* Take Payment window */
-  .ivm-pane { display: grid; gap: 14px; }
-  .ivm-cardbox { padding: 12px 14px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #f8fafc; color: #334155; font-size: 13px; line-height: 1.55; }
-  .ivm-cardbox p { margin: 0; }
-  .ivm-cardbox p + p { margin-top: 6px; }
+  /* Dialogs: Take Payment and Amount due now */
+  /* #tp-due-strip: --light / --border / --radius, 12.5px; the note is #4b5563 (app --gray #6B7280 is 4.37:1 on #F3F4F6) */
+  .ivm-tp-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 8px; background: #f3f4f6; color: #111827; font-size: 12.5px; }
+  .ivm-tp-strip-t { flex: 1; min-width: 180px; }
+  .ivm-tp-dot { color: #4b5563; }
+  .ivm-tp-note { margin-top: 2px; color: #4b5563; font-size: 11.5px; }
+  .ivm-tp-quick { display: inline-flex; gap: 6px; }
+  .ivm-tp-tabs { margin-bottom: 14px; }
+  /* One method here (Charge Card needs Stripe in the app), so it is a label with the active tab's look, not a tab control. */
+  .ivm .ivm-tp-tab { color: var(--app-primary); border-bottom-color: var(--app-primary); cursor: default; }
+  .ivm-dn-line { margin: 0 0 12px; color: #374151; font-size: 13px; line-height: 1.5; }
+  .ivm-dn-help { margin: 6px 0 0; color: #4b5563; font-size: 12.5px; line-height: 1.5; }
+  .ivm-dn-err { margin: 8px 0 0; color: var(--ivm-red); font-size: 12.5px; }
+  .ivm-dn-f { justify-content: space-between; }
+  .ivm-dn-fr { display: inline-flex; gap: 8px; }
 
   .ivm-reset { margin-left: 4px; padding: 4px 2px; border: 0; background: none; color: var(--blue-ink); font: 700 var(--fs-small)/1.2 var(--font-body); text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
   .ivm-reset:hover { color: var(--navy-900); }
 
-  /* Narrow paper: each line becomes a two-row card; boxes stack */
-  @container ivmpaper (max-width: 560px) {
+  /* Narrow paper: boxes stack; each line becomes a card */
+  @container ivmpaper (max-width: 600px) {
+    .ivm-lh { flex-direction: column; }
+    .ivm-lh-r { width: 100%; }
+    .ivm-qn-box { margin-left: 0; }
     .ivm-info { grid-template-columns: minmax(0, 1fr); }
-    .ivm-qn { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 12px; align-items: start; }
-    .ivm-qn-box { margin-bottom: 0; }
-    .ivm-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .ivm-tbl, .ivm-tbl tbody { display: block; }
-    .ivm-tbl tr { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'item item item' 'qty price total'; gap: 6px 10px; padding: 10px 2px; border-bottom: 1px solid #e5e7eb; }
-    .ivm-tbl td { display: block; min-width: 0; padding: 0; border: 0; }
-    .ivm-tbl td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; color: #6b7280; font: 700 9.5px/1.2 Arial, Helvetica, sans-serif; text-transform: uppercase; letter-spacing: .06em; }
+    .ivm-colh { display: none; }
+    .ivm-bnd-head { flex-wrap: wrap; }
+    .ivm-bnd-name { flex-basis: calc(100% - 150px); }
+    .ivm-bnd-areas { flex-basis: calc(100% - 60px); }
+    .ivm-lt, .ivm-lt tbody { display: block; }
+    .ivm-lt colgroup { display: none; }
+    .ivm-lt tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: 'item item item' 'desc desc desc' 'qty price total'; gap: 8px; padding: 10px; border-bottom: 1px solid #eef0f3; }
+    .ivm-lt tr:last-child { border-bottom: 0; }
+    .ivm-lt th, .ivm-lt td, .ivm-lt th:first-child, .ivm-lt td:last-child { display: block; min-width: 0; padding: 0; border: 0; }
+    .ivm-lt td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; color: #4b5563; font: 700 9px/1.2 Arial, Helvetica, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
     .ivm-c-item { grid-area: item; }
-    .ivm-tbl td.ivm-c-qty { grid-area: qty; text-align: left; }
-    .ivm-tbl td.ivm-c-price { grid-area: price; text-align: left; }
-    .ivm-tbl td.ivm-c-total { grid-area: total; text-align: right; }
-    .ivm-sectot td:last-child { width: 96px; }
-    .ivm-tot { width: 100%; }
-    .ivm-tot td:last-child { width: 118px; }
+    .ivm-c-desc { grid-area: desc; }
+    .ivm-c-qty { grid-area: qty; }
+    .ivm-c-price { grid-area: price; }
+    .ivm-c-total { grid-area: total; }
+    .ivm-sectot-r { gap: 12px; }
+    .ivm-tot td.num { width: 116px; }
+    .ivm-tot .ivm-t-grand td { font-size: 15px; }
+    .ivm-tot .ivm-t-grand td.num { font-size: 17px; }
   }
   @container ivmpaper (max-width: 380px) {
     .ivm-taxrow { flex-direction: column; }
-    .ivm-qn { grid-template-columns: minmax(0, 1fr); }
-    .ivm-tot tr.ivm-grand td:first-child { font-size: 14px; }
-    .ivm-tot tr.ivm-grand td:last-child { font-size: 16px; }
+    .ivm-site { grid-template-columns: minmax(0, 1fr); }
+    .ivm-tot td { padding-inline: 6px; }
+    .ivm-tot td.num { width: 104px; padding-right: 8px; }
   }
   @media (max-width: 560px) {
     .ivm .app-frame { grid-template-columns: minmax(0, 1fr); }
     .ivm .app-rail { display: none; }
+    .ivm .app-top.ivm-top { padding: 10px; }
     .ivm .ivm-body { padding: 10px; }
-    .ivm-paper { padding: 12px; }
-    .ivm-secbody { padding: 8px 10px; }
-    .ivm-pays { padding: 14px; }
-    /* Two steady rows: title + Balance Due, then Take Payment + Final Invoice */
-    .ivm .app-top.ivm-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'title bal' 'act final'; align-items: center; gap: 8px 10px; padding: 8px 10px 9px 12px; }
-    .ivm-top-main, .ivm-top-r { display: contents; }
-    .ivm-top-l { grid-area: title; gap: 6px; flex-wrap: wrap; }
-    .ivm-top-meta { grid-area: act; }
-    .ivm-cust { display: none; }
-    .ivm-final { grid-area: final; justify-self: end; min-height: 34px; padding: 6px 11px; font-size: 12.5px; }
-    .ivm-hbal { grid-area: bal; padding: 4px 9px 5px; border-radius: 10px; }
-    .ivm-hbal-cap { font-size: 8.5px; }
-    .ivm-hbal-val { font-size: 15.5px; }
-    .ivm-hbal-of { font-size: 9.5px; }
-    .ivm-top-title { font-size: 16px; }
-    .ivm-top-num { font-size: 11.5px; }
-    .ivm .ivm-toast { right: 10px; max-width: calc(100% - 20px); }
+    .ivm-paper { padding: 14px 12px; }
+    .ivm-sec-body { padding: 8px 6px; }
+    .ivm-task, .ivm-inotes, .ivm-pays { padding: 12px; }
+    .ivm .a-tdock .ivm-toast { right: 10px; max-width: calc(100% - 20px); }
   }
   /* Desktop: keep the module about one screen tall — the invoice scrolls inside its window, like the app. */
   @media (min-width: 1100px) { .ivm .ivm-body { max-height: min(74vh, 720px); overflow-y: auto; scrollbar-width: thin; } }
-
-  /* ---------- Phone (the customer's live invoice, q.html at phone width) ---------- */
+  /* ---------- Phone (the customer's live invoice, q.html at a 390 px phone viewport) ---------- */
   .ivm-p { width: 100%; min-width: 0; max-width: 392px; margin-inline: auto; }
   .ivm-pcap { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 12px; color: var(--navy-900); font: 700 13.5px/1.3 var(--font-body); text-align: center; }
+  .ivm-unsaved { margin: -6px 0 12px; color: #92400e; font: 600 12.5px/1.4 var(--font-body); text-align: center; }
   .ivm-livedot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,.2); }
   @keyframes ivm-ping { from { box-shadow: 0 0 0 0 rgba(16,185,129,.6); } to { box-shadow: 0 0 0 11px rgba(16,185,129,0); } }
   .ivm-pcap.is-sync .ivm-livedot { animation: ivm-ping .75s ease-out; }
-  .ivm-phone { container: ivmphone / inline-size; position: relative; width: min(100%, 380px); margin-inline: auto; padding: 11px; border-radius: 54px; background: linear-gradient(150deg, #2c3441 0%, #121821 46%, #222a36 100%); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.14), inset 0 0 0 5px #0b0f15, 0 2px 4px rgba(2,49,91,.12), 0 44px 70px -30px rgba(2,49,91,.6); }
+  .ivm-phone { position: relative; width: min(calc(100% - 6px), 380px); margin-inline: auto; padding: 11px; border-radius: 54px; background: linear-gradient(150deg, #2c3441 0%, #121821 46%, #222a36 100%); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.14), inset 0 0 0 5px #0b0f15, 0 2px 4px rgba(2,49,91,.12), 0 44px 70px -30px rgba(2,49,91,.6); }
   .ivm-phone::before, .ivm-phone::after { content: ''; position: absolute; width: 3px; border-radius: 2px; background: #2c3441; }
   .ivm-phone::before { left: -3px; top: 132px; height: 52px; box-shadow: 0 70px 0 #2c3441; }
   .ivm-phone::after { right: -3px; top: 170px; height: 86px; }
-  /* Laid out at a 430 px phone viewport and zoomed to the drawn screen (zoom, not a transform — text
-     stays crisp). JS sets the exact zoom; these steps are the no-JS fallback. */
-  .ivm-screen { --ivm-qz: .8326; }
-  @container ivmphone (max-width: 379px) { .ivm-screen { --ivm-qz: .76; } }
-  @container ivmphone (max-width: 348px) { .ivm-screen { --ivm-qz: .68; } }
-  .ivm-screen { position: relative; isolation: isolate; display: flex; flex-direction: column; height: clamp(540px, calc(100vh - 168px), 700px); overflow: hidden; border-radius: 43px; background: #eef0f4; }
+  /* Laid out at 390 px and zoomed to the drawn screen (zoom below 1 re-lays text out at size — never
+     scaled up). JS sets the exact zoom; this is the no-JS fallback for a 358 px screen. */
+  .ivm-screen { --ivm-qz: .9179; position: relative; isolation: isolate; display: flex; flex-direction: column; height: clamp(540px, calc(100vh - 168px), 700px); overflow: hidden; border-radius: 43px; background: #f3f4f6; }
   @supports (height: 100svh) { .ivm-screen { height: clamp(540px, calc(100svh - 168px), 700px); } }
   .ivm-island { position: absolute; top: 10px; left: 0; right: 0; z-index: 3; width: 96px; height: 28px; margin-inline: auto; border-radius: 16px; background: #05070a; }
-  .ivm-status { flex: none; display: flex; align-items: flex-end; justify-content: space-between; height: 48px; padding: 0 24px 6px 34px; background: #eef0f4; color: #111; font: 600 14.5px/1 -apple-system, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif; }
+  .ivm-status { flex: none; display: flex; align-items: flex-end; justify-content: space-between; height: 48px; padding: 0 24px 6px 34px; background: #f3f4f6; color: #111; font: 600 14.5px/1 -apple-system, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif; }
   .ivm-status-ic { display: flex; align-items: center; gap: 5px; }
   .ivm-status-ic svg { display: block; width: auto; height: 12px; }
+  .ivm-qtoast { position: absolute; top: 58px; left: 50%; z-index: 6; max-width: calc(100% - 32px); padding: 9px 14px; border-radius: 8px; background: #111827; color: #fff; font: 600 12px/1.35 Helvetica, Arial, sans-serif; text-align: center; opacity: 0; transform: translate(-50%, -6px); pointer-events: none; transition: opacity .2s, transform .2s; }
+  .ivm-qtoast.is-on { opacity: 1; transform: translate(-50%, 0); }
   .ivm-pscroll { position: relative; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
   .ivm-pscroll::-webkit-scrollbar { display: none; }
   @media (pointer: coarse) { .ivm-pscroll { overscroll-behavior: auto; } }
   .ivm-pscroll:focus-visible { outline: 3px solid var(--dot); outline-offset: -3px; }
   .ivm-home { position: absolute; bottom: 7px; left: 0; right: 0; z-index: 3; width: 118px; height: 5px; margin-inline: auto; border-radius: 3px; background: rgba(17,17,17,.82); pointer-events: none; }
 
-  .ivm-q { width: 430px; zoom: var(--ivm-qz); background: #eef0f4; color: #222; font: 13px/normal Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; text-align: left; }
+  .ivm-q { width: 390px; zoom: var(--ivm-qz); background: #f3f4f6; color: #222; font: 13px/normal Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; text-align: left; }
   .ivm-q *, .ivm-q *::before, .ivm-q *::after { box-sizing: border-box; }
   .ivm-q dl, .ivm-q dd { margin: 0; }
-  .ivm-q-wrap { padding: 12px 8px 30px; }
+  .ivm-q-dlbar { position: sticky; top: 0; z-index: 5; height: 0; }
+  .ivm-q-dl { position: absolute; top: 8px; right: 8px; padding: 8px 12px; border: 1px solid #0074d3; border-radius: 6px; background: #fff; color: #0074d3; font: 600 12px/1 Helvetica, Arial, sans-serif; box-shadow: 0 2px 10px rgba(0,0,0,.1); cursor: pointer; }
+  .ivm-q-dl:hover { background: #0074d3; color: #fff; }
+  .ivm-q-wrap { padding: 14px 8px 80px; } /* q.html .wrap at ≤640px; ⬇︎ Download PDF floats over it as in the app */
   .ivm-q-paper { position: relative; padding: 18px 14px; border-radius: 4px; background: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.06); overflow-wrap: break-word; }
   .ivm-q-header { overflow: hidden; margin-bottom: 16px; padding: 14px; border: 1px solid #bfdbfe; border-radius: 2px; background: #fff; }
   .ivm-q-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid #e5e7eb; }
-  .ivm-q-logo { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 150px; }
-  .ivm-q-logo svg { flex: none; width: 34px; height: 34px; }
-  .ivm-q-logo-t { display: grid; line-height: 1; }
-  .ivm-q-logo-t b { color: #24382c; font: 800 19px/1 Georgia, 'Times New Roman', serif; letter-spacing: -.01em; }
-  .ivm-q-logo-t small { margin-top: 3px; color: #6b5a44; font-size: 8.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+  .ivm-q-logo { min-width: 0; }
+  .ivm-q-logo svg { display: block; width: 140px; height: auto; }
   .ivm-q-topr { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 4px; }
   .ivm-q-qbox { text-align: right; }
   .ivm-q-qbox-h { margin-bottom: 1px; color: #6b7280; font-size: 9px; font-weight: 700; letter-spacing: .06em; }
@@ -461,48 +792,60 @@ const taxPct = taxRatePill(d.taxRate, false);
   .ivm-q-rep-l { margin-bottom: 3px; color: #6b7280; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
   .ivm-q-rep-n { color: #111; font-size: 12.5px; font-weight: 700; line-height: 1.3; }
   .ivm-q-rep-e { display: block; margin-top: 2px; color: #0074d3; font-size: 11px; line-height: 1.3; word-break: break-all; }
+  .ivm-q-rep2 { margin-top: 8px; }
   .ivm-q-bs { display: grid; gap: 12px; margin-bottom: 18px; }
   .ivm-q-box { overflow: hidden; border: 1px solid #bfdbfe; border-radius: 2px; }
   .ivm-q-box-h, .ivm-q-sh, .ivm-q-payh { padding: 5px 12px; background: #0074d3; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .06em; }
   .ivm-q-box dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; padding: 10px 12px; font-size: 11.5px; }
   .ivm-q-box dd { color: #111; font-size: 11.5px; }
-  .ivm-q-box dd:first-of-type { color: #111; font-size: 12.5px; font-weight: 700; }
-  .ivm-q-ltwrap { overflow-x: auto; margin-bottom: 18px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
-  .ivm-q-sec .ivm-q-ltwrap { margin-bottom: 6px; }
-  .ivm-q-lt { width: 100%; border-collapse: collapse; }
+  .ivm-q-box dd:first-of-type { font-size: 12.5px; font-weight: 700; }
+  .ivm-q-sh { border-radius: 2px 2px 0 0; }
+  .ivm-q-ltwrap { overflow-x: auto; margin-bottom: 6px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+  .ivm-q-ltwrap:focus-visible { outline: 3px solid var(--dot); outline-offset: 2px; }
+  .ivm-q-lt { width: 100%; border-collapse: collapse; } /* q.html: width 100%, columns fall to min-content and the wrap scrolls */
   .ivm-q-lt thead th { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; background: #f1f5f9; color: #374151; font-size: 9px; font-weight: 700; letter-spacing: .04em; text-align: left; text-transform: uppercase; }
   .ivm-q-lt thead th.num { text-align: right; }
   .ivm-q-lt tbody td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; color: #111; font-size: 11px; vertical-align: top; }
   .ivm-q-lt .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-  .ivm-q-sectot { margin: 0 0 14px; }
-  .ivm-q-sectot td { padding: 6px 8px; border-bottom: 0 !important; color: #374151 !important; font-size: 12px !important; font-weight: 600; text-align: right; }
-  .ivm-q-sectot td:last-child { width: 96px; color: #111 !important; font-weight: 700; }
-  .ivm-q-bot { display: grid; gap: 20px; margin: 8px 0 0; }
-  .ivm-q-pterms { font-size: 12px; }
+  .ivm-q-bnd td:first-child { font-weight: 700; }
+  /* q.html bundle children (cst / cstn): tight rows, no rules between them */
+  .ivm-q-lt .ivm-q-ln td { padding: 1px 10px; border-bottom: none; }
+  .ivm-q-sectot { display: flex; justify-content: flex-end; gap: 16px; margin: 0 0 18px; padding: 6px 8px; border-bottom: 1px solid #e5e7eb; color: #374151; font-size: 12px; font-weight: 600; }
+  .ivm-q-sectot span:last-child { min-width: 80px; color: #111; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .ivm-q-bot { display: grid; gap: 18px; }
+  .ivm-q-jd { padding: 0; }
+  .ivm-q-jdh { padding: 5px 12px; border-radius: 2px 2px 0 0; background: #0074d3; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .06em; } /* q.html .jd-h */
+  .ivm-q-jdb { padding: 10px 12px; color: #222; font-size: 12px; line-height: 1.6; white-space: pre-wrap; } /* .jd-body */
+  .ivm-q-pterms { margin-top: 14px; font-size: 12px; }
   .ivm-q-lbl { margin-right: 8px; color: #6b7280; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
   .ivm-q-totals { font-size: 12px; }
   .ivm-q-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; }
   .ivm-q-row span:first-child { color: #444; }
   .ivm-q-row span:last-child { color: #111; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .ivm-q-grand { margin-top: 4px; padding: 14px 12px; background: #dbeafe; font-size: 18px; font-weight: 700; }
-  .ivm-q-grand span:first-child, .ivm-q-grand span:last-child { color: #0074d3; font-weight: 700; }
+  .ivm-q-grand span:first-child, .ivm-q-grand span:last-child { color: #005ba8; font-weight: 700; }
   .ivm-q-grand span:first-child { letter-spacing: .04em; }
-  /* q.html PAYMENT area (q L456-472) */
+  .ivm-q-dnote { justify-content: flex-end; padding: 4px 12px 2px; } /* .totals .row.due-note */
+  .ivm-q-dnote span:first-child { color: #6b7280; font-size: 11px; font-weight: 500; text-align: right; }
   .ivm-q-payh { margin: 26px 0 14px; border-radius: 2px; }
   .ivm-q-pay-card { padding: 18px; border: 1.5px solid #bfdbfe; border-radius: 8px; background: #f8fbff; }
   .ivm-q-due-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .ivm-q-due-lbl { color: #005ba8; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
-  .ivm-q-due-amt { color: #0074d3; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .ivm-q-due-sub { margin: 3px 0 14px; color: #666; font-size: 11.5px; }
-  .ivm-q-el { min-height: 56px; margin-bottom: 12px; padding: 12px; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff; color: #888; font-size: 12px; line-height: 1.5; text-align: center; }
-  .ivm-q-pay-btn { display: block; width: 100%; padding: 13px 20px; border: 0; border-radius: 8px; background: #9ca3af; color: #fff; font: 700 15px/1.25 Helvetica, Arial, sans-serif; letter-spacing: .02em; cursor: not-allowed; }
-  .ivm-q-pay-note { margin-top: 10px; color: #888; font-size: 10.5px; text-align: center; }
+  .ivm-q-due-amt { color: #005ba8; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ivm-q-due-sub { margin: 3px 0 14px; color: #4b5563; font-size: 11.5px; }
+  .ivm-q-el { min-height: 56px; margin-bottom: 12px; padding: 12px; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff; color: #4b5563; font-size: 12px; line-height: 1.5; text-align: center; }
+  .ivm-q-pay-btn { display: block; width: 100%; padding: 13px 20px; border: 0; border-radius: 8px; background: #0074d3; color: #fff; font: 700 15px/1.25 Helvetica, Arial, sans-serif; letter-spacing: .02em; cursor: pointer; }
+  .ivm-q-pay-btn:hover { background: #005ba8; }
+  .ivm-q-pay-btn:disabled { background: #6b7280; cursor: not-allowed; }
+  .ivm-q-pay-note { margin-top: 10px; color: #4b5563; font-size: 10.5px; text-align: center; }
   .ivm-q-pay-done { padding: 18px; border: 1px solid #6ee7b7; border-radius: 8px; background: #d1fae5; color: #065f46; text-align: center; }
   .ivm-q-big { margin-bottom: 4px; font-size: 15px; font-weight: 700; }
-  .ivm-q-metax { font-size: 12px; opacity: .85; }
+  .ivm-q-metax { font-size: 12px; }
   .ivm-q-pay-none { padding: 16px 18px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; color: #475569; font-size: 12.5px; line-height: 1.6; text-align: center; }
   .ivm-q-pay-none strong { color: #334155; }
-  [data-ivm-paybox] + .ivm-q-sh { margin-top: 26px; }
+  [data-ivm-paybox]:focus { outline: none; }
+  [data-ivm-paybox]:focus-visible { outline: 3px solid var(--dot); outline-offset: 2px; }
+  [data-ivm-ppays] .ivm-q-sh { margin-top: 26px; }
   .ivm-q-footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid #e5e7eb; color: #6b7280; font-size: 10.5px; line-height: 1.5; text-align: center; }
   .ivm-q-footer em { display: block; margin-top: 4px; font-style: italic; }
 
