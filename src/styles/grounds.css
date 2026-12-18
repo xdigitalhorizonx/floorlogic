@@ -1,0 +1,64 @@
+/* Home page grounds (owner, 2026-12-18: "a lot of void space and boring backgrounds").
+   One system, the installer's layout: every band gets a faint drawing of a real floor layout,
+   so no band is a flat wash. Planks (7-inch boards, staggered), brick-set tile (12x24, half offset),
+   a 24-inch square grid, and a tape-measure edge where two light bands meet.
+   All drawn as tiny inline SVG tiles (CSP: img-src 'self' data:), masked so they fade out before
+   they reach the copy, and painted under the grain (.section::after) and the content (.container). */
+#main {
+  --g-planks: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='80'%3E%3Cpath d='M0 0.5H360M0 20.5H360M0 40.5H360M0 60.5H360M0.5 0V20M120.5 20V40M240.5 40V60M60.5 60V80' fill='none' stroke='%2302315b' stroke-opacity='.075'/%3E%3C/svg%3E");
+  --g-tile-w: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='176' height='88'%3E%3Cpath d='M0 .5H176M0 44.5H176M.5 0V44M88.5 44V88' fill='none' stroke='%23fff' stroke-opacity='1' stroke-width='2'/%3E%3C/svg%3E");
+  --g-tile-n: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='176' height='88'%3E%3Cpath d='M0 .5H176M0 44.5H176M.5 0V44M88.5 44V88' fill='none' stroke='%2302315b' stroke-opacity='.06'/%3E%3C/svg%3E");
+  --g-grid: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cpath d='M0 .5H96M.5 0V96' fill='none' stroke='%2302315b' stroke-opacity='.07'/%3E%3C/svg%3E");
+  --g-ruler: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='18'%3E%3Cpath d='M0.5 0V18M8.5 0V5M16.5 0V8M24.5 0V5M32.5 0V8M40.5 0V5M48.5 0V12M56.5 0V5M64.5 0V8M72.5 0V5M80.5 0V8M88.5 0V5' fill='none' stroke='%2302315b' stroke-opacity='.28'/%3E%3C/svg%3E");  /* Less dead air between bands on the home page (was clamp(4rem, 2.6rem + 5.5vw, 8rem)). */
+  --section-pad: clamp(3.5rem, 2.4rem + 4vw, 6.5rem);
+}
+
+#main .section::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; background-repeat: repeat; }
+
+/* Video (white): a tape-measure edge along the top. */
+#video::before { inset: 0 0 auto; height: 18px; background-image: var(--g-ruler); background-repeat: repeat-x; background-position: 50% 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+
+/* Try it (ice): staggered planks rising from the top right, behind the empty side of the heading. */
+#product::before { background-image: var(--g-planks); background-position: 50% 0;
+  -webkit-mask-image: radial-gradient(70% 55% at 88% 0%, #000 0, rgba(0,0,0,.55) 45%, transparent 100%);
+          mask-image: radial-gradient(70% 55% at 88% 0%, #000 0, rgba(0,0,0,.55) 45%, transparent 100%); }
+
+/* Flooring (ice): brick-set tile from the top left. */
+#flooring::before { background-image: var(--g-tile-n); background-position: 50% 0;
+  -webkit-mask-image: radial-gradient(65% 55% at 10% 0%, #000 0, rgba(0,0,0,.5) 45%, transparent 100%);
+          mask-image: radial-gradient(65% 55% at 10% 0%, #000 0, rgba(0,0,0,.5) 45%, transparent 100%); }
+
+/* On the road (sky): white grout lines, brick-set, haloed around the phone in the middle. */
+#on-the-road::before { background-image: var(--g-tile-w); background-position: 50% 0;
+  -webkit-mask-image: radial-gradient(60% 70% at 50% 62%, #000 0, rgba(0,0,0,.6) 40%, transparent 85%);
+          mask-image: radial-gradient(60% 70% at 50% 62%, #000 0, rgba(0,0,0,.6) 40%, transparent 85%); }
+
+/* What's different (white): the tape measure again where it meets the blue band above. */
+#different::before { inset: 0 0 auto; height: 18px; background-image: var(--g-ruler); background-repeat: repeat-x; background-position: 50% 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+
+/* Pricing (ice): planks again, mirrored to the top left so the two ice bands answer each other. */
+#pricing::before { background-image: var(--g-planks); background-position: 50% 0;
+  -webkit-mask-image: radial-gradient(70% 60% at 50% 0%, #000 0, rgba(0,0,0,.5) 45%, transparent 100%);
+          mask-image: radial-gradient(70% 60% at 50% 0%, #000 0, rgba(0,0,0,.5) 45%, transparent 100%); }
+
+/* Where it comes from (sky): white grout lines rising from the bottom, under the menu. */
+#story::before { background-image: var(--g-tile-w); background-position: 50% 100%;
+  -webkit-mask-image: radial-gradient(70% 70% at 78% 100%, #000 0, rgba(0,0,0,.55) 45%, transparent 100%);
+          mask-image: radial-gradient(70% 70% at 78% 100%, #000 0, rgba(0,0,0,.55) 45%, transparent 100%); }
+
+/* Questions (grey): a 24-inch square grid from the top right. */
+.faq.section::before { background-image: var(--g-grid); background-position: 50% 0;
+  -webkit-mask-image: radial-gradient(70% 60% at 90% 0%, #000 0, rgba(0,0,0,.5) 45%, transparent 100%);
+          mask-image: radial-gradient(70% 60% at 90% 0%, #000 0, rgba(0,0,0,.5) 45%, transparent 100%); }
+
+/* Section heads that left half the width empty: heading on the left, the lead line beside it. */
+@media (min-width: 1000px) {
+  #main :is(.diff-head, .hp-head, .try-head, .vid-head, #flooring .sec-head) { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); column-gap: clamp(40px, 5vw, 80px); max-width: none; align-items: end; }
+  #main :is(.diff-head, .hp-head, .try-head, .vid-head, #flooring .sec-head) > .eyebrow { grid-column: 1 / -1; }
+  #main :is(.diff-head, .hp-head, .try-head, .vid-head, #flooring .sec-head) > h2 { grid-column: 1; margin-bottom: 0; text-wrap: balance; }
+  #main :is(.diff-head, .hp-head, .try-head, .vid-head, #flooring .sec-head) > .lead { grid-column: 2; margin: 0; padding-bottom: .35em; }
+}

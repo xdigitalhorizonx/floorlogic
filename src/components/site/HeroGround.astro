@@ -1,0 +1,40 @@
+---
+/* The takeoff drawn over the hero's room (public/img/hero-ground.svg, made by tools/hero-ground/ground.py):
+   the floor's edge traced in chalk-blue and its numbers pinned at the two side walls.
+   Same box and same fit as the room behind it (bottom-centred, cover), so the lines sit on the drawing.
+   Decorative: hidden from screen readers; desktop only (on phones the phone covers the floor). */
+---
+<svg class="hg" viewBox="0 0 2560 1081" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+  <path class="hg-edge" d="M681.1 1121L1000.1 790.2L1559.9 790.2L1878.9 1121" />
+  <g class="hg-pts">
+    <circle cx="1000.1" cy="790.2" r="4" /><circle cx="1559.9" cy="790.2" r="4" />
+  </g>
+  <g class="hg-tag hg-tag-l">
+    <circle class="hg-pin" cx="865.3" cy="930" r="4" />
+    <path class="hg-lead" d="M869 930H892" />
+    <rect x="892" y="914" width="168" height="32" rx="16" />
+    <text x="976" y="935">38′ 0″ × 24′ 0″</text>
+  </g>
+  <g class="hg-tag hg-tag-r">
+    <circle class="hg-pin" cx="1694.7" cy="930" r="4" />
+    <path class="hg-lead" d="M1691 930H1668" />
+    <rect x="1500" y="914" width="168" height="32" rx="16" />
+    <text x="1584" y="935">912 sq ft · 41 cartons</text>
+  </g>
+</svg>
+
+<style>
+  .hg { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+  .hg-edge { fill: none; stroke: var(--dot); stroke-width: 2; stroke-dasharray: 9 7; stroke-linecap: round; opacity: .7; }
+  .hg-pts circle, .hg-pin { fill: #fff; stroke: var(--dot); stroke-width: 2; }
+  .hg-lead { stroke: var(--dot); stroke-width: 1.5; opacity: .7; }
+  .hg-tag rect { fill: rgba(255,255,255,.94); stroke: var(--ice-300); stroke-width: 1; }
+  .hg-tag text { font: 700 13px/1 var(--font-body); letter-spacing: .02em; font-variant-numeric: tabular-nums; fill: var(--navy-900); text-anchor: middle; }
+  @media (max-width: 899px) { .hg { display: none; } }
+  /* The takeoff opens from the centre line outward, once, on load. One animation on the whole drawing:
+     nothing inside the SVG animates, so every browser paints the end state. */
+  @media (prefers-reduced-motion: no-preference) {
+    .hg { animation: hg-open 1.5s cubic-bezier(.45,0,.2,1) .4s both; }
+    @keyframes hg-open { from { clip-path: inset(0 50% 0 50%); opacity: 0; } 30% { opacity: 1; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+  }
+</style>
