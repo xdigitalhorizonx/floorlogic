@@ -34,7 +34,7 @@ const { path } = Astro.props;
 </header>
 
 <style>
-  .mast { position: sticky; top: 0; z-index: 50; background: rgba(255,255,255,.86); backdrop-filter: saturate(1.4) blur(12px); -webkit-backdrop-filter: saturate(1.4) blur(12px); border-bottom: 1px solid transparent; transition: border-color .2s, box-shadow .2s; }
+  .mast { position: sticky; top: 0; z-index: 50; background: rgba(255,255,255,.86); -webkit-backdrop-filter: saturate(1.4) blur(12px); backdrop-filter: saturate(1.4) blur(12px); border-bottom: 1px solid transparent; transition: border-color .2s, box-shadow .2s; }
   .mast.is-stuck { border-bottom-color: var(--grey-200); box-shadow: 0 6px 24px -18px rgba(2,49,91,.4); }
   .mast-in { display: flex; align-items: center; gap: clamp(12px, 2vw, 28px); height: 72px; width: min(100% - 2 * var(--gutter), 1360px); margin-inline: auto; }
   .mast-logo { flex: none; display: block; }
