@@ -57,7 +57,7 @@ It stops at the first failure (about 15 minutes in all). Each step's pass line:
 7. `audio/mix.py` — `out/mix.wav` (24-bit, exactly the film's length) + `out/sfx-placed.json`.
 8. `comp/encode.mjs` — `public/video/floorlogic-demo.mp4` (x264 slow, tune animation, CRF 25.5,
    yuv420p, faststart; AAC-LC 48 kHz stereo 160 kbps), `.webm` (VP9 two-pass CRF 36; Opus 48 kHz
-   stereo 128 kbps), `-poster.jpg` (the poster frame, best JPEG under 160 KB), `out/contact-sheet.png`,
+   stereo 128 kbps constrained VBR — plain VBR spends ~160 kbps on this song), `-poster.jpg` (the poster frame, best JPEG under 160 KB), `out/contact-sheet.png`,
    `out/film-probe.txt`. `ENCODE OK` needs exactly one audio stream per file with those specs, the
    cut's length, MP4 ≤ 10.5 MB (the site's player has `preload="none"`), faststart.
 9. `audio/verify.py` — `out/audio-report.md/.json` + `out/audio-spectrogram.png`; exit 0 = every gate passed.
@@ -164,7 +164,9 @@ How it is built:
 - q.html at 430 px wraps the bundle header one word per line; at 390 px the page overflows (the
   film uses 430).
 - The PO's estimated delivery is Jan 1, 2027 (two weeks out) for a Dec 22–23 install; the app
-  numbers the PO JPO-1193 (the dataset's world says JPO-1197) — not on camera.
+  numbers the PO JPO-1193, because this world skips the QT-330 thread whose four POs come first in
+  the dataset (JPO-1193…1196, so Chuck's is JPO-1197 there). JPO-1193 is on camera in small type in
+  the costing page's Recorded Costs list (chapter 6).
 - Schedule Install reads "One-day install" until the End box is left (~0.4 s on camera).
 - Converting logs a second "Approved · in the app" at 12:05 PM; q.html's reload after approving
   logs a second customer view.

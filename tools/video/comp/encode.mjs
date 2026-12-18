@@ -46,11 +46,11 @@ const mp4 = path.join(PUB, 'floorlogic-demo.mp4'), webm = path.join(PUB, 'floorl
 console.log('MP4 (x264 slow, tune animation, CRF 25.5, faststart + AAC-LC 160k)…');
 ff([...vin, ...ain, ...map, '-c:v', 'libx264', '-preset', 'slow', '-tune', 'animation', '-crf', '25.5', ...vtags,
   '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', mp4]);
-console.log('WebM (VP9 two-pass, CRF 36 + Opus 128k)…');
+console.log('WebM (VP9 two-pass, CRF 36 + Opus 128k constrained VBR)…');
 const vp9 = ['-c:v', 'libvpx-vp9', '-crf', '36', '-b:v', '0', '-row-mt', '1', '-tile-columns', '2', '-auto-alt-ref', '1', '-lag-in-frames', '25'];
 const passlog = path.join(OUT, 'vp9log');
 ff([...vin, ...vp9, ...vtags, '-an', '-pass', '1', '-passlogfile', passlog, '-f', 'null', '-']);
-ff([...vin, ...ain, ...map, ...vp9, ...vtags, '-c:a', 'libopus', '-b:a', '128k', '-ar', '48000', '-ac', '2', '-pass', '2', '-passlogfile', passlog, webm]);
+ff([...vin, ...ain, ...map, ...vp9, ...vtags, '-c:a', 'libopus', '-b:a', '128k', '-vbr', 'constrained', '-ar', '48000', '-ac', '2', '-pass', '2', '-passlogfile', passlog, webm]);
 
 // Poster: the timeline's poster frame, JPEG, the best quality that fits 160 KB.
 const pf = path.join(FRAMES, `f${String(Math.round(meta.poster * FPS)).padStart(5, '0')}.png`);

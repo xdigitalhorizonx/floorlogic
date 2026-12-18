@@ -8,8 +8,7 @@
 
 Gates for every file given:
   - exactly one audio stream; MP4 = AAC-LC, WebM = Opus, WAV = 24-bit PCM; 48 kHz; stereo;
-    average audio bitrate near the target (AAC 160k +/-15 %; Opus 128k -25/+40 %: libopus' default VBR
-    spends ~160 kbps on this dense music at -b:a 128k)
+    average audio bitrate near the target (AAC 160k, Opus 128k constrained VBR; +/-15 % each)
   - audio length = the film's length within one frame
   - ffmpeg ebur128: integrated loudness -16 +/- 1 LUFS, true peak <= -1.5 dBTP; zero clipped samples
   - silencedetect (-50 dB, 0.3 s): no silence before contentEnd (the faded tail after it is fine)
@@ -40,7 +39,7 @@ from common import (AudioError, decode_audio, ffmpeg_r128, ffprobe_json, load_ti
 
 SPEC = {
     'mp4': {'name': 'MP4', 'codec': 'aac', 'profile': 'LC', 'kbps': 160, 'tol': (0.85, 1.15)},
-    'webm': {'name': 'WebM', 'codec': 'opus', 'profile': None, 'kbps': 128, 'tol': (0.75, 1.40)},
+    'webm': {'name': 'WebM', 'codec': 'opus', 'profile': None, 'kbps': 128, 'tol': (0.85, 1.15)},
     'wav': {'name': 'WAV', 'codec': 'pcm_s24le', 'profile': None, 'kbps': None, 'tol': None},
 }
 SOUND_KINDS = ('click', 'tap')

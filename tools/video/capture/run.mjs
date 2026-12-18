@@ -632,7 +632,7 @@ async function sceneWO() {
   const pos = (await db(page, 'job_pos')).filter((x) => x.job_id === jobId);
   check('Order Materials made the dataset PO', pos.length === FX.story.po.length && pos.every((x, i) => x.po_number === FX.story.po[i].poNumber && Number(x.qty) === FX.story.po[i].qty), pos.map((x) => `${x.number} ${x.po_number} ${x.mat_num} ${x.qty}`).join(', '));
   rec.note({ pos: pos.map((x) => ({ number: x.number, poNumber: x.po_number })), datasetPO: FX.story.po.map((x) => x.number) });
-  if (pos[0] && pos[0].number !== E.jpoNumber) log(`NOTE the app numbered the PO ${pos[0].number}; the dataset's is ${E.jpoNumber} (its world also orders QT-330's four POs first). Not on camera.`);
+  if (pos[0] && pos[0].number !== E.jpoNumber) log(`NOTE the app numbered the PO ${pos[0].number}; the dataset's is ${E.jpoNumber} (its world also orders QT-330's four POs first, which this world skips). On camera in small type: the costing page's Recorded Costs list (chapter 6).`);
 
   // Same day (dataset: scheduled D+1): Schedule Install — start + end dates and the installer.
   await click(rec, page, 'button[onclick^="openScheduleJobModal"]', 'Schedule Install');

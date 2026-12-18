@@ -56,7 +56,7 @@ CLEAR_TARGET = 0.5                  # masking repair aims for half of the sound'
 REPAIR_UP = 6.0                     # masking repair: at most this over the sound's median gain
 LIMIT_ATTACK, LIMIT_RELEASE = 0.005, 0.080
 CODEC_TRIALS = (('aac', ['-c:a', 'aac', '-b:a', '160k'], '.m4a'),
-                ('opus', ['-c:a', 'libopus', '-b:a', '128k'], '.webm'))
+                ('opus', ['-c:a', 'libopus', '-b:a', '128k', '-vbr', 'constrained'], '.webm'))
 CODEC_MARGIN_DB = 0.3               # trial encodes must stay this far under config.TP_MAX
 
 
