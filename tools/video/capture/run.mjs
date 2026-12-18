@@ -23,6 +23,7 @@ import { launchIsolated } from '../harness/browser.mjs';
 import { stubSource } from '../harness/stub-source.mjs';
 import { makeRecorder, settle, boxOf, byText, mustText, click, type } from './lib.mjs';
 import { loadStoryExtras } from './dataset.mjs';
+import { pacificMs } from '../../pacific-time.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, ...v] = a.replace(/^--/, '').split('='); return [k, v.join('=') || true]; }));
@@ -36,7 +37,7 @@ const OUT = HERE;
 fs.rmSync(path.join(OUT, 'stills'), { recursive: true, force: true });
 const rec = makeRecorder(OUT);
 const log = (...a) => console.log('[film]', ...a);
-const PT = (iso, hm) => Date.parse(`${iso}T${hm}:00-07:00`);
+const PT = (iso, hm) => pacificMs(iso, hm); // Reno wall clock, PDT or PST by date
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const money = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const DAY = FX.story.days;

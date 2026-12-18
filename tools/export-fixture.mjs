@@ -24,6 +24,7 @@ import { register } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pacificStamp } from './pacific-time.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOOK = `
@@ -46,8 +47,8 @@ const L = await import(pathToFileURL(path.join(ROOT, 'src/lib/logic/index.ts')).
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, ...v] = a.replace(/^--/, '').split('='); return [k, v.join('=') || true]; }));
 
 // ---------------------------------------------------------------- helpers --
-const TZ = '-07:00';                                   // Reno in October (PDT)
-const at = (iso, hm = '10:00') => `${iso}T${hm}:00${TZ}`;
+// Reno wall clock to a stamp with that date's offset (PDT in summer, PST in winter).
+const at = (iso, hm = '10:00') => pacificStamp(iso, hm);
 const D = S.demoDate;
 const norm = (p) => String(p || '').replace(/\D/g, '').slice(-10) || null;
 const T = S.thread;
