@@ -1,12 +1,19 @@
 ---
 import { VIDEO } from '../../data/video';
 const mmss = (s: number) => `0:${String(s).padStart(2, '0')}`;
+// The film's length in words for the heading, from the cut itself (src/data/video.ts).
+const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty'];
+const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const inWords = (n: number) => {
+  if (!Number.isInteger(n) || n < 20 || n > 60) throw new Error(`video length ${n} s: no words for it`);
+  return TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '');
+};
 ---
 <section class="section band-white vid" id="video" aria-labelledby="vid-title">
   <div class="container">
     <div class="vid-head reveal">
       <p class="eyebrow">See it first</p>
-      <h2 id="vid-title">Six everyday jobs. Forty-five seconds.</h2>
+      <h2 id="vid-title">Six everyday jobs. {inWords(VIDEO.seconds)} seconds.</h2>
       <p class="lead">The real FloorLogic app, filmed with sample data. Jump to the part you care about.</p>
     </div>
   </div>
@@ -22,10 +29,10 @@ const mmss = (s: number) => `0:${String(s).padStart(2, '0')}`;
         </li>
       ))}
     </ol>
-    <button type="button" class="vid-frame reveal" data-video-open data-video-at="0" aria-label="Play the 45-second FloorLogic demo">
+    <button type="button" class="vid-frame reveal" data-video-open data-video-at="0" aria-label={`Play the ${VIDEO.seconds}-second FloorLogic demo`}>
       <img src={VIDEO.poster} alt="" width="1920" height="1080" loading="lazy" decoding="async" />
       <span class="vid-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
-      <span class="vid-len num" aria-hidden="true">0:45 · captions on</span>
+      <span class="vid-len num" aria-hidden="true">{mmss(VIDEO.seconds)} · captions on</span>
     </button>
   </div>
 </section>
@@ -34,7 +41,7 @@ const mmss = (s: number) => `0:${String(s).padStart(2, '0')}`;
   <div class="vdlg-in">
     <button type="button" class="vdlg-x" data-video-close aria-label="Close video">×</button>
     {/* The poster is set when the dialog first opens (video-dialog.ts): a poster attribute here would
-         fetch the 159 KB image on every page load, before anyone asks for the video. */}
+         fetch the poster image (up to 160 KB) on every page load, before anyone asks for the video. */}
     <video controls playsinline preload="none" data-poster={VIDEO.poster} width="1920" height="1080">
       <source src={VIDEO.webm} type="video/webm" />
       <source src={VIDEO.mp4} type="video/mp4" />
@@ -59,7 +66,8 @@ const mmss = (s: number) => `0:${String(s).padStart(2, '0')}`;
   .vid-frame:hover img { transform: scale(1.02); }
   .vid-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: var(--blue); color: #fff; box-shadow: 0 0 0 10px rgba(255,255,255,.35), 0 20px 40px -10px rgba(2,49,91,.6); transition: transform .2s var(--ease-out); }
   .vid-frame:hover .vid-play { transform: translate(-50%, -50%) scale(1.06); }
-  .vid-len { position: absolute; right: 14px; bottom: 12px; background: rgba(15,26,46,.82); color: #fff; font-size: var(--fs-micro); font-weight: 700; padding: 6px 10px; border-radius: var(--r-pill); }
+  /* Bottom-left: the poster's empty corner under the caption card (bottom-right is the phone). */
+  .vid-len { position: absolute; left: 14px; bottom: 12px; background: rgba(15,26,46,.82); color: #fff; font-size: var(--fs-micro); font-weight: 700; padding: 6px 10px; border-radius: var(--r-pill); }
   .vdlg { width: min(96vw, 1280px); padding: 0; border: 0; border-radius: 14px; background: #000; box-shadow: 0 40px 120px rgba(0,0,0,.5); }
   .vdlg::backdrop { background: rgba(2, 20, 40, .78); }
   .vdlg-in { position: relative; }

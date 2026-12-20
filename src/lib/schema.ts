@@ -1,4 +1,5 @@
 import { SITE, TIERS } from '../config/site';
+import { VIDEO } from '../data/video';
 
 const abs = (path: string) => new URL(path, SITE.url).toString();
 
@@ -76,16 +77,18 @@ export function faqNode(path: string, faqs: { q: string; a: string }[]) {
   };
 }
 
+// The demo film: its length and date come from the cut itself (src/data/video.ts, written by
+// tools/video/comp/publish-meta.mjs); the description walks its six chapters in order.
 export function videoNode(path: string) {
   return {
     '@type': 'VideoObject',
     '@id': `${abs(path)}#demo-video`,
-    name: 'FloorLogic in 45 seconds',
-    description: 'A lead, a quote, a customer approval, a work order and a payment — done in the real FloorLogic app with sample data.',
-    thumbnailUrl: abs('/video/floorlogic-demo-poster.jpg'),
-    contentUrl: abs('/video/floorlogic-demo.mp4'),
-    uploadDate: '2026-10-16',
-    duration: 'PT45S',
+    name: `FloorLogic in ${VIDEO.seconds} seconds`,
+    description: 'A lead booked for a survey, a quote with the cartons counted, the customer approving on their phone, the work order and invoice, getting paid, and job costing with the profit before and after commission — done in the real FloorLogic app with sample data.',
+    thumbnailUrl: abs(VIDEO.poster),
+    contentUrl: abs(VIDEO.mp4),
+    uploadDate: VIDEO.uploadDate,
+    duration: `PT${VIDEO.seconds}S`,
     publisher: { '@id': ORG_ID },
   };
 }
