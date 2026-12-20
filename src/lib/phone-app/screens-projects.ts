@@ -250,15 +250,16 @@ export function lineSub(x: LineX): string {
 }
 /** A material's description: style and color together, as the desktop's Style/Color box. */
 export const matDesc = (r: Row): string => [r.style, r.color].filter(Boolean).join(' / ');
-/** An editor's line (lineRow editable): a button that, in the app, opens the line's sheet. */
-const lineToast = (name: string): string => toast('In the app this opens ' + name + ': name, description, areas, quantity and price.');
-export function lineRow(x: LineX, editable = false): string {
+/** The sheet an editor's line opens (M.editLine), drawn by screens-editors.ts lineSheet. */
+export const lineSheetKey = (docId: string, x: LineX): string => 'line/' + docId + '/' + x.t + x.i;
+/** lineRow; docId: the record an editor is open on, whose lines are buttons that open their sheet. */
+export function lineRow(x: LineX, docId = ''): string {
   const r = x.r;
   const desc = x.t === 'm' ? matDesc(r) : r.description || '';
   const inner = '<span class="m-li-ic">' + ic(x.t === 'm' ? 'box' : 'hammer') + '</span><span class="m-li-txt"><b>' + esc(lineName(x)) +
     (x.t === 'm' && r.customName ? '<span class="m-cn" title="Renamed for the customer">' + ic('tag') + '</span>' : '') + (r.hidden ? ' <em>hidden</em>' : '') + '</b>' +
     (desc ? '<small class="m-li-desc">' + esc(desc) + '</small>' : '') + areasSmall(lnAreasText(r.areas)) + '<small>' + esc(lineSub(x)) + '</small></span><strong>' + money(lineTotal(x)) + '</strong>';
-  if (editable) return '<button type="button" class="m-li' + (r.hidden ? ' is-hidden' : '') + '"' + lineToast(lineName(x)) + '>' + inner + '</button>';
+  if (docId) return '<button type="button" class="m-li' + (r.hidden ? ' is-hidden' : '') + '" data-sheet="' + esc(lineSheetKey(docId, x)) + '">' + inner + '</button>';
   return '<div class="m-li' + (r.hidden ? ' is-hidden' : '') + '">' + inner + '</div>';
 }
 /** _quoteSecActive / _choiceActiveIdxs: inside a choice group only the live members count. */
@@ -326,7 +327,7 @@ export function sectionHtml(q: Row, s: Row, sIdx: number, editable: '' | 'build'
   if (editable === 'build') h += pdfColsHtml(q, sIdx);
   if (!blocks.length) h += '<p class="m-sub m-pad">' + (ed ? 'Empty — add a line or a bundle below.' : 'No line items.') + '</p>';
   blocks.forEach((b) => {
-    if (!b.bundle) { h += lineRow(b.loose as LineX, ed); return; }
+    if (!b.bundle) { h += lineRow(b.loose as LineX, ed ? q.id : ''); return; }
     const m = b.bundle.r;
     const name = m.item || m.productName || 'Bundle';
     const kt = b.kids.reduce((sum, x) => sum + lineTotal(x), 0);
@@ -336,7 +337,7 @@ export function sectionHtml(q: Row, s: Row, sIdx: number, editable: '' | 'build'
       (ed ? '<label class="m-bundle-areas-row"><span>Areas</span><input class="m-bundle-areas" name="bundle-areas" value="' + esc(m.areas || '') + '" placeholder="e.g. stairs, 3 bedrooms"' + roField('In the app you set where the bundle’s work is here; it prints on the customer copy.') + '></label>'
         : m.areas ? '<p class="m-bundle-areas-ro">' + esc(m.areas) + '</p>' : '') +
       (m.description ? '<p class="m-bundle-desc">' + esc(m.description) + '</p>' : '') +
-      b.kids.map((x) => lineRow(x, ed)).join('') +
+      b.kids.map((x) => lineRow(x, ed ? q.id : '')).join('') +
       (ed ? '<button type="button" class="m-add-line"' + toast('In the app this adds a line to ' + (m.item || 'the bundle') + ': search the inventory, labor and the product catalog.') + '>' + ic('plus') + 'Add to ' + esc(m.item || 'bundle') + '</button>' : '') + '</div>';
   });
   if (ed) h += '<div class="m-add-row"><button type="button" class="m-add-line"' + toast('In the app this adds a line: search the inventory, labor and the product catalog.') + '>' + ic('plus') + 'Add line</button>' +
