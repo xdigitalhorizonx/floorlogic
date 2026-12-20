@@ -40,12 +40,12 @@ const tabs = [
 
 <script>
   import { track } from '../../lib/analytics';
-  import { easeIn } from '../../lib/motion';
   // Tabs (WAI-ARIA pattern). Without JS every panel simply shows, stacked.
   const list = document.querySelector<HTMLElement>('[data-try-tabs]');
   if (list) {
     const tabs = Array.from(list.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     const panels = Array.from(document.querySelectorAll<HTMLElement>('[data-panel]'));
+    const wrap = document.querySelector<HTMLElement>('.try-panels');
     let current = '';
     const select = (id: string, focus = false) => {
       tabs.forEach((t) => {
@@ -54,11 +54,10 @@ const tabs = [
         t.tabIndex = on ? 0 : -1;
         if (on && focus) t.focus();
       });
-      panels.forEach((p) => {
-        p.hidden = p.dataset.panel !== id;
-        // A newly picked job eases in, so the eye sees the screen below change.
-        if (!p.hidden && current && current !== id) easeIn(p, { rise: 8, duration: 260 });
-      });
+      // From the first switch on, a newly picked job eases in (CSS below), so the eye sees the
+      // screen change. Pure CSS keeps this script free of the motion module (one less file at load).
+      if (current && current !== id) wrap?.setAttribute('data-switched', '');
+      panels.forEach((p) => { p.hidden = p.dataset.panel !== id; });
       current = id;
     };
     select(tabs[0].dataset.tab!);
@@ -101,4 +100,8 @@ const tabs = [
     .try-tabs::-webkit-scrollbar { display: none; }
     .try-tab { scroll-snap-align: start; }
   }
+  @media (prefers-reduced-motion: no-preference) {
+    .try-panels[data-switched] > .try-panel:not([hidden]) { animation: try-panel-in .26s cubic-bezier(.22, 1, .36, 1); }
+  }
+  @keyframes try-panel-in { from { opacity: 0; translate: 0 8px; } }
 </style>
