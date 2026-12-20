@@ -411,8 +411,12 @@
 .pa .m-field input:focus,.pa .m-field select:focus,.pa .m-field textarea:focus{border-color:var(--m-brand);box-shadow:0 0 0 3px var(--m-brand-soft);background:var(--m-card)}
 .pa .m-field input[type="date"]{min-height:48px}
 .pa .m-2col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pa .m-check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.pa .m-check input{width:22px;height:22px;accent-color:var(--m-brand)}
 .pa .m-addr{position:relative}
 .pa.pa.pa .addr-dd{background:var(--m-card);border-color:var(--m-line);border-radius:0 0 12px 12px;max-height:260px;box-shadow:0 12px 28px rgba(0,0,0,.18)}
+.pa .m-line-total{display:flex;justify-content:space-between;align-items:baseline;padding:12px 2px 0;border-top:1px solid var(--m-line);font-size:15px}
+.pa .m-line-total b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
 .pa #m-layer{position:fixed;inset:0;z-index:9000;pointer-events:none}
 .pa .m-sheet-wrap{position:absolute;inset:0;pointer-events:auto}
 .pa .m-scrim{position:absolute;inset:0;background:var(--m-scrim);opacity:0;transition:opacity .22s}

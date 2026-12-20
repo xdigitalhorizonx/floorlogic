@@ -1,7 +1,8 @@
 // The three editors, as the app's Edit opens them: the quote builder (scrBuild) for QT-5981 and
 // QT-330, the invoice editor (scrInvEdit) for IN-5981 and the work order editor (scrWoEdit) for
 // WO-5981. Port of mobile.js 2f5ba24 (scrBuild, taxLine, repOptions, opt, notesField, scrInvEdit,
-// crewOptions, woEndDate, woLineRow, scrWoEdit, M.editQuote's confirmSheet, M.totalsSheet).
+// crewOptions, woEndDate, woLineRow, scrWoEdit, M.editQuote's confirmSheet, M.totalsSheet, M.editLine,
+// lineCost, areasField).
 //
 // Drawn as the app draws them, from the shop's saved records. Nothing here changes: every field
 // is read-only, and a tap on one, a line, Save or Add says what it does in the app instead.
@@ -10,11 +11,11 @@ import {
   section, streetOf, systemSalesReps, toast, whenDay, type Row,
 } from './html';
 import {
-  BUILD_QUOTES, EDIT_INVOICES, EDIT_WORK_ORDERS, areasSmall, cnInvName, lineName, lineQty, lineUom, matDesc, mqTotals, roField, sectionHtml, totalsHtml,
-  woLineAreas, type LineX,
+  BUILD_QUOTES, EDIT_INVOICES, EDIT_WORK_ORDERS, areasSmall, cnInvName, lineName, lineQty, lineSheetKey, lineTotal, lineUom, matDesc, mqTotals,
+  quoteBlocks, roField, sectionHtml, totalsHtml, woLineAreas, type LineX,
 } from './screens-projects';
-import { docMargin, docMarginLine } from '../logic/money-rules';
-import type { Screen, ScreenGroup, Sheets } from './types';
+import { isRolled, rollQtyIsSqYd, rollWidthFor } from '../logic/roll';
+import type { Screen, ScreenGroup, Sheet, Sheets } from './types';
 
 const SAVE_NOTE = 'This sample keeps it as it is.';
 
@@ -75,9 +76,9 @@ function buildScreen(q: Row): Screen {
   const secs: Row[] = Array.isArray(q.sections) && q.sections.length ? q.sections : [{ title: 'Materials & Labor' }];
   const props: Row[] = (cu && cu.properties) || [];
   const lines = (q.materials || []).filter((m: Row) => m && !m.isBundle).length + (q.labors || []).length;
-  // The app prints the margin rounded to a whole percent; here it is the site's one margin line
-  // (money-rules.ts): (subtotal − cost) / subtotal, and the dollars it leaves.
-  const margin = t.subtotal > 0 ? docMarginLine(docMargin(t.subtotal, t.tax, t.cost), money) : '';
+  // The cost of what the customer would pay for (required lines only) and the margin it leaves, to
+  // the whole percent, as the app prints them under the totals.
+  const margin = t.subtotal > 0 ? Math.round(((t.subtotal - t.cost) / t.subtotal) * 100) : null;
   const jd = String(q.jobDescription || '');
   const jdRich = /<(?!\/?(br|div|p)\b)[a-z][^>]*>/i.test(jd);
   const jdPlain = jd.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p)>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\n{3,}/g, '\n\n').trim();
@@ -100,7 +101,7 @@ function buildScreen(q: Row): Screen {
     secs.map((s, i) => sectionHtml(q, s || {}, i, 'build')).join('') +
     '<button type="button" class="m-btn ghost block"' + toast('In the app this adds a section, or an option the customer can pick.') + '>' + ic('layers') + 'Add section / option</button>' +
     totalsHtml(t, q) +
-    (margin ? '<p class="m-sub m-center qb-private">Cost ' + money(t.cost) + ' · Margin ' + margin + '</p>' : '') +
+    (margin != null ? '<p class="m-sub m-center qb-private">Cost ' + money(t.cost) + ' · Margin ' + margin + '%</p>' : '') +
     section('Job notes', '<div class="m-card">' + (jdRich
       ? '<p class="m-pre">' + esc(jdPlain) + '</p><p class="m-sub">' + ic('monitor') + 'These notes have formatting — edit them on the desktop so it is kept.</p>'
       : '<textarea class="m-ta" name="job-notes" rows="3" placeholder="Scope, prep, anything the crew and customer should know"' + roField('In the app you write the job notes here: the scope, prep, anything the crew and customer should know.') + '>' + esc(jdPlain) + '</textarea>') + '</div>');
@@ -203,6 +204,69 @@ function woEditScreen(j: Row): Screen {
   return { title: 'Edit ' + n, back: true, big: false, body, footer, noTabs: true, tab: '' };
 }
 
+// ------------------------------------------------------------------ a line --
+/** mobile.js lineCost: what the line costs the shop, and the margin its price leaves. */
+export function lineCost(x: LineX): string {
+  const c = lineQty(x) * (Number(x.r.companyCost) || 0), p = lineTotal(x);
+  if (!c) return '';
+  return 'Cost ' + money(c) + ' · Margin ' + (p > 0 ? Math.round(((p - c) / p) * 100) + '%' : '—');
+}
+/** mobile.js areasField. */
+function areasField(v: unknown, note: string): string {
+  return '<label class="m-field"><span>Areas <small>(optional)</small></span><input name="areas" value="' + esc(v) + '" placeholder="e.g. stairs, loft, 3 bedrooms" autocomplete="off"' +
+    roField('In the app you set where this line’s work is here.') + '></label>' + (note ? '<p class="m-sub m-areas-note">' + esc(note) + '</p>' : '');
+}
+const numField = (label: string, name: string, v: unknown, msg: string): string =>
+  field(label, '<input name="' + name + '" type="number" inputmode="decimal" min="0" step="any" value="' + esc(v) + '"' + roField(msg) + '>');
+/** M.editLine: the sheet a line of the quote builder or the invoice editor opens, with the line as
+ *  saved, its total and what it costs the shop (lineCost). Done closes it; nothing changes. */
+function lineSheet(o: Row, x: LineX, what: string): Sheet {
+  const r = x.r, t = x.t, d = data();
+  const name = lineName(x), n = o.number || what;
+  // A line renamed for the customer gets a note naming its inventory item (_cnInvLabel); no line in
+  // the sample's editors is renamed, so the sheet does not draw one.
+  if (t === 'm' && r.customName) throw new Error('phone app: no customer-name note for ' + name);
+  // Rolled SqYd lines (carpet) get length + width fields; the width shown is the line's, its
+  // product's, or 12' assumed (_rollWidthFor).
+  const rw = t === 'm' && isRolled(r) && rollQtyIsSqYd(r) ? rollWidthFor(r, { inventory: d.inventory, productList: d.productList }) : { w: 0, src: '' };
+  const rolled = rw.w > 0;
+  const rwFt = rolled ? Math.floor(rw.w) : '', rwIn = rolled ? Math.round((rw.w - Math.floor(rw.w)) * 12 * 100) / 100 : '';
+  const cov = t === 'm' ? Number(r.coveragePerUOM) || 0 : 0;
+  const uom = lineUom(x);
+  const bundles = (o.materials || []).filter((m: Row) => m && m.isBundle && (m._section || 0) === (r._section || 0));
+  const len = 'In the app you type the length off the roll here; the SqYd fills in.';
+  const wide = 'In the app you change the roll width here; the SqYd stays and the length is worked out again.';
+  const body = '<div class="m-form m-line-form">' +
+    field('Name', input('name', name, 'In the app you rename the line here.')) +
+    field('Description', '<textarea name="desc" rows="2"' + (t === 'm' ? ' placeholder="Style / color"' : '') +
+      roField(t === 'm' ? 'In the app you change the style and color here.' : 'In the app you change the line’s description here.') + '>' + esc(t === 'm' ? matDesc(r) : r.description || '') + '</textarea>') +
+    areasField(r.areas == null ? '' : r.areas, r.bundleId ? 'Where this line\'s work is. Its own Areas win over the bundle\'s.' : 'Where this line\'s work is. Printed under the line on the customer copy.') +
+    (rolled ? '<div class="m-2col">' + numField('Length (ft)', 'length-ft', r.lengthFt, len) + numField('+ inches', 'length-in', r.lengthIn, len) + '</div>' +
+      '<div class="m-2col">' + numField('Roll width (ft)', 'width-ft', rwFt, wide) + numField('+ inches', 'width-in', rwIn ? rwIn : '', wide) + '</div>' +
+      '<p class="m-sub" id="m-rw-note">' + (rw.src === 'default' ? 'No roll width on this product — ' + esc(rwFt) + "' assumed. " : '') + 'Type SqYd or a length — the other fills in.</p>' : '') +
+    '<div class="m-2col">' + numField('Quantity' + (uom ? ' (' + esc(uom) + ')' : ''), 'qty', r.quantity,
+      rolled ? 'In the app you type the SqYd here; the length fills in.' : cov > 1 ? 'In the app you change the quantity here; it rounds up to full cartons.' : 'In the app you change the quantity here; the line total follows.') +
+    numField('Price' + (uom ? ' / ' + esc(uom) : ''), 'price', r.retailPrice == null ? '' : Math.round(Number(r.retailPrice) * 10000) / 10000, 'In the app you change the price here; the line total follows.') + '</div>' +
+    (cov > 1 ? '<p class="m-sub">Rounds up to full cartons of ' + esc(cov) + (uom ? ' ' + esc(uom) : '') + '.</p>' : '') +
+    (r.customPriceApplied ? '<p class="m-sub">' + ic('tag') + 'Customer price applied.</p>' : '') +
+    '<div class="m-line-total"><span>Line total</span><b id="m-lt">' + money(lineTotal(x)) + '</b></div>' +
+    '<p class="m-sub qb-private" id="m-lc">' + lineCost(x) + '</p>' +
+    (bundles.length ? field('Bundle', roSelect('bundle', 'In the app this puts the line in another bundle, or takes it out of one.',
+      opt('', 'Not in a bundle', !r.bundleId) + bundles.map((b: Row) => opt(String(b.bundleId), b.item || 'Bundle', b.bundleId === r.bundleId)).join(''))) : '') +
+    '<label class="m-check"><input type="checkbox" name="hidden"' + (r.hidden ? ' checked' : '') +
+      toast(r.hidden ? 'In the app this shows the line on the customer copy again.' : 'In the app this hides the line on the customer copy.') + '><span>Hide this line on the customer copy</span></label>' +
+    '<div class="m-btnrow"><button type="button" class="m-btn ghost danger"' + toast('In the app this removes ' + name + ' from ' + n + '.') + '>' + ic('trash-2') + 'Remove</button>' +
+      '<button type="button" class="m-btn primary" data-close>' + ic('check') + 'Done</button></div></div>';
+  return { title: t === 'm' ? 'Material' : 'Labor', body };
+}
+/** Every line an editor draws (sectionHtml over its sections), with the sheet it opens. */
+function lineSheets(o: Row, what: string, sheets: Sheets): void {
+  const n = Array.isArray(o.sections) && o.sections.length ? o.sections.length : 1;
+  for (let s = 0; s < n; s++) {
+    for (const b of quoteBlocks(o, s)) for (const x of b.bundle ? b.kids : [b.loose as LineX]) sheets[lineSheetKey(o.id, x)] = lineSheet(o, x, what);
+  }
+}
+
 // ---------------------------------------------------------------- entries --
 /** M.editQuote's question for a locked quote, as a sheet (confirmSheet). */
 function unlockSheet(q: Row): { title: string; body: string } {
@@ -224,12 +288,14 @@ export function editorScreens(): ScreenGroup {
     screens['build/' + q.id] = buildScreen(q);
     sheets['totals/' + q.id] = { title: 'Totals', body: totalsHtml(mqTotals(q), q) };
     if (q.status === 'approved' && !q.editUnlocked) sheets['unlock/' + q.id] = unlockSheet(q);
+    lineSheets(q, 'the quote', sheets);
   }
   for (const num of EDIT_INVOICES) {
     const i = d.invoices.find((x) => x && x.number === num);
     if (!i) continue;
     screens['inv-edit/' + i.id] = invEditScreen(i);
     sheets['totals/' + i.id] = { title: 'Totals', body: totalsHtml(ibTotals(i), i) };
+    lineSheets(i, 'the invoice', sheets);
   }
   for (const num of EDIT_WORK_ORDERS) {
     const j = d.jobs.find((x) => x && x.number === num);

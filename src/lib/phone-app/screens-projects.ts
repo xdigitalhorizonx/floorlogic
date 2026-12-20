@@ -250,15 +250,16 @@ export function lineSub(x: LineX): string {
 }
 /** A material's description: style and color together, as the desktop's Style/Color box. */
 export const matDesc = (r: Row): string => [r.style, r.color].filter(Boolean).join(' / ');
-/** An editor's line (lineRow editable): a button that, in the app, opens the line's sheet. */
-const lineToast = (name: string): string => toast('In the app this opens ' + name + ': name, description, areas, quantity and price.');
-export function lineRow(x: LineX, editable = false): string {
+/** The sheet an editor's line opens (M.editLine), drawn by screens-editors.ts lineSheet. */
+export const lineSheetKey = (docId: string, x: LineX): string => 'line/' + docId + '/' + x.t + x.i;
+/** lineRow; docId: the record an editor is open on, whose lines are buttons that open their sheet. */
+export function lineRow(x: LineX, docId = ''): string {
   const r = x.r;
   const desc = x.t === 'm' ? matDesc(r) : r.description || '';
   const inner = '<span class="m-li-ic">' + ic(x.t === 'm' ? 'box' : 'hammer') + '</span><span class="m-li-txt"><b>' + esc(lineName(x)) +
     (x.t === 'm' && r.customName ? '<span class="m-cn" title="Renamed for the customer">' + ic('tag') + '</span>' : '') + (r.hidden ? ' <em>hidden</em>' : '') + '</b>' +
     (desc ? '<small class="m-li-desc">' + esc(desc) + '</small>' : '') + areasSmall(lnAreasText(r.areas)) + '<small>' + esc(lineSub(x)) + '</small></span><strong>' + money(lineTotal(x)) + '</strong>';
-  if (editable) return '<button type="button" class="m-li' + (r.hidden ? ' is-hidden' : '') + '"' + lineToast(lineName(x)) + '>' + inner + '</button>';
+  if (docId) return '<button type="button" class="m-li' + (r.hidden ? ' is-hidden' : '') + '" data-sheet="' + esc(lineSheetKey(docId, x)) + '">' + inner + '</button>';
   return '<div class="m-li' + (r.hidden ? ' is-hidden' : '') + '">' + inner + '</div>';
 }
 /** _quoteSecActive / _choiceActiveIdxs: inside a choice group only the live members count. */
@@ -315,15 +316,18 @@ export function sectionHtml(q: Row, s: Row, sIdx: number, editable: '' | 'build'
   const ed = !!editable;
   const title = s.title || 'Section ' + (sIdx + 1);
   const tag = s.optional ? '<em class="m-tag">Optional</em>' : s.multipleChoice ? '<em class="m-tag">Customer picks one</em>' : s.choiceGroup ? '<em class="m-tag">Option · ' + esc(s.choiceGroup) + (active ? ' · chosen' : '') + '</em>' : '';
+  // The header is the section's own total. In a "Customer picks one" section that is the live row
+  // only (the customer's pick, else the shop's default), as the totals count it (mcCounts). The app's
+  // phone adds up every option here (mobile.js sectionHtml); its desktop builder counts the pick only.
   let secTotal = 0;
-  blocks.forEach((b) => (b.bundle ? b.kids : [b.loose as LineX]).forEach((x) => { secTotal += lineTotal(x); }));
+  blocks.forEach((b) => (b.bundle ? b.kids : [b.loose as LineX]).forEach((x) => { if (mcCounts(q, sIdx, x.t === 'm' ? 'mat' : 'lab', x.i, x.r)) secTotal += lineTotal(x); }));
   let h = '<div class="m-qsec' + (active ? '' : ' inactive') + '"><div class="m-qsec-hd">' +
     (ed ? '<input class="m-qsec-title" name="section-name" value="' + esc(title) + '" aria-label="Section name"' + roField('In the app you rename the section here.') + '>' : '<b>' + esc(title) + '</b>') + tag + '<span>' + money(secTotal) + '</span>' +
     (ed ? '<button type="button" class="m-icbtn sm"' + secMenuToast(editable as 'build' | 'inv', s, (q.sections || []).length > 1) + ' aria-label="Section options">' + ic('ellipsis') + '</button>' : '') + '</div>';
   if (editable === 'build') h += pdfColsHtml(q, sIdx);
   if (!blocks.length) h += '<p class="m-sub m-pad">' + (ed ? 'Empty — add a line or a bundle below.' : 'No line items.') + '</p>';
   blocks.forEach((b) => {
-    if (!b.bundle) { h += lineRow(b.loose as LineX, ed); return; }
+    if (!b.bundle) { h += lineRow(b.loose as LineX, ed ? q.id : ''); return; }
     const m = b.bundle.r;
     const name = m.item || m.productName || 'Bundle';
     const kt = b.kids.reduce((sum, x) => sum + lineTotal(x), 0);
@@ -333,7 +337,7 @@ export function sectionHtml(q: Row, s: Row, sIdx: number, editable: '' | 'build'
       (ed ? '<label class="m-bundle-areas-row"><span>Areas</span><input class="m-bundle-areas" name="bundle-areas" value="' + esc(m.areas || '') + '" placeholder="e.g. stairs, 3 bedrooms"' + roField('In the app you set where the bundle’s work is here; it prints on the customer copy.') + '></label>'
         : m.areas ? '<p class="m-bundle-areas-ro">' + esc(m.areas) + '</p>' : '') +
       (m.description ? '<p class="m-bundle-desc">' + esc(m.description) + '</p>' : '') +
-      b.kids.map((x) => lineRow(x, ed)).join('') +
+      b.kids.map((x) => lineRow(x, ed ? q.id : '')).join('') +
       (ed ? '<button type="button" class="m-add-line"' + toast('In the app this adds a line to ' + (m.item || 'the bundle') + ': search the inventory, labor and the product catalog.') + '>' + ic('plus') + 'Add to ' + esc(m.item || 'bundle') + '</button>' : '') + '</div>';
   });
   if (ed) h += '<div class="m-add-row"><button type="button" class="m-add-line"' + toast('In the app this adds a line: search the inventory, labor and the product catalog.') + '>' + ic('plus') + 'Add line</button>' +
@@ -363,19 +367,22 @@ function mcChosen(q: Row, sIdx: number, type: 'mat' | 'lab', gi: number): boolea
   }
   return local >= 0 && want === type + '-' + local;
 }
+/** _mqTotals' mcDrop, turned round: does a line count? In a "Customer picks one" section only the
+ *  live row does (mcChosen), and a bundle's lines go with their bundle. Any other section's lines do. */
+export function mcCounts(q: Row, sIdx: number, type: 'mat' | 'lab', gi: number, row: Row): boolean {
+  const sec = q.sections && q.sections[sIdx || 0];
+  if (!sec || !sec.multipleChoice) return true;
+  if (row && row.bundleId && !row.isBundle) {
+    const p = (q.materials || []).findIndex((x: Row) => x && x.isBundle && x.bundleId === row.bundleId);
+    if (p >= 0) return mcChosen(q, sIdx, 'mat', p);
+  }
+  return mcChosen(q, sIdx, type, gi);
+}
 /** _mqTotals: the quote builder's own sums (optional sections apart, tax on materials). */
 export function mqTotals(q: Row): { subtotal: number; tax: number; total: number; optional: number; cost: number } {
   const secs: Row[] = q.sections || [];
   const isOpt = (s: number) => !!(secs[s || 0] && secs[s || 0].optional);
-  const isMC = (s: number) => !!(secs[s || 0] && secs[s || 0].multipleChoice);
-  const mcDrop = (type: 'mat' | 'lab', sIdx: number, gi: number, row: Row): boolean => {
-    if (!isMC(sIdx)) return false;
-    if (row && row.bundleId && !row.isBundle) {
-      const p = (q.materials || []).findIndex((x: Row) => x && x.isBundle && x.bundleId === row.bundleId);
-      if (p >= 0) return !mcChosen(q, sIdx, 'mat', p);
-    }
-    return !mcChosen(q, sIdx, type, gi);
-  };
+  const mcDrop = (type: 'mat' | 'lab', sIdx: number, gi: number, row: Row): boolean => !mcCounts(q, sIdx, type, gi, row);
   // cost: _qbRecalcRowTotals' materialsTotalCost + laborTotalCost (required lines only), for the
   // builder's Cost · Margin line.
   let mat = 0, lab = 0, opt = 0, cost = 0;
