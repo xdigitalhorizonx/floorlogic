@@ -47,5 +47,17 @@ const groups = [
   .oa-group li { font-size: 13.5px; padding: 7px 10px; border-radius: 8px; border-left: 3px solid transparent; }
   .oa-group li.on { background: rgba(59,130,246,.18); color: #fff; border-left-color: #3b82f6; font-weight: 600; }
   .oa-cap { font-size: var(--fs-small); color: var(--grey-700); text-align: center; max-width: 30ch; justify-self: center; }
+  /* Wide screens: the menu in two columns, so it stands about as tall as the copy beside it
+     (one tall column left a block of empty blue above and below the copy). */
+  @media (min-width: 1000px) {
+    .origin-in { grid-template-columns: 1fr 1fr; }
+    .oa-side { width: 500px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; align-content: start; }
+    .oa-side img { grid-column: 1 / -1; }
+    .oa-group:nth-of-type(1) { grid-area: 2 / 1; }
+    .oa-group:nth-of-type(2) { grid-area: 3 / 1; }
+    .oa-group:nth-of-type(3) { grid-area: 2 / 2 / span 2; }
+    .oa-group:nth-of-type(4) { grid-area: 4 / 1; }
+    .oa-group:nth-of-type(5) { grid-area: 4 / 2; }
+  }
   @media (max-width: 860px) { .origin-in { grid-template-columns: 1fr; } }
 </style>

@@ -6,6 +6,7 @@
 // replays it. Sample data only: nothing listens, nothing is sent, no network.
 // Every figure comes from the one dataset through the logic library (src/data/hero-caspar.ts).
 import TrialCapture from './TrialCapture.astro';
+import HeroGround from './HeroGround.astro';
 import { HERO_CASPAR as H, heroCasparSummary as SR, type Part } from '../../data/hero-caspar';
 import { lucide } from '../../lib/lucide';
 import { ICONS as APP_ICONS } from '../../lib/phone-app/icons';
@@ -30,6 +31,7 @@ const appIcon = (name: string, size: number, stroke = 2, cls = '') =>
   `<svg${cls ? ` class="${cls}"` : ''} xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${APP_ICONS[name] ?? ''}</svg>`;
 ---
 <section class="hc" aria-labelledby="hero-title">
+  <HeroGround />
   <div class="hc-in">
     <div class="hc-copy">
       <h1 id="hero-title"><span class="eyebrow hc-eyebrow">Flooring business software</span> <span class="hc-l">Talk the job through.</span> <span class="hc-l hl">Caspar writes the quote.</span></h1>
@@ -142,16 +144,15 @@ const appIcon = (name: string, size: number, stroke = 2, cls = '') =>
   @font-face { font-family: 'Caveat Hero'; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/caveat-hero-600.woff2) format('woff2'); }
   @font-face { font-family: 'Caveat Hero'; font-style: normal; font-weight: 700; font-display: swap; src: url(/fonts/caveat-hero-700.woff2) format('woff2'); }
 
-  /* ---------------- Ground: the headline on clean white, a real living room under the phone ----------------
-     Owner, 2026-10-20, picked "Room under the phone" (a faded, greyed photo and a tile pattern were rejected).
-     A bright AI-made living room, mirrored to exact symmetry (tools/hero-room), covering the hero from the
-     bottom up: pure white behind the headline and form, then the room comes in around the stage under a 72% white
-     overlay, so it reads as a watermark (owner, 2026-10-22), and the very bottom fades into the page. */
+  /* ---------------- Ground: the headline on clean white, the job's floor drawn under the phone ----------------
+     Owner, 2026-12-18: the AI-made living room photo went (too much empty, too plain). In its place a crisp,
+     symmetric cutaway of the sample job itself, the Prasad great room + kitchen, 38' x 24' = 912 sf, drawn in
+     one-point perspective with the vanishing point behind the phone (tools/hero-ground/ground.py). HeroGround
+     traces the floor's edge over it in chalk-blue and pins its numbers at the side walls. White behind the
+     headline and form, the very bottom fading into the page. */
   .hc { position: relative; isolation: isolate; overflow: clip;
-    background: linear-gradient(180deg, #fff 0, #fff 34%, rgba(255,255,255,.86) 50%, rgba(255,255,255,.72) 64%, rgba(255,255,255,.72) 88%, var(--ice-50) 100%),
-      url(/img/hero-room-2560.webp) 50% 100% / cover no-repeat, #fff;
-    background-image: linear-gradient(180deg, #fff 0, #fff 34%, rgba(255,255,255,.86) 50%, rgba(255,255,255,.72) 64%, rgba(255,255,255,.72) 88%, var(--ice-50) 100%),
-      image-set(url(/img/hero-room-2560.webp) 1x, url(/img/hero-room-3056.webp) 2x); }
+    background: linear-gradient(180deg, rgba(255,255,255,0) 0, rgba(255,255,255,0) 90%, var(--ice-50) 100%),
+      url(/img/hero-ground.svg) 50% 100% / cover no-repeat, #fff; }
   .hc-in { max-width: 1360px; margin: 0 auto; padding: 26px 24px 44px; text-align: center; container-type: inline-size; }
   /* Owner: crisp, level, true size. Everything that centres the phone is rounded to whole pixels
      (an odd window width or a 17px scrollbar would put it on a half pixel otherwise). */
@@ -379,12 +380,12 @@ const appIcon = (name: string, size: number, stroke = 2, cls = '') =>
 
   /* ---------------- Stacked (below 900px): phone, then the draft it fills in, then the paper ---------------- */
   @media (max-width: 899px) {
-    /* Phones: the room's centred slice stands behind the phone mock-up, edge to edge, fading in and out. */
+    /* Phones: the drawn room's centred slice stands behind the phone mock-up, edge to edge, fading in and out. */
     .hc { background: #fff; }
     .hc-stage { position: relative; isolation: isolate; }
     .hc-stage::before { content: ''; position: absolute; z-index: -1; top: -36px; left: calc(50% - 50vw); right: calc(50% - 50vw);
       height: calc(125vw + 72px); max-height: 760px; pointer-events: none;
-      background: linear-gradient(rgba(255,255,255,.72), rgba(255,255,255,.72)), url(/img/hero-room-m.webp) 50% 100% / cover no-repeat;
+      background: url(/img/hero-ground.svg) 50% 100% / cover no-repeat;
       -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 78%, transparent 100%);
       mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 78%, transparent 100%); }
     .hc-in { padding: 28px var(--gutter) 36px; }
