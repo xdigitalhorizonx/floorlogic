@@ -1,18 +1,21 @@
-"""Fit the song to the film: remove whole bars on bar lines so the song's real final hit lands on the
-end card, then pick the film's duration (the end card stretches to fill).
+"""Fit the song to the film: remove or repeat whole bars on bar lines so the song's real final hit
+lands on the end card, then pick the film's duration (the end card stretches to fill).
 
     python tools/video/audio/fit_music.py --timeline tools/video/out/timeline.json
       -> tools/video/out/music-fit.wav (48 kHz stereo float32, exactly `duration` long)
       -> tools/video/out/music-fit.json
 
 Rules (from the brief):
-- cuts only on bar lines, whole bars, equal-power crossfade (config.XFADE_SEC) that ends 5 ms before
-  the downbeat; the cut goes where the music repeats (bar similarity), never in the intro or in the
-  last PROTECT_END_BARS bars before the final hit;
+- edits only on bar lines, whole bars, equal-power crossfade (config.XFADE_SEC) that ends 5 ms before
+  the downbeat: a cut skips bars i..j-1 (leave at bar line i, go on from j), a repeat plays them
+  twice (leave at bar line j, go back to i) — a film longer than the song needs repeats. Either goes
+  where the music repeats (the same bar similarity: bar i-1 ~ j-1 and i ~ j), never in the intro or
+  in the last PROTECT_END_BARS bars before the final hit;
 - the final hit lands at or after contentEnd; duration within [contentEnd+minCard, contentEnd+maxCard]
   and a whole number of frames; natural decay preferred, a fade only when the decay is longer than
   the end card allows (it ends exactly at duration);
-- no time-stretch unless no bar-aligned cut fits, never more than config.MAX_STRETCH (rubberband);
+- no time-stretch unless no bar-aligned edit fits, never more than --max-stretch (at most
+  config.MAX_STRETCH; rubberband); film.mjs passes 0: the film never stretches the song;
 - 44.1 -> 48 kHz with soxr. Exits non-zero with a reason when nothing fits.
 The song comes only from config.MUSIC (FL_MUSIC overrides it).
 """
@@ -50,24 +53,34 @@ def frames_floor(t, fps):
     return math.floor(t * fps + 1e-6)
 
 
+def edit_of(song, kind, i, m):
+    """One bar-line edit over bars i..i+m-1 as (leave bar, resume bar, splice): a 'cut' leaves at bar
+    line i and goes on from i+m; a 'repeat' leaves at bar line i+m and goes back to i. Both splice
+    the same two bar lines, so Song.splice(i, i+m) scores both."""
+    sp = song.splice(i, i + m)
+    return (i, i + m, sp) if kind == 'cut' else (i + m, i, sp)
+
+
 def best_cuts(song, n, lo_i, hi_j):
-    """Best single cut of n bars; if that splice is poor, the best pair of cuts adding up to n."""
+    """n > 0: remove n bars; n < 0: repeat -n bars. The best single edit; if that splice is poor,
+    the best pair of edits of the same kind adding up to n."""
+    kind, m = ('cut', n) if n > 0 else ('repeat', -n)
     best = None
-    for i in range(lo_i, hi_j - n + 1):
-        sp = song.splice(i, i + n)
-        if best is None or sp['similarity'] > best['score']:
-            best = {'cuts': [(i, i + n, sp)], 'score': sp['similarity']}
+    for i in range(lo_i, hi_j - m + 1):
+        e = edit_of(song, kind, i, m)
+        if best is None or e[2]['similarity'] > best['score']:
+            best = {'cuts': [e], 'score': e[2]['similarity']}
     if best is not None and best['score'] >= MIN_SIM:
         return best
-    for n1 in range(1, n):  # fallback: two cuts, scored by the weaker splice
-        n2 = n - n1
-        for i1 in range(lo_i, hi_j - n + 1):
-            s1 = song.splice(i1, i1 + n1)
-            for i2 in range(i1 + n1 + 1, hi_j - n2 + 1):
-                s2 = song.splice(i2, i2 + n2)
-                sc = min(s1['similarity'], s2['similarity'])
+    for m1 in range(1, m):  # fallback: two edits, scored by the weaker splice
+        m2 = m - m1
+        for i1 in range(lo_i, hi_j - m + 1):
+            e1 = edit_of(song, kind, i1, m1)
+            for i2 in range(i1 + m1 + 1, hi_j - m2 + 1):
+                e2 = edit_of(song, kind, i2, m2)
+                sc = min(e1[2]['similarity'], e2[2]['similarity'])
                 if best is None or sc > best['score']:
-                    best = {'cuts': [(i1, i1 + n1, s1), (i2, i2 + n2, s2)], 'score': sc}
+                    best = {'cuts': [e1, e2], 'score': sc}
     return best
 
 
@@ -93,14 +106,15 @@ def plan(song, tl, max_stretch, max_hit_delay=None):
     nmax = max(0, hi_j - lo_i)
     ring = song.decay_end - song.final_hit
     cands = []
-    for n in range(0, nmax + 1):
+    for n in range(-nmax, nmax + 1):  # n < 0: -n bars repeated (a film longer than the song)
         cut = best_cuts(song, n, lo_i, hi_j) if n else {'cuts': [], 'score': 1.0}
         if cut is None:
             continue
-        f0 = song.final_hit - n * B  # final hit after removing n bars, before any stretch
+        f0 = song.final_hit - n * B  # final hit after removing (n > 0) or repeating (n < 0) bars, before any stretch
         s_lo = max(C / f0, 1 - max_stretch)                  # hit at or after contentEnd
         s_hi = min((dmax - MIN_RING) / f0, 1 + max_stretch)  # keep >= MIN_RING of decay in the card
-        row = {'barsRemoved': n, 'finalHitNoStretch': round(f0, 4), 'similarity': round(cut['score'], 4)}
+        row = {'barsRemoved': n, 'edit': 'cut' if n > 0 else 'repeat' if n < 0 else 'none',
+               'finalHitNoStretch': round(f0, 4), 'similarity': round(cut['score'], 4)}
         if s_lo > s_hi + 1e-12:
             why = ('final hit before contentEnd' if f0 * (1 + max_stretch) < C else
                    'final hit too late to keep 1 s of decay inside the card')
@@ -136,7 +150,7 @@ def plan(song, tl, max_stretch, max_hit_delay=None):
         else:
             why = 'no bar count puts the final hit inside the card with 1 s of its decay; ' + '; '.join(
                 f"{r['barsRemoved']} bars: {r['reason']}" for r, _ in cands[:4])
-        raise AudioError(f'no bar-aligned cut fits contentEnd {C} (card {tl["minCard"]}-{tl["maxCard"]} s): {why}')
+        raise AudioError(f'no bar-aligned edit fits contentEnd {C} (card {tl["minCard"]}-{tl["maxCard"]} s): {why}')
     key = lambda rc: (not rc[1]['meets'], round(abs(rc[0]['stretch'] - 1.0), 9),
                       rc[0]['similarity'] < MIN_SIM, rc[0]['hitDelay'], rc[0]['decayCut'], -rc[0]['similarity'])
     valid.sort(key=key)
@@ -170,15 +184,19 @@ def render(song, plan_c, tl, tmpdir):
     u = (np.arange(L) + 0.5) / L
     g_out, g_in = np.cos(u * np.pi / 2)[:, None], np.sin(u * np.pi / 2)[:, None]
     pieces, pos, removed, cuts = [], 0, 0, []
-    for i, j, sp in sorted(plan_c['cut']['cuts']):
+    # (i, j) = (the bar line it leaves at, the bar line it goes on from): j > i skips bars, j < i
+    # plays them again; in playback order (the edits never overlap)
+    for i, j, sp in sorted(plan_c['cut']['cuts'], key=lambda e: min(e[0], e[1])):
         a = int(round(song.bar_times[i] * sr))
         b = int(round(song.bar_times[j] * sr))
         e1, e2 = a - pre, b - pre
+        if e1 - L <= pos:
+            raise AudioError(f'edits overlap at bar {i}: {plan_c["cut"]["cuts"]}')
         pieces.append(x[pos:e1 - L])
         pieces.append(x[e1 - L:e1] * g_out + x[e2 - L:e2] * g_in)
         pos = e2
         out_at = (a - removed) / sr
-        cuts.append({'fromSec': round(a / sr, 4), 'toSec': round(b / sr, 4), 'bars': j - i,
+        cuts.append({'kind': 'cut' if j > i else 'repeat', 'fromSec': round(a / sr, 4), 'toSec': round(b / sr, 4), 'bars': abs(j - i),
                      'fromBar': i, 'toBar': j, 'similarity': sp['similarity'],
                      'before': sp['before'], 'after': sp['after'],
                      'atOutputSec': round(out_at * plan_c['stretch'], 4),
@@ -383,10 +401,10 @@ def main():
         write_json(os.path.join(args.out_dir, 'music-fit.json'), out)
     except AudioError as e:
         fail(str(e))
-    cut_txt = ', '.join(f"{c['bars']} bar(s) {c['fromSec']:.3f}->{c['toSec']:.3f} s (sim {c['similarity']:.3f})"
+    cut_txt = ', '.join(f"{c['kind']} {c['bars']} bar(s) {c['fromSec']:.3f}->{c['toSec']:.3f} s (sim {c['similarity']:.3f})"
                         for c in out['cuts']) or 'none'
     print(f"music: {out['music']}  {out['bpm']} BPM, bar {out['barSeconds']} s, first downbeat {out['firstDownbeat']} s")
-    print(f"cuts: {cut_txt}; stretch {out['stretch']}")
+    print(f"edits: {cut_txt}; stretch {out['stretch']}")
     print(f"final {out['ending']['finalHitKind']} {out['finalHitAt']:.3f} s (contentEnd {out['contentEnd']}); "
           f"duration {out['duration']:.4f} s = {out['frames']} frames; card {out['cardSeconds']:.3f} s; "
           f"fade {out['fade']['seconds']} s")

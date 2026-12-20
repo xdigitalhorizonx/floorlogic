@@ -320,7 +320,8 @@ class Song:
     def splice(self, i, j):
         """Cut from bar line i to bar line j (bars i..j-1 removed): the bar before the cut (i-1) should
         match the bar that really precedes j (j-1), and the bar after the cut (j) should match the
-        bar that really follows i-1 (i)."""
+        bar that really follows i-1 (i). A repeat of the same bars (play to bar line j, then go back
+        to i) joins the same two pairs, so it scores the same."""
         sb, cb, mb, lb = self.bar_similarity(i - 1, j - 1)
         sa, ca, ma, la = self.bar_similarity(i, j)
         return {

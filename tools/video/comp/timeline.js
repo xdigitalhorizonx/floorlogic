@@ -5,10 +5,17 @@
  * recorded click and tap is drawn exactly once (engine.js cue(), FL.checkAllDrawn), and each one
  * puts a click or tap sound on its press frame (window.__SFX -> out/timeline.json -> audio/mix.py).
  *
- * Times are seconds. Each scene's cross-fade starts 0.38 s before its chapter's whole second and
- * has settled by it (src/data/video.ts seeks to those seconds). The end card starts at TE; the
- * film's length comes from the song fitted to the cut (audio/fit_music.py -> window.__FIT), so the
- * song's own ending lands on the end card.
+ * Times below are AUTHORED seconds (the cut of 2026-12-17, 42.4 s of content). The owner asked for
+ * the clicking 20% slower (2026-12-19): PACE lays the authored clock on the film's clock (engine.js
+ * pace(): cursor travel, holds, typing gaps, scrolls, camera moves and rings stretch; the app's own
+ * animations — still cross-fades, the page reload, the click / tap press — keep their real
+ * durations). Each scene keeps its own factor so its cross-fade still starts 0.38 s before its
+ * chapter's whole second and has settled by it (src/data/video.ts seeks to those seconds): every
+ * knot below is a scene start (authored → film), the last one the end card's start, after which
+ * the clock runs 1:1 (the end card keeps its length). The content end (50.53 s) is where take-1's
+ * final hit can land with whole bars only (audio/fit_music.py: three bars repeated, no stretch);
+ * the film's length comes from the song fitted to the cut (window.__FIT), so the song's own ending
+ * lands on the end card.
  *
  * Keep-out boxes (money-fix rows, "$-0.00", ...) are recorded with each still; guard() below checks
  * every framing against them while the cut is built (the frame QA in render.mjs checks every
@@ -17,6 +24,11 @@
 (function () {
   'use strict';
   const { tl, Desktop, Phone, Caption, E, W, H, cues } = FL;
+  // Scene starts, authored → film (factor per scene): leads 1.26, quote 1.14, approve 1.17,
+  // work order 1.17, get paid 1.20, costing 1.24 — 1.19 over the content, every one within 6% of 1.2.
+  const PACE = [[0, 0], [7.62, 9.62], [14.62, 17.62], [20.62, 24.62], [32.62, 38.62], [37.62, 44.62], [42.4, 50.53]];
+  FL.pace(PACE);
+  const filmT = FL.at;                                // authored seconds → film seconds
   const M = window.__MANIFEST;
   const SC = M.scenes;
   for (const id of ['leads', 'quote', 'approve', 'convert', 'wo', 'pay', 'cost']) if (!SC[id]) throw new Error('manifest has no scene ' + id + ' (run capture/run.mjs for every scene)');
@@ -53,7 +65,7 @@
     }
   }
   const SHOTS = [];                      // key moments, for QA probes (comp/render.mjs --keyframes)
-  const shot = (t, what) => SHOTS.push({ t: Math.round(t * 30) / 30, what });
+  const shot = (t, what) => SHOTS.push({ t: Math.round(filmT(t) * 30) / 30, what });   // (film seconds)
 
   // ================================================== 1 · LEADS (0 – 7.62), Thu Dec 17, 7:35
   // The Pipeline board: Chuck Miller's New card → Schedule survey → day, From, To → Save; the
@@ -171,7 +183,7 @@
   PH.scrollTo(T3, 0, 0);
   Q.hide(T3 - 0.1, 0.3);
   PH.show(T3 + 0.05, 0.35);
-  tl.fromTo(PH.body, { y: 90 }, { y: 0, duration: 0.8, ease: 'flOut', immediateRender: false }, T3 + 0.05);
+  tl.fromTo(PH.body, { y: 90 }, { y: 0, duration: FL.dur(T3 + 0.05, 0.8), ease: 'flOut', immediateRender: false }, filmT(T3 + 0.05));
   cap3.inAt(T3 + 0.35);
   PH.zoomTo(T3 + 0.5, 0.9, 1.12, PH.centre, PH.centre.x, PH.centre.y + 6);
   const sTot = Math.max(0, Math.round(t0s.focus.total.y - 470));            // TOTAL in the lower middle
@@ -185,8 +197,8 @@
   PH.viewport(tTap + 0.05, tst, 0.08, T3 + 3.62);                            // the app's own toast
   shot(T3 + 3.3, 'phone: the toast');
   const flash = E('div', '', PH.page, { position: 'absolute', inset: '0', background: '#fff', opacity: 0, zIndex: '60' });   // the page reloads
-  tl.to(flash, { opacity: 1, duration: 0.08, ease: 'none' }, T3 + 3.55);
-  tl.to(flash, { opacity: 0, duration: 0.3, ease: 'none' }, T3 + 3.66);
+  tl.to(flash, { opacity: 1, duration: 0.08, ease: 'none' }, filmT(T3 + 3.55));          // (the app's reload: real time)
+  tl.to(flash, { opacity: 0, duration: 0.3, ease: 'none' }, filmT(T3 + 3.66));
   // q.html reloads itself after the approval (location.reload); the browser keeps the scroll
   // position, so the approved page comes back where the Approve button was.
   const sRe = Math.min(aApprove.scrollY, t1s.css.h - ap.css.h);
@@ -404,38 +416,46 @@
 
   // ================================================== END CARD (42.4 – the song's end)
   const TE = 42.4, CARD = { min: 2.4, max: 3.0 };
+  const TEF = filmT(TE);                                                          // the end card's start, film seconds
+  if (Math.abs(TEF - PACE[PACE.length - 1][1]) > 1e-9 || PACE[PACE.length - 1][0] !== TE) throw new Error('PACE must end on the end card (' + TE + ')');
   const fit = window.__FIT;
-  const FIT_OK = !!(fit && fit.fps === FL.FPS && Math.abs(fit.contentEnd - TE) < 1e-6 && fit.duration >= TE + CARD.min - 1e-6 && fit.duration <= TE + CARD.max + 1e-6 && Math.abs(fit.duration * FL.FPS - Math.round(fit.duration * FL.FPS)) < 1e-6);
-  const DUR = FIT_OK ? fit.duration : 45.3;                                    // provisional until audio/fit_music.py has run
+  // the fit's length is a whole number of frames (`frames`; its `duration` is rounded to 6 decimals,
+  // so 1603 frames read 53.433333 there): the film lasts exactly frames / fps
+  const fitDur = fit && Number.isInteger(fit.frames) ? fit.frames / fit.fps : NaN;
+  const FIT_OK = !!(fit && fit.fps === FL.FPS && Math.abs(fit.duration - fitDur) < 1e-5 && Math.abs(fit.contentEnd - TEF) < 1e-6 && fitDur >= TEF + CARD.min - 1e-6 && fitDur <= TEF + CARD.max + 1e-6);
+  const DUR = FIT_OK ? fitDur : TEF + 2.9;                                     // provisional until audio/fit_music.py has run
   document.getElementById('end-logo').src = '/brand/floorlogic-lockup-horizontal-reversed.svg';
-  tl.to('#end', { opacity: 1, duration: 0.45, ease: 'none' }, TE);
-  tl.fromTo('#end .logo', { opacity: 0, y: 18, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: 'flOut', immediateRender: false }, TE + 0.2);
-  tl.fromTo('#end h1', { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.6, ease: 'flOut', immediateRender: false }, TE + 0.4);
-  tl.fromTo('#end p.sub', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.55, ease: 'flOut', immediateRender: false }, TE + 0.6);
-  tl.fromTo('#end .url', { opacity: 0, y: 14, scale: 0.98 }, { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: 'flOut', immediateRender: false }, TE + 0.8);
+  tl.to('#end', { opacity: 1, duration: 0.45, ease: 'none' }, filmT(TE));
+  tl.fromTo('#end .logo', { opacity: 0, y: 18, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: 'flOut', immediateRender: false }, filmT(TE + 0.2));
+  tl.fromTo('#end h1', { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.6, ease: 'flOut', immediateRender: false }, filmT(TE + 0.4));
+  tl.fromTo('#end p.sub', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.55, ease: 'flOut', immediateRender: false }, filmT(TE + 0.6));
+  tl.fromTo('#end .url', { opacity: 0, y: 14, scale: 0.98 }, { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: 'flOut', immediateRender: false }, filmT(TE + 0.8));
   gsap.set(['#end .logo', '#end h1', '#end p.sub', '#end .url'], { opacity: 0 });
   C.hide(TE + 0.45, 0.01);
-  if (cap6.cue.end > TE + 0.01) throw new Error('chapter 6 caption runs into the end card');
-  tl.to({}, { duration: 0.01 }, DUR - 0.01);
+  if (cap6.cue.end > TEF + 0.01) throw new Error('chapter 6 caption runs into the end card');
+  tl.to({}, { duration: 0.01 }, DUR - 0.01);                                   // (DUR is film seconds)
   shot(TE + 1.6, 'end card');
-  cues.push({ num: '', label: 'End', text: 'FloorLogic. Start your free 14-day trial. No credit card · No setup fee. floorlogic.vercel.app', describe: '', start: TE, end: DUR, count: '' });
+  cues.push({ num: '', label: 'End', text: 'FloorLogic. Start your free 14-day trial. No credit card · No setup fee. floorlogic.vercel.app', describe: '', start: TEF, end: DUR, count: '' });
 
   const sfxCount = FL.checkAllDrawn(M);                                       // every recorded click / tap is on screen once
+  // chapter seek points: each scene's film start + 0.38 s, a whole second (checked)
+  const chap = (t) => { if (!t) return 0; const f = filmT(t) + 0.38; if (Math.abs(f - Math.round(f)) > 1e-6) throw new Error('scene at ' + t + ' starts ' + filmT(t).toFixed(3) + ' s: not 0.38 s before a whole second'); return Math.round(f); };
   window.__CHAPTERS = [
-    { at: Math.round(T1), label: 'Leads move themselves', detail: 'Pick a survey date' },
-    { at: Math.round(T2 + 0.38), label: 'Quote the job', detail: 'Cartons counted for you' },
-    { at: Math.round(T3 + 0.38), label: 'Customer approves', detail: 'On their phone' },
-    { at: Math.round(T4 + 0.38), label: 'Work order & invoice', detail: 'One click, then schedule' },
-    { at: Math.round(T5 + 0.38), label: 'Get paid', detail: 'Balance hits $0' },
-    { at: Math.round(T6 + 0.38), label: 'Know the profit', detail: 'Before and after commission' },
+    { at: chap(T1), label: 'Leads move themselves', detail: 'Pick a survey date' },
+    { at: chap(T2), label: 'Quote the job', detail: 'Cartons counted for you' },
+    { at: chap(T3), label: 'Customer approves', detail: 'On their phone' },
+    { at: chap(T4), label: 'Work order & invoice', detail: 'One click, then schedule' },
+    { at: chap(T5), label: 'Get paid', detail: 'Balance hits $0' },
+    { at: chap(T6), label: 'Know the profit', detail: 'Before and after commission' },
   ];
   window.__CUES = cues;
-  window.__POSTER = POSTER;
-  window.__SFX = FL.sfx;                       // [{ t, kind: 'click'|'tap', label, scene }] on press frames
-  window.__CONTENT_END = TE;
+  window.__POSTER = filmT(POSTER);
+  window.__SFX = FL.sfx;                       // [{ t, kind: 'click'|'tap', label, scene }] on press frames (film seconds)
+  window.__CONTENT_END = TEF;
   window.__CARD = CARD;
   window.__FIT_OK = FIT_OK;
   window.__DUR = DUR;
   window.__SHOTS = SHOTS;
-  window.__TIMES = { T1, T2, T3, T4, T4b, T5, T6, TE, sfx: sfxCount };
+  window.__PACE = PACE;
+  window.__TIMES = { T1: filmT(T1), T2: filmT(T2), T3: filmT(T3), T4: filmT(T4), T4b: filmT(T4b), T5: filmT(T5), T6: filmT(T6), TE: TEF, sfx: sfxCount };
 })();

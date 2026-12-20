@@ -7,7 +7,7 @@
 //  2. harness/smoke.mjs + harness/qsmoke.mjs  the offline app boots (desktop + customer page)
 //  3. capture/run.mjs                         films the app → capture/stills + manifest (every value checked)
 //  4. comp/timeline-json.mjs                  the cut's click / tap cues → out/timeline.json
-//  5. audio/fit_music.py                      the song cut on bar lines to end on the end card → out/music-fit.*
+//  5. audio/fit_music.py --max-stretch 0      whole bars cut or repeated so the song ends on the end card, never stretched → out/music-fit.*
 //  6. comp/render.mjs --fps=30                frames/ with per-frame QA (out/frame-qa.json)
 //  7. audio/mix.py                            song + a click / tap on every press frame, -16 LUFS → out/mix.wav
 //  8. comp/encode.mjs                         MP4 + WebM (with the mix) + poster → public/video, contact sheet
@@ -32,7 +32,7 @@ const steps = [
   node('harness/smoke.mjs'), node('harness/qsmoke.mjs'),
   node('capture/run.mjs'),
   node('comp/timeline-json.mjs'),
-  py('audio/fit_music.py', '--timeline', path.join(HERE, 'out', 'timeline.json')),
+  py('audio/fit_music.py', '--timeline', path.join(HERE, 'out', 'timeline.json'), '--max-stretch', '0'),
   node('comp/render.mjs', '--fps=30'),
   py('audio/mix.py', '--timeline', path.join(HERE, 'out', 'timeline.json')),
   node('comp/encode.mjs'),

@@ -8,7 +8,9 @@
 // and out/contact-sheet.png (12 evenly spaced frames of the encoded MP4) + out/film-probe.txt.
 // Fails unless each video has exactly one video stream (1920×1080, 30 fps) and exactly one audio
 // stream (MP4: AAC-LC, WebM: Opus; 48 kHz; stereo), lasts the cut's length, the MP4 is at most
-// 10.5 MB and faststart, and the poster at most 160 KB. (The site's player has preload="none".)
+// 9 MB (9e6 bytes) and faststart, and the poster at most 160 KB. (The site's player has
+// preload="none".) The MP4 starts at CRF 25.5 and steps up 0.5 until it fits, like the poster's
+// JPEG quality; it never goes past CRF 28 (then it fails: re-cut, don't smear).
 // The mix's loudness, peaks and click/tap timing are checked by audio/verify.py afterwards.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +23,7 @@ const PUB = path.resolve(VIDEO, '..', '..', 'public', 'video');
 const FRAMES = path.join(VIDEO, 'frames');
 const OUT = path.join(VIDEO, 'out');
 const MIX = path.join(OUT, 'mix.wav');
-const MP4_MAX = 10.5e6, POSTER_MAX = 160e3;
+const MP4_MAX = 9e6, POSTER_MAX = 160e3, CRF0 = 25.5, CRF_MAX = 28;
 const meta = JSON.parse(fs.readFileSync(path.join(OUT, 'film-meta.json'), 'utf8'));
 const FPS = meta.fps || 30;
 const nFrames = fs.readdirSync(FRAMES).filter((f) => /^f\d{5}\.png$/.test(f)).length;
@@ -43,9 +45,16 @@ const map = ['-map', '0:v:0', '-map', '1:a:0'];
 const vtags = ['-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
 const mp4 = path.join(PUB, 'floorlogic-demo.mp4'), webm = path.join(PUB, 'floorlogic-demo.webm'), poster = path.join(PUB, 'floorlogic-demo-poster.jpg');
 
-console.log('MP4 (x264 slow, tune animation, CRF 25.5, faststart + AAC-LC 160k)…');
-ff([...vin, ...ain, ...map, '-c:v', 'libx264', '-preset', 'slow', '-tune', 'animation', '-crf', '25.5', ...vtags,
-  '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', mp4]);
+let crf = CRF0;
+for (;;) {
+  console.log(`MP4 (x264 slow, tune animation, CRF ${crf}, faststart + AAC-LC 160k)…`);
+  ff([...vin, ...ain, ...map, '-c:v', 'libx264', '-preset', 'slow', '-tune', 'animation', '-crf', String(crf), ...vtags,
+    '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', mp4]);
+  const size = fs.statSync(mp4).size;
+  if (size <= MP4_MAX || crf + 0.5 > CRF_MAX) break;
+  console.log(`  ${size} bytes > ${MP4_MAX}: one step up`);
+  crf += 0.5;
+}
 console.log('WebM (VP9 two-pass, CRF 36 + Opus 128k constrained VBR)…');
 const vp9 = ['-c:v', 'libvpx-vp9', '-crf', '36', '-b:v', '0', '-row-mt', '1', '-tile-columns', '2', '-auto-alt-ref', '1', '-lag-in-frames', '25'];
 const passlog = path.join(OUT, 'vp9log');
@@ -72,7 +81,7 @@ ff(['-i', path.join(sheetDir, 'c_%02d.png'), '-vf', 'tile=4x3:padding=8:margin=8
 const report = [mp4, webm, poster].map((f) => `== ${path.basename(f)} (${fs.statSync(f).size} bytes)\n${probeText(f)}`).join('\n');
 fs.writeFileSync(path.join(OUT, 'film-probe.txt'), report);
 const problems = [];
-if (fs.statSync(mp4).size > MP4_MAX) problems.push(`MP4 is ${fs.statSync(mp4).size} bytes (> 10.5 MB)`);
+if (fs.statSync(mp4).size > MP4_MAX) problems.push(`MP4 is ${fs.statSync(mp4).size} bytes (> 9 MB = 9e6 bytes, even at CRF ${crf})`);
 if (fs.statSync(poster).size > POSTER_MAX) problems.push(`poster is ${fs.statSync(poster).size} bytes (> 160 KB)`);
 const AUDIO = { 'floorlogic-demo.mp4': { codec: 'aac', profile: 'LC' }, 'floorlogic-demo.webm': { codec: 'opus' } };
 for (const f of [mp4, webm]) {
@@ -95,4 +104,4 @@ const moov = buf.subarray(0, 4096).indexOf('moov'), mdat = buf.indexOf('mdat');
 if (!(moov > 0 && moov < mdat)) problems.push('MP4 is not faststart (moov must come before mdat)');
 console.log(report);
 if (problems.length) { console.log('ENCODE CHECKS FAILED:\n  ' + problems.join('\n  ')); process.exit(1); }
-console.log(`ENCODE OK — MP4 ${(fs.statSync(mp4).size / 1e6).toFixed(2)} MB, WebM ${(fs.statSync(webm).size / 1e6).toFixed(2)} MB, one AAC-LC / Opus 48 kHz stereo track each, poster q${q} (${Math.round(fs.statSync(poster).size / 1000)} KB), contact sheet ${path.join(OUT, 'contact-sheet.png')}`);
+console.log(`ENCODE OK — MP4 ${(fs.statSync(mp4).size / 1e6).toFixed(2)} MB (CRF ${crf}, cap 9 MB), WebM ${(fs.statSync(webm).size / 1e6).toFixed(2)} MB, one AAC-LC / Opus 48 kHz stereo track each, poster q${q} (${Math.round(fs.statSync(poster).size / 1000)} KB), contact sheet ${path.join(OUT, 'contact-sheet.png')}`);

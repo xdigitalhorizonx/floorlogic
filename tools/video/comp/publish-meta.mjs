@@ -2,7 +2,9 @@
 // they always match the burned-in captions and the cut:
 //   public/video/floorlogic-demo.vtt   one cue per burned-in caption (its on-screen time), the
 //                                      caption's words first, then what happens on screen
-//   src/data/video.ts                  chapters (whole seconds the site's player seeks to)
+//   src/data/video.ts                  chapters (whole seconds the site's player seeks to), the
+//                                      length in whole seconds and the cut's date (the site's copy
+//                                      and its schema.org VideoObject read both from here)
 // Reads out/film-meta.json, which comp/render.mjs writes on every run.
 //   node comp/publish-meta.mjs [--dry]
 import fs from 'node:fs';
@@ -60,6 +62,7 @@ const ts2 = [
   "  poster: '/video/floorlogic-demo-poster.jpg',",
   "  vtt: '/video/floorlogic-demo.vtt',",
   `  seconds: ${secs},`,
+  `  uploadDate: '${today}',`,
   '  chapters: [',
   ...meta.chapters.map((c) => `    { at: ${c.at}, label: ${q(c.label)}, detail: ${q(c.detail)} },`),
   '  ],',

@@ -9,6 +9,30 @@
   'use strict';
   const W = 1920, H = 1080, FPS = 30;
   const tl = gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' } });
+
+  // ------------------------------------------------------------------ pacing
+  // The owner (2026-12-19): "the clicking 20% slower". timeline.js writes the cut on its own clock
+  // (authored seconds); pace(knots) lays it on the film's clock with a piecewise-linear map, knots
+  // [authored, film], slope 1 after the last one (the end card keeps its length). What a person
+  // does follows the map — cursor travel, the holds before and after each click, the typing gaps,
+  // scrolling, the camera, how long a ring is held — while the app's own animations keep their
+  // real durations: a still's cross-fade (a dialog or toast appearing, the page reloading), a
+  // scene's cross-fade, the drawn click / tap press, the captions' entrances. Frames are never
+  // stretched: every frame is rendered at its film time.
+  let KN = [[0, 0]];
+  function pace(knots) {
+    if (!Array.isArray(knots) || knots.length < 1 || knots[0][0] !== 0 || knots[0][1] !== 0) throw new Error('pace: knots must start at [0, 0]');
+    for (let i = 1; i < knots.length; i++) if (!(knots[i][0] > knots[i - 1][0] && knots[i][1] > knots[i - 1][1])) throw new Error('pace: knots must rise in both clocks: ' + JSON.stringify(knots));
+    KN = knots.map((k) => [k[0], k[1]]);
+  }
+  const mapT = (t, a, b) => {                 // authored (a = 0) → film (b = 1), or back
+    if (t <= KN[0][a]) return KN[0][b] + (t - KN[0][a]);
+    for (let i = 1; i < KN.length; i++) if (t <= KN[i][a]) { const p = KN[i - 1], q = KN[i]; return p[b] + (t - p[a]) * (q[b] - p[b]) / (q[a] - p[a]); }
+    const z = KN[KN.length - 1]; return z[b] + (t - z[a]);
+  };
+  const T = (t) => mapT(t, 0, 1);                       // authored → film seconds
+  const Tinv = (f) => mapT(f, 1, 0);                    // film → authored seconds
+  const TD = (t, d) => T(t + d) - T(t);                 // a paced duration that starts at authored t
   // Sound cues: one per drawn click / tap, on the frame the press is drawn (audio/mix.py puts the
   // click or tap sound there). Each must be a recorded action of capture/manifest.json, drawn once.
   const sfx = [];
@@ -65,27 +89,27 @@
   D.still = function (t, step, fade) {
     const im = img(this.vp, step, { width: this.win.w + 'px', height: this.win.h + 'px', opacity: 0, zIndex: String(++this.zi) });
     this.maxZ = Math.min(this.maxZ, step.dpr / this.S);
-    fade = fade == null ? 0.18 : fade;
-    const prev = this.top;
-    if (fade > 0) tl.fromTo(im, { opacity: 0 }, { opacity: 1, duration: fade, ease: 'none', immediateRender: false }, t);
-    else tl.set(im, { opacity: 1 }, t);
-    if (prev) tl.set(prev, { opacity: 0 }, t + fade + 0.001);
+    fade = fade == null ? 0.18 : fade;                 // the app's own change: real time
+    const prev = this.top, at = T(t);
+    if (fade > 0) tl.fromTo(im, { opacity: 0 }, { opacity: 1, duration: fade, ease: 'none', immediateRender: false }, at);
+    else tl.set(im, { opacity: 1 }, at);
+    if (prev) tl.set(prev, { opacity: 0 }, at + fade + 0.001);
     this.top = im; return im;
   };
   // Play a captured real scroll: one still per frame.
-  D.flip = function (t, steps, fps) {
-    const dt = 1 / (fps || 30); let prev = this.top;
+  D.flip = function (t, steps, fps) {                  // (real time: one captured frame per frame)
+    const dt = 1 / (fps || 30), at = T(t); let prev = this.top;
     steps.forEach((step, i) => {
       const im = img(this.vp, step, { width: this.win.w + 'px', height: this.win.h + 'px', opacity: 0, zIndex: String(++this.zi) });
       this.maxZ = Math.min(this.maxZ, step.dpr / this.S);
-      tl.set(im, { opacity: 1 }, t + i * dt);
-      if (prev) tl.set(prev, { opacity: 0 }, t + i * dt + 0.0005);
+      tl.set(im, { opacity: 1 }, at + i * dt);
+      if (prev) tl.set(prev, { opacity: 0 }, at + i * dt + 0.0005);
       prev = im;
     });
-    this.top = prev; return t + steps.length * dt;
+    this.top = prev; return Tinv(at + steps.length * dt);
   };
-  D.show = function (t, dur) { tl.fromTo(this.layer, { opacity: 0 }, { opacity: 1, duration: dur == null ? 0.35 : dur, ease: 'none', immediateRender: false }, t); return this; };
-  D.hide = function (t, dur) { tl.to(this.layer, { opacity: 0, duration: dur == null ? 0.35 : dur, ease: 'none' }, t); return this; };
+  D.show = function (t, dur) { tl.fromTo(this.layer, { opacity: 0 }, { opacity: 1, duration: dur == null ? 0.35 : dur, ease: 'none', immediateRender: false }, T(t)); return this; };
+  D.hide = function (t, dur) { tl.to(this.layer, { opacity: 0, duration: dur == null ? 0.35 : dur, ease: 'none' }, T(t)); return this; };
   // Camera: put css point (cx,cy) at stage point (ax,ay) at zoom z. Zoomed in, the window
   // always covers the frame (no empty edges); zoomed out, it is centred.
   D.camState = function (cx, cy, z, ax, ay) {
@@ -100,39 +124,40 @@
   D.fit = function (r, zmax) { const z = Math.min(zmax || 2, W / ((r.x1 - r.x0) * this.S), H / ((r.y1 - r.y0) * this.S)); return { cx: (r.x0 + r.x1) / 2, cy: (r.y0 + r.y1) / 2, z }; };
   D.camera = function (t, dur, cx, cy, z, ax, ay, ease) {
     if (typeof cx === 'object') { const f = cx; ease = cy; cx = f.cx; cy = f.cy; z = f.z; ax = f.ax; ay = f.ay; }
-    const st = this.camState(cx, cy, z, ax, ay);
-    if (dur > 0) { tl.to(this.cam, { ...st, duration: dur, ease: ease || 'flSoft' }, t); tl.to(this.curWrap, { scale: 1.12 / z, duration: dur, ease: ease || 'flSoft' }, t); }
-    else { tl.set(this.cam, st, t); tl.set(this.curWrap, { scale: 1.12 / z }, t); }
+    const st = this.camState(cx, cy, z, ax, ay), at = T(t);
+    if (dur > 0) { const d = TD(t, dur); tl.to(this.cam, { ...st, duration: d, ease: ease || 'flSoft' }, at); tl.to(this.curWrap, { scale: 1.12 / z, duration: d, ease: ease || 'flSoft' }, at); }
+    else { tl.set(this.cam, st, at); tl.set(this.curWrap, { scale: 1.12 / z }, at); }
     this.z = z; return this;
   };
-  D.cursorIn = function (t, cx, cy) { const p = this.px(cx, cy); tl.set(this.curWrap, { x: p.x, y: p.y }, t); tl.to(this.curWrap, { opacity: 1, duration: 0.2, ease: 'none' }, t); this.cur = p; return this; };
-  D.cursorOut = function (t) { tl.to(this.curWrap, { opacity: 0, duration: 0.2, ease: 'none' }, t); return this; };
+  D.cursorIn = function (t, cx, cy) { const p = this.px(cx, cy), at = T(t); tl.set(this.curWrap, { x: p.x, y: p.y }, at); tl.to(this.curWrap, { opacity: 1, duration: 0.2, ease: 'none' }, at); this.cur = p; return this; };
+  D.cursorOut = function (t) { tl.to(this.curWrap, { opacity: 0, duration: 0.2, ease: 'none' }, T(t)); return this; };
   D.move = function (t, dur, cx, cy, ease) {
     const p = this.px(cx, cy), from = this.cur;
     const mx = (from.x + p.x) / 2, my = (from.y + p.y) / 2, dx = p.x - from.x, dy = p.y - from.y, len = Math.hypot(dx, dy) || 1;
     const bend = Math.min(70, len * 0.14), qx = mx - (dy / len) * bend, qy = my + (dx / len) * bend;
     const o = { k: 0 }, cw = this.curWrap;
-    tl.fromTo(o, { k: 0 }, { k: 1, duration: dur, ease: ease || 'power3.inOut', immediateRender: false, onUpdate: () => {
+    tl.fromTo(o, { k: 0 }, { k: 1, duration: TD(t, dur), ease: ease || 'power3.inOut', immediateRender: false, onUpdate: () => {
       const k = o.k, a = (1 - k) * (1 - k), b = 2 * (1 - k) * k, c = k * k;
       gsap.set(cw, { x: a * from.x + b * qx + c * p.x, y: a * from.y + b * qy + c * p.y });
-    } }, t);
+    } }, T(t));
     this.cur = p; return this;
   };
-  // A click at the cursor's place: `act` is the recorded action (manifest) it shows.
+  // A click at the cursor's place: `act` is the recorded action (manifest) it shows. The press
+  // lands on a whole film frame (its sound goes there); returns that moment on the authored clock.
   D.click = function (t, act) {
-    t = snap(t); cue(t, 'click', act);
-    tl.to(this.cursor, { scale: 0.84, duration: 0.07, ease: 'power1.out', transformOrigin: '3px 2px' }, t);
-    tl.to(this.cursor, { scale: 1, duration: 0.16, ease: 'power1.out' }, t + 0.07);
-    tl.set(this.ripple, { x: this.cur.x, y: this.cur.y, scale: 0.3, opacity: 0.9 }, t);
-    tl.to(this.ripple, { scale: 1.3, opacity: 0, duration: 0.5, ease: 'power2.out' }, t);
-    return t;
+    const f = snap(T(t)); cue(f, 'click', act);
+    tl.to(this.cursor, { scale: 0.84, duration: 0.07, ease: 'power1.out', transformOrigin: '3px 2px' }, f);
+    tl.to(this.cursor, { scale: 1, duration: 0.16, ease: 'power1.out' }, f + 0.07);
+    tl.set(this.ripple, { x: this.cur.x, y: this.cur.y, scale: 0.3, opacity: 0.9 }, f);
+    tl.to(this.ripple, { scale: 1.3, opacity: 0, duration: 0.5, ease: 'power2.out' }, f);
+    return Tinv(f);
   };
   // A level highlight ring around a css box (drawn in camera space, so it zooms with the shot).
   D.ring = function (t, box, dur, pad) {
     pad = pad == null ? 6 : pad;
     const r = E('div', 'ring', this.overlay, { left: (box.x - pad) * this.S + 'px', top: (box.y - pad) * this.S + 'px', width: (box.w + 2 * pad) * this.S + 'px', height: (box.h + 2 * pad) * this.S + 'px', opacity: 0 });
-    tl.fromTo(r, { opacity: 0, scale: 1.04 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'flOut', immediateRender: false }, t);
-    tl.to(r, { opacity: 0, duration: 0.3, ease: 'none' }, t + (dur || 1));
+    tl.fromTo(r, { opacity: 0, scale: 1.04 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'flOut', immediateRender: false }, T(t));
+    tl.to(r, { opacity: 0, duration: 0.3, ease: 'none' }, T(t + (dur || 1)));   // held on the paced clock
     return r;
   };
 
@@ -169,50 +194,50 @@
   // a full-page (or viewport) capture shown at the current scroll position
   P.tall = function (t, step, fade) {
     const im = img(this.vp, step, { position: 'absolute', left: 0, top: 0, width: '410px', height: step.css.h * this.S + 'px', opacity: 0, zIndex: String(++this.zi) });
-    fade = fade == null ? 0.16 : fade; const prev = this.top;
-    if (fade > 0) tl.fromTo(im, { opacity: 0 }, { opacity: 1, duration: fade, ease: 'none', immediateRender: false }, t); else tl.set(im, { opacity: 1 }, t);
-    if (prev) tl.set(prev, { opacity: 0 }, t + fade + 0.001);
+    fade = fade == null ? 0.16 : fade; const prev = this.top, at = T(t);
+    if (fade > 0) tl.fromTo(im, { opacity: 0 }, { opacity: 1, duration: fade, ease: 'none', immediateRender: false }, at); else tl.set(im, { opacity: 1 }, at);
+    if (prev) tl.set(prev, { opacity: 0 }, at + fade + 0.001);
     this.top = im; return im;
   };
   // a viewport-sized capture shown over the page (e.g. a toast moment)
   P.viewport = function (t, step, fade, out) {
     const im = img(this.fixed, step, { position: 'absolute', left: 0, top: 0, width: '410px', height: this.viewH * this.S + 'px', opacity: 0, zIndex: '50' });
-    tl.fromTo(im, { opacity: 0 }, { opacity: 1, duration: fade || 0.12, ease: 'none', immediateRender: false }, t);
-    if (out != null) tl.to(im, { opacity: 0, duration: 0.12, ease: 'none' }, out);
+    tl.fromTo(im, { opacity: 0 }, { opacity: 1, duration: fade || 0.12, ease: 'none', immediateRender: false }, T(t));
+    if (out != null) tl.to(im, { opacity: 0, duration: 0.12, ease: 'none' }, T(out));
     return im;
   };
   P.fixedImg = function (step, box) { return img(this.fixed, step, { position: 'absolute', left: box.x * this.S + 'px', top: box.y * this.S + 'px', width: box.w * this.S + 'px', height: box.h * this.S + 'px', zIndex: '40' }); };
   P.scrollTo = function (t, dur, y, ease) {
-    if (dur > 0) tl.to(this.vp, { y: -y * this.S, duration: dur, ease: ease || 'power2.inOut' }, t); else tl.set(this.vp, { y: -y * this.S }, t);
+    if (dur > 0) tl.to(this.vp, { y: -y * this.S, duration: TD(t, dur), ease: ease || 'power2.inOut' }, T(t)); else tl.set(this.vp, { y: -y * this.S }, T(t));
     this.scrollState.y = y; return this;
   };
   // stage point of a viewport css point (camera at identity)
   P.at = function (vx, vy) { return { x: this.origin.x + vx * this.S, y: this.origin.y + vy * this.S }; };
   // A tap: the finger lands at t (the recorded action `act`); its shadow shows just before.
   P.tapAt = function (t, vx, vy, act) {
-    t = snap(t); cue(t, 'tap', act);
+    const f = snap(T(t)); cue(f, 'tap', act);
     const p = this.at(vx, vy);
-    tl.set(this.tap, { x: p.x, y: p.y, scale: 0.5, opacity: 0 }, t - 0.14);
-    tl.to(this.tap, { opacity: 1, scale: 0.8, duration: 0.12, ease: 'power1.out' }, t - 0.14);
-    tl.to(this.tap, { opacity: 0, scale: 1.3, duration: 0.4, ease: 'power2.out' }, t + 0.04);
-    return t;
+    tl.set(this.tap, { x: p.x, y: p.y, scale: 0.5, opacity: 0 }, f - 0.14);
+    tl.to(this.tap, { opacity: 1, scale: 0.8, duration: 0.12, ease: 'power1.out' }, f - 0.14);
+    tl.to(this.tap, { opacity: 0, scale: 1.3, duration: 0.4, ease: 'power2.out' }, f + 0.04);
+    return Tinv(f);
   };
   // level ring around a VIEWPORT css box (for viewport stills / the current scroll)
   P.ring = function (t, box, dur, pad) {
     pad = pad == null ? 5 : pad;
     const r = E('div', 'ring', this.overlay, { left: (box.x - pad) * this.S + 'px', top: (box.y - pad) * this.S + 'px', width: (box.w + 2 * pad) * this.S + 'px', height: (box.h + 2 * pad) * this.S + 'px', opacity: 0, borderRadius: '18px' });
-    tl.fromTo(r, { opacity: 0, scale: 1.04 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'flOut', immediateRender: false }, t);
-    tl.to(r, { opacity: 0, duration: 0.3, ease: 'none' }, t + (dur || 1));
+    tl.fromTo(r, { opacity: 0, scale: 1.04 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'flOut', immediateRender: false }, T(t));
+    tl.to(r, { opacity: 0, duration: 0.3, ease: 'none' }, T(t + (dur || 1)));
     return r;
   };
   // zoom the phone so stage point p sits at (ax, ay)
   P.zoomTo = function (t, dur, z, p, ax, ay, ease) {
     const st = { scale: z, x: (ax == null ? p.x : ax) - z * p.x, y: (ay == null ? p.y : ay) - z * p.y };
-    if (dur > 0) tl.to(this.cam, { ...st, duration: dur, ease: ease || 'flSoft' }, t); else tl.set(this.cam, st, t);
+    if (dur > 0) tl.to(this.cam, { ...st, duration: TD(t, dur), ease: ease || 'flSoft' }, T(t)); else tl.set(this.cam, st, T(t));
     return this;
   };
-  P.show = function (t, dur) { tl.fromTo(this.layer, { opacity: 0 }, { opacity: 1, duration: dur || 0.4, ease: 'none', immediateRender: false }, t); return this; };
-  P.hide = function (t, dur) { tl.to(this.layer, { opacity: 0, duration: dur || 0.35, ease: 'none' }, t); return this; };
+  P.show = function (t, dur) { tl.fromTo(this.layer, { opacity: 0 }, { opacity: 1, duration: dur || 0.4, ease: 'none', immediateRender: false }, T(t)); return this; };
+  P.hide = function (t, dur) { tl.to(this.layer, { opacity: 0, duration: dur || 0.35, ease: 'none' }, T(t)); return this; };
 
   // ------------------------------------------------------------------ captions
   const cues = [];
@@ -227,20 +252,25 @@
     this.cue = { num: o.num, label: o.label, text: o.text.replace(/<br\s*\/?>/g, ' ').replace(/\s+/g, ' ').trim(), date: o.date || '', describe: o.describe || '', start: null, end: null, count: '' };
     cues.push(this.cue);
   }
+  // (positions on the paced clock; the entrances and exits keep their real durations; cue
+  // start / end are film seconds, for the .vtt)
   Caption.prototype.inAt = function (t, quick) {
-    if (quick) tl.fromTo(this.el, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'none', immediateRender: false }, t);
-    else tl.fromTo(this.el, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.45, ease: 'flOut', immediateRender: false }, t);
-    this.cue.start = t; return this;
+    const at = T(t);
+    if (quick) tl.fromTo(this.el, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'none', immediateRender: false }, at);
+    else tl.fromTo(this.el, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.45, ease: 'flOut', immediateRender: false }, at);
+    this.cue.start = at; return this;
   };
   Caption.prototype.outAt = function (t, quick) {
-    if (quick) tl.to(this.el, { opacity: 0, duration: 0.2, ease: 'none' }, t);
-    else tl.to(this.el, { opacity: 0, y: -12, duration: 0.28, ease: 'power1.in' }, t);
-    this.cue.end = t + (quick ? 0.2 : 0.28); return this;
+    const at = T(t);
+    if (quick) tl.to(this.el, { opacity: 0, duration: 0.2, ease: 'none' }, at);
+    else tl.to(this.el, { opacity: 0, y: -12, duration: 0.28, ease: 'power1.in' }, at);
+    this.cue.end = at + (quick ? 0.2 : 0.28); return this;
   };
   Caption.prototype.count = function (t, text) {
-    if (!this.shown) { tl.to(this.cnt, { height: 'auto', marginTop: 18, paddingTop: 8, paddingBottom: 8, opacity: 1, duration: 0.28, ease: 'power2.out' }, t); this.shown = true; }
-    tl.set(this.val, { textContent: text }, t);
-    tl.fromTo(this.cnt, { scale: 1.1 }, { scale: 1, duration: 0.3, ease: 'back.out(3)', immediateRender: false }, t);
+    const at = T(t);
+    if (!this.shown) { tl.to(this.cnt, { height: 'auto', marginTop: 18, paddingTop: 8, paddingBottom: 8, opacity: 1, duration: 0.28, ease: 'power2.out' }, at); this.shown = true; }
+    tl.set(this.val, { textContent: text }, at);
+    tl.fromTo(this.cnt, { scale: 1.1 }, { scale: 1, duration: 0.3, ease: 'back.out(3)', immediateRender: false }, at);
     this.cue.count = text; return this;
   };
 
@@ -284,7 +314,8 @@
   }
   function tagActions(M) { for (const [id, sc] of Object.entries(M.scenes)) sc.steps.forEach((a) => { if (a.kind === 'action') a.__scene = id; }); }
 
-  window.FL = { tl, Desktop, Phone, Caption, W, H, E, FPS, cues, sfx, snap, checkAllDrawn, tagActions };
+  // at / atInv / dur: the pacing map for timeline.js's own tweens (pace() sets it, before any)
+  window.FL = { tl, Desktop, Phone, Caption, W, H, E, FPS, cues, sfx, snap, checkAllDrawn, tagActions, pace, at: T, atInv: Tinv, dur: TD };
   window.__ready = () => Promise.all(pending).then(() => document.fonts.ready).then(() => allImgs.length);
   // (a hair past 0 so the zero-duration sets placed at 0 render on the very first frame)
   window.__seek = (t) => { tl.seek(Math.max(t, 1e-4), false); return tl.time(); };
