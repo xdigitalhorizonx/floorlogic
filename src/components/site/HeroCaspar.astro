@@ -298,8 +298,11 @@ const appIcon = (name: string, size: number, stroke = 2, cls = '') =>
   .hc-pause:focus-visible { outline: 3px solid var(--dot); outline-offset: 2px; }
   .hc-pause-i { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
   .hc-pause:not([data-paused]) [data-i='play'], .hc-pause[data-paused] [data-i='pause'] { visibility: hidden; }
-  .hc-tabs { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); align-items: end; height: 54px; padding: 0 4px 8px; background: #fff; border-top: 1px solid #e5e7eb;
+  /* The tab bar sits above the home indicator, as on an iPhone (the app pads it by
+     safe-area-inset-bottom), so the end labels clear the screen's rounded corners. */
+  .hc-tabs { flex: none; position: relative; display: grid; grid-template-columns: repeat(5, 1fr); align-items: end; height: 70px; padding: 0 6px 24px; background: #fff; border-top: 1px solid #e5e7eb;
     font: 600 8.5px/1 var(--font-app); color: #5f6672; text-align: center; }
+  .hc-tabs::after { content: ''; position: absolute; left: 50%; bottom: 8px; width: 96px; height: 4px; margin-left: -48px; border-radius: 2px; background: #111827; }
   .hc-tabs > span { position: relative; display: grid; justify-items: center; gap: 3px; }
   .hc-tabs > span.on { color: #0068bd; }
   .hc-tab-l { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
