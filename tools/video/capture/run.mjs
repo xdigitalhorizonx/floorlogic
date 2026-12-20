@@ -693,9 +693,9 @@ async function thread330Dec18() {
   rec.note({ story: `thread ${E3.quote}: approved ${TM.approved}, converted ${TM.converted}, deposit ${TM.deposit}, ordered ${TM.ordered} (${X3.day})`, pos: got });
   return { jobId: job.id, invoiceId: inv.id };
 }
-// Dec 19–28, before the payment scene (rows, as Chuck's PO receipt is): WO-330 booked for Ruben
-// (Dec 24–25), its POs in, installed; IN-330 ticked Final and paid in full by check — the work
-// order reads Ready to be Paid; the strips and Ruben's labor costed (his labor unpaid until payday).
+// Dec 18–28, before the payment scene (rows, as Chuck's PO receipt is): WO-330 booked for Tanner
+// (Dec 22–23), its POs in, installed; IN-330 ticked Final and paid in full by check — the work
+// order reads Ready to be Paid; the strips and Tanner's labor costed (his labor unpaid until payday).
 async function thread330Later() {
   const T = rec.manifest.thread330, LT = X3.later;
   await story(`${E3.workOrder}: ${LT.from}–${LT.to} — booked ${LT.job.scheduled_date} (${LT.job.duration_days} days), POs in ${LT.received}, installed, ${E3.invoice} paid in full: ${LT.job.status}`, async (p) => {
@@ -912,10 +912,10 @@ async function sceneCost() {
     const jc = (await db(p, 'job_costs')).filter((c) => c.job_id !== jobId);
     await dbWrite(p, 'job_costs', jc.concat(costs));
   });
-  // Off camera, the same morning (X3.times.payout, before the costing): Ruben is paid for WO-330 too
+  // Off camera, the same morning (X3.times.payout, before the costing): Tanner is paid for WO-330
   // and the office marks WO-330 Paid (rows). Its rep's commission is still to pay.
   const T330 = rec.manifest.thread330, PO3 = X3.payout;
-  await story(`${E3.workOrder}: Ruben paid out, the job marked Paid (${PO3.day} ${X3.times.payout})`, async (p) => {
+  await story(`${E3.workOrder}: the installer paid out, the job marked Paid (${PO3.day} ${X3.times.payout})`, async (p) => {
     const jobs = await db(p, 'jobs');
     await dbWrite(p, 'jobs', jobs.map((x) => (x.id !== T330.jobId ? x : { ...x, ...PO3.job })));
     const jc = (await db(p, 'job_costs')).filter((c) => c.job_id !== T330.jobId);

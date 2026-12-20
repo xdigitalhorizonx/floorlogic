@@ -446,8 +446,8 @@ const depositPayment: Payment = {
   amount: depositDue.dueNow, method: CARD, date: D(1), note: 'Deposit — paid on the live invoice',
   processingFee: paymentFee({ amount: depositDue.dueNow, method: CARD }),
 };
-const finalDue = computeDueNow({ ...dueRow, payments: [depositPayment], final_invoice: true }, demoNowMs(D(9)));
-const finalPayment: Payment = { amount: finalDue.dueNow, method: 'Check', date: D(9), note: 'Check 2318 — balance' };
+const finalDue = computeDueNow({ ...dueRow, payments: [depositPayment], final_invoice: true }, demoNowMs(D(11)));
+const finalPayment: Payment = { amount: finalDue.dueNow, method: 'Check', date: D(11), note: 'Check 1047 — balance' };
 const payments = [depositPayment, finalPayment];
 
 const invoiceView = (paid: number, finalInvoice: boolean, at: ISODate) =>
@@ -466,21 +466,21 @@ const invoice = {
   dueNow: [
     { at: 'Approved', date: D(1), due: depositDue, view: invoiceView(0, false, D(1)), status: invoiceStatus(inv.total, []) },
     { at: 'Deposit paid', date: D(1), due: computeDueNow({ ...dueRow, payments: [depositPayment] }, demoNowMs(D(1))), view: invoiceView(depositPayment.amount, false, D(1)), status: invoiceStatus(inv.total, [depositPayment]) },
-    { at: 'Marked final', date: D(8), due: computeDueNow({ ...dueRow, payments: [depositPayment], final_invoice: true }, demoNowMs(D(8))), view: invoiceView(depositPayment.amount, true, D(8)), status: invoiceStatus(inv.total, [depositPayment]) },
-    { at: 'Paid in full', date: D(9), due: computeDueNow({ ...dueRow, payments, final_invoice: true }, demoNowMs(D(9))), view: invoiceView(depositPayment.amount + finalPayment.amount, true, D(9)), status: invoiceStatus(inv.total, payments) },
+    { at: 'Marked final', date: D(6), due: computeDueNow({ ...dueRow, payments: [depositPayment], final_invoice: true }, demoNowMs(D(6))), view: invoiceView(depositPayment.amount, true, D(6)), status: invoiceStatus(inv.total, [depositPayment]) },
+    { at: 'Paid in full', date: D(11), due: computeDueNow({ ...dueRow, payments, final_invoice: true }, demoNowMs(D(11))), view: invoiceView(depositPayment.amount + finalPayment.amount, true, D(11)), status: invoiceStatus(inv.total, payments) },
   ],
 };
 
 // ---- work order WO-330: every stage, driven by the app's transitions ----
-const INSTALL_DATE = D(7);
-const INSTALL_END = D(8);
+const INSTALL_DATE = D(5);
+const INSTALL_END = D(6);
 const woEvents: Array<{ date: ISODate; event: WoEvent; note: string }> = [
   { date: D(1), event: { type: 'materialsOrdered', allOrdered: true, scheduledDate: null }, note: 'JPO-1193…JPO-1196 marked ordered' },
-  { date: D(2), event: { type: 'schedule', date: INSTALL_DATE, end: INSTALL_END, installer: 'ct-ins-1' }, note: 'Install booked with Ruben Ortiz, 2 days' },
-  { date: D(7), event: { type: 'start' }, note: 'Crew on site' },
-  { date: D(9), event: { type: 'complete', anyInvoicePaid: false }, note: 'Install ended — moved to Final Invoice' },
-  { date: D(9), event: { type: 'invoicePaid' }, note: 'Balance paid by check' },
-  { date: D(12), event: { type: 'markPaid' }, note: 'Ruben Ortiz paid out' },
+  { date: D(1), event: { type: 'schedule', date: INSTALL_DATE, end: INSTALL_END, installer: 'ct-ins-2' }, note: 'Install booked with Tanner Cole, 2 days' },
+  { date: D(5), event: { type: 'start' }, note: 'Crew on site' },
+  { date: D(7), event: { type: 'complete', anyInvoicePaid: false }, note: 'Install ended — moved to Final Invoice' },
+  { date: D(11), event: { type: 'invoicePaid' }, note: 'Balance paid by check' },
+  { date: D(12), event: { type: 'markPaid' }, note: 'Tanner Cole paid out' },
 ];
 const woHistory: Array<{ status: WoStatus; label: string; date: ISODate; note: string }> = [
   { status: 'order_materials', label: WO_LABELS.order_materials, date: D(1), note: approval.toast },
@@ -502,7 +502,7 @@ const workOrder = {
   customerName: quote.customerName,
   city: quote.siteCity,
   salesRepId: quote.salesRepId,
-  installerId: 'ct-ins-1',
+  installerId: 'ct-ins-2',
   scheduledDate: INSTALL_DATE,
   scheduledEndDate: INSTALL_END,
   createdAt: approval.workOrder.createdAt,
@@ -520,7 +520,7 @@ const padLine = woMaterials.find((m) => m.matNum === 'ACC-PAD8')!;
 const BASE_STICKS = 12; // base ships in 16 ft lengths: 12 × 16 = 192 LF for a 180 LF run
 const po = (number: string, vendor: string, p: Product, qty: number, note: string, freight = 0) => ({
   id: number.toLowerCase(), number, jobNumber: workOrder.number, vendor, productName: p.name, matNum: p.matNum, uom: p.costUOM, qty,
-  cost: p.companyCost, totalCost: round2(qty * p.companyCost), freight, status: 'received' as const, orderedAt: D(1), receivedAt: D(5), note,
+  cost: p.companyCost, totalCost: round2(qty * p.companyCost), freight, status: 'received' as const, orderedAt: D(1), receivedAt: D(4), note,
 });
 const pos = [
   po('JPO-1193', better.vendor, better, Number(betterLine.quantity), cartonHint(betterLine)?.text ?? ''),
@@ -532,11 +532,11 @@ const transitionStrips = supplies[0];
 const costEntries: Array<JobCostEntry & { date: ISODate; vendor?: string; contractorId?: string; contractorName?: string; method?: string; paidDate?: ISODate }> = [
   {
     number: 'JC-015', kind: 'supply', category: 'Supplies', description: transitionStrips.name, quantity: 3, unitCost: transitionStrips.unitCost,
-    amount: round2(3 * transitionStrips.unitCost), paid: true, date: D(7), method: 'Card',
+    amount: round2(3 * transitionStrips.unitCost), paid: true, date: D(5), method: 'Card',
   },
   {
     number: 'JC-016', kind: 'contractor', category: 'Labor', description: 'Install — LVP, base + 13 stair steps (2 days)', amount: 1690, paid: true,
-    date: D(8), paidDate: D(12), contractorId: 'ct-ins-1', contractorName: 'Ruben Ortiz', method: 'Check',
+    date: D(6), paidDate: D(12), contractorId: 'ct-ins-2', contractorName: 'Tanner Cole', method: 'Check',
   },
 ];
 const marisol = reps.find((r) => r.id === quote.salesRepId)!;

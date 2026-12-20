@@ -104,8 +104,8 @@ Dec 18 the customer approves it on its link at 7:40 (the stand-in's `approve_quo
 q.html calls it: Summit XL Rigid Core — Smoked Hickory + Stairs — carpet), the office converts it at
 8:05 (WO-330 / IN-330, LD-056 → customer with a "Home" site), the deposit lands at 8:20, and at 8:50
 Order Materials orders its four lines (the app numbers them JPO-1193…1196) — so at 9:20 Chuck's
-PO is JPO-1197, as on the site. Its receipt, the Dec 24–25 install, the final payment (Dec 28) and
-Ruben's payout + Mark Paid (Tue Dec 29, 9:30) are written from the dataset. Every value is checked
+PO is JPO-1197, as on the site. Its receipt, the Dec 22–23 install (Tanner Cole), the final payment (Dec 28) and
+Tanner's payout + Mark Paid (Tue Dec 29, 9:30) are written from the dataset. Every value is checked
 (PASS `thread:` lines); WO-330 is a row of the costing list on camera.
 
 How it is built:

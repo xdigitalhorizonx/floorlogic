@@ -2831,7 +2831,7 @@
     "versions": [],
     "duration_days": 2,
     "hide_labor": false,
-    "scheduled_date": "2026-12-21",
+    "scheduled_date": "2026-12-28",
     "crew": "ct-ins-1",
     "materials_ordered_at": "2026-12-09T09:15:00-08:00",
     "materials_eta": "2026-12-14",
@@ -3249,7 +3249,7 @@
     "sales_rep_id": "ct-rep-1",
     "sales_rep_name": "Dale Whitaker",
     "sales_rep_email": "dale@pinyon.test",
-    "scheduled_date": "2026-12-22",
+    "scheduled_date": "2026-12-21",
     "crew": "ct-ins-2",
     "created_at": "2026-12-16T14:00:00-08:00"
    }
@@ -3797,7 +3797,7 @@
     ],
     "down_payment_pct": 50,
     "final_invoice": false,
-    "due_date": "2026-12-22",
+    "due_date": "2026-12-29",
     "line_items": [],
     "line_items_header": "Materials & Labor",
     "enabled_terms": [],
@@ -4688,7 +4688,7 @@
    {
     "id": "ce-3",
     "title": "Install — Ellsworth (WO-322) day 1",
-    "date": "2026-12-21",
+    "date": "2026-12-28",
     "start_time": "08:00",
     "end_time": "16:00",
     "location": "Reno, NV",
@@ -4701,7 +4701,7 @@
    {
     "id": "ce-4",
     "title": "Install — Ellsworth (WO-322) day 2",
-    "date": "2026-12-22",
+    "date": "2026-12-29",
     "start_time": "08:00",
     "end_time": "16:00",
     "location": "Reno, NV",
@@ -4740,7 +4740,7 @@
    {
     "id": "ce-7",
     "title": "Carpet — Silver Sage 4C (WO-327)",
-    "date": "2026-12-22",
+    "date": "2026-12-21",
     "start_time": "08:00",
     "end_time": "14:00",
     "location": "Reno, NV",
@@ -5561,16 +5561,16 @@
     ]
    },
    "later": {
-    "from": "2026-12-19",
+    "from": "2026-12-18",
     "to": "2026-12-28",
-    "received": "2026-12-22",
+    "received": "2026-12-21",
     "job": {
      "status": "ready_to_be_paid",
-     "scheduled_date": "2026-12-24",
-     "crew": "ct-ins-1",
+     "scheduled_date": "2026-12-22",
+     "crew": "ct-ins-2",
      "duration_days": 2,
-     "started_at": "2026-12-24",
-     "completed_at": "2026-12-25"
+     "started_at": "2026-12-22",
+     "completed_at": "2026-12-23"
     },
     "invoice": {
      "final_invoice": true,
@@ -5586,9 +5586,9 @@
       {
        "id": "ip-330-2",
        "amount": 4312.35,
-       "date": "2026-12-26",
+       "date": "2026-12-28",
        "method": "Check",
-       "note": "Check 2318 — balance"
+       "note": "Check 1047 — balance"
       }
      ],
      "amount_paid": 8624.7,
@@ -5609,15 +5609,15 @@
       "unit_cost": 14.5,
       "amount": 43.5,
       "paid": true,
-      "paid_date": "2026-12-24",
+      "paid_date": "2026-12-22",
       "method": "Card",
       "check_number": "",
       "notes": "",
       "file_id": null,
       "status": "active",
       "created_by_name": "Dale Whitaker",
-      "cost_date": "2026-12-24",
-      "created_at": "2026-12-24T16:00:00-08:00"
+      "cost_date": "2026-12-22",
+      "created_at": "2026-12-22T16:00:00-08:00"
      },
      {
       "id": "jc-16",
@@ -5627,8 +5627,8 @@
       "category": "Labor",
       "description": "Install — LVP, base + 13 stair steps (2 days)",
       "vendor": "",
-      "contractor_id": "ct-ins-1",
-      "contractor_name": "Ruben Ortiz",
+      "contractor_id": "ct-ins-2",
+      "contractor_name": "Tanner Cole",
       "quantity": 1,
       "unit_cost": 1690,
       "amount": 1690,
@@ -5640,8 +5640,8 @@
       "file_id": null,
       "status": "active",
       "created_by_name": "Dale Whitaker",
-      "cost_date": "2026-12-25",
-      "created_at": "2026-12-25T16:00:00-08:00"
+      "cost_date": "2026-12-23",
+      "created_at": "2026-12-23T16:00:00-08:00"
      }
     ]
    },
@@ -5666,15 +5666,15 @@
       "unit_cost": 14.5,
       "amount": 43.5,
       "paid": true,
-      "paid_date": "2026-12-24",
+      "paid_date": "2026-12-22",
       "method": "Card",
       "check_number": "",
       "notes": "",
       "file_id": null,
       "status": "active",
       "created_by_name": "Dale Whitaker",
-      "cost_date": "2026-12-24",
-      "created_at": "2026-12-24T16:00:00-08:00"
+      "cost_date": "2026-12-22",
+      "created_at": "2026-12-22T16:00:00-08:00"
      },
      {
       "id": "jc-16",
@@ -5684,8 +5684,8 @@
       "category": "Labor",
       "description": "Install — LVP, base + 13 stair steps (2 days)",
       "vendor": "",
-      "contractor_id": "ct-ins-1",
-      "contractor_name": "Ruben Ortiz",
+      "contractor_id": "ct-ins-2",
+      "contractor_name": "Tanner Cole",
       "quantity": 1,
       "unit_cost": 1690,
       "amount": 1690,
@@ -5697,8 +5697,8 @@
       "file_id": null,
       "status": "active",
       "created_by_name": "Dale Whitaker",
-      "cost_date": "2026-12-25",
-      "created_at": "2026-12-25T16:00:00-08:00"
+      "cost_date": "2026-12-23",
+      "created_at": "2026-12-23T16:00:00-08:00"
      }
     ]
    },

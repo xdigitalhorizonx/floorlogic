@@ -179,7 +179,7 @@ function buildWorld({ taxRate, taxCounty }) {
     { n: 322, cu: 'cu-9', site: 'Ellsworth residence, Reno, NV', rep: 'ct-rep-1', type: 'Residential — LVP', name: 'Main level', desc: 'Summit LVP through the main level: great room, kitchen, hall. Demo existing carpet, haul away.',
       mats: [M('p-lvp-good', area('p-lvp-good', 1650)), M('p-base-325', 420)], labs: [LB('l-lvp-install', 1650), LB('l-demo-carpet', 1650)],
       created: -12, sent: -11, approved: -9, terms: L.DEFAULT_PAYMENT_TERMS[5],
-      wo: { status: 'scheduled', scheduled: 4, days: 2, crew: 'ct-ins-1', ordered: -8, eta: -3 },
+      wo: { status: 'scheduled', scheduled: 11, days: 2, crew: 'ct-ins-1', ordered: -8, eta: -3 },
       inv: { pays: [['ip-322-1', 'half', -9, ONLINE, 'Deposit — paid on the live invoice']] } },
     { n: 323, cu: 'cu-11', site: 'Sage Creek, Lot 14, Sparks, NV', rep: 'ct-rep-2', type: 'New construction — LVP', name: 'Lot 14', desc: 'Lot 14 flooring package: Summit LVP through the lower level, new base throughout.',
       mats: [M('p-lvp-good', area('p-lvp-good', 1830)), M('p-base-325', 360)], labs: [LB('l-lvp-install', 1830)],
@@ -273,7 +273,7 @@ function buildWorld({ taxRate, taxCounty }) {
   manual(326, 'cu-13', 'ct-rep-1', 'Residential — Repair', 'Hall carpet repair', 'Restretch the hall carpet and patch the doorway seam.',
     [], [custom('Carpet repair & restretch', 'Each', 1, 210, 385)], { status: 'ready_to_schedule', created: -2, site: 'Marchand residence, Reno, NV' });
   manual(327, 'cu-17', 'ct-rep-1', 'Multi-family — Carpet', 'Unit 4C turnover', 'Unit 4C turnover: carpet and pad throughout.',
-    [M('p-carpet-sandbar', 58), M('p-pad-8lb', 58)], [LB('l-carpet-pad', 58)], { status: 'scheduled', scheduled: 5, crew: 'ct-ins-2', days: 1, created: -1, site: 'Silver Sage Apartments, Unit 4C, Reno, NV' });
+    [M('p-carpet-sandbar', 58), M('p-pad-8lb', 58)], [LB('l-carpet-pad', 58)], { status: 'scheduled', scheduled: 4, crew: 'ct-ins-2', days: 1, created: -1, site: 'Silver Sage Apartments, Unit 4C, Reno, NV' });
 
   // --------------------------------------------------------- purchase orders --
   const job = Object.fromEntries(jobs.map((j) => [j.id, j]));
@@ -362,11 +362,11 @@ function buildWorld({ taxRate, taxCounty }) {
   const calendar_events = [
     ce(1, 'Carpet — Silver Sage 2A (WO-325)', 0, '08:00', '12:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-325'),
     ce(2, 'Night install — Juniper Hill Café (WO-321)', 0, '17:00', '23:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-321'),
-    ce(3, 'Install — Ellsworth (WO-322) day 1', 4, '08:00', '16:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-322'),
-    ce(4, 'Install — Ellsworth (WO-322) day 2', 5, '08:00', '16:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-322'),
+    ce(3, 'Install — Ellsworth (WO-322) day 1', 11, '08:00', '16:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-322'),
+    ce(4, 'Install — Ellsworth (WO-322) day 2', 12, '08:00', '16:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-322'),
     ce(5, 'Final walkthrough — Juniper Hill Café', 1, '15:00', '15:30', 'Reno, NV', 'green', 'event', 'job', 'wo-321'),
     ce(6, 'Delivery — JPO-1191 (Sage Creek lot 14)', 5, '09:00', '10:00', 'Warehouse dock', 'purple', 'event', 'job', 'wo-323'),
-    ce(7, 'Carpet — Silver Sage 4C (WO-327)', 5, '08:00', '14:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-327'),
+    ce(7, 'Carpet — Silver Sage 4C (WO-327)', 4, '08:00', '14:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-327'),
   ];
   const notes = [
     { id: 'nt-1', title: 'Ruben off Friday', body: "No installs for Ruben's crew Friday; plan around it.", author_name: S.reps[0].name, color: 'amber', pinned: true, sort_order: 1, done: false, created_at: at(D(-2), '08:30') },
@@ -667,10 +667,10 @@ export function buildFixture() {
   // in Order Materials. The rest are rows, as Chuck's off-camera steps are:
   //   sent     QT-330 measured and sent (Thu Dec 17: the dataset's quantities)
   //   deposit  the 50% deposit by card (Fri Dec 18)
-  //   later    Dec 19–26, written before the payment scene: booked for Ruben (Dec 24–25), the POs
+  //   later    Dec 18–28, written before the payment scene: booked for Tanner (Dec 22–23), the POs
   //            in, installed, ticked Final, the balance by check — Ready to be Paid; the strips
-  //            and Ruben's labor costed (unpaid until payday)
-  //   payout   Tue Dec 29 before the costing scene: Ruben paid out for WO-330, which is marked Paid
+  //            and Tanner's labor costed (unpaid until payday)
+  //   payout   Tue Dec 29 before the costing scene: Tanner paid out for WO-330, which is marked Paid
   // Film-only times of day (the dataset has the days): listed in the hand-off report.
   const FILM330 = { sent: '16:40', approved: '07:40', converted: '08:05', deposit: '08:20', ordered: '08:50', payout: '09:30' };
   {
@@ -686,7 +686,7 @@ export function buildFixture() {
     need(T.jobCosts.pos.every((p) => p.receivedAt === received) && received <= C.dates.balance, 'the POs do not all come in before the payment scene');
     const [dep, bal] = I.payments;
     need(I.payments.length === 2 && bal.date <= C.dates.balance && hist('ready_to_be_paid') <= C.dates.balance, 'IN-330 is not paid in full by the payment scene');
-    need(hist('paid') === C.dates.payout && FILM330.payout < FILM.costClock, 'Ruben\'s WO-330 payout is not on the costing scene\'s day, before it');
+    need(hist('paid') === C.dates.payout && FILM330.payout < FILM.costClock, 'the installer\'s WO-330 payout is not on the costing scene\'s day, before it');
     need(T.jobCosts.entries.every((e) => e.date <= C.dates.balance), 'a WO-330 cost lands after the payment scene');
     const draft = quotes.find((x) => x.id === Q.id);
     need(draft && draft.lead_id === T.lead.id, 'QT-330 (a lead\'s quote) is missing from the starting tables');
@@ -706,7 +706,7 @@ export function buildFixture() {
     const picks = [...Object.entries(Q.selection.pickOne).map(([i, k]) => Q.sections[i].materials[Number(k.split('-')[1])].name), ...Q.selection.optional.map((i) => Q.sections[i].title)];
     const payRow = (p, id) => ({ id, amount: p.amount, date: p.date, method: p.method, note: p.note, ...(p.processingFee ? { processingFee: p.processingFee } : {}) });
     const paysLater = [payRow(dep, 'ip-330-1'), payRow(bal, 'ip-330-2')];
-    // Job costs as they stand at the end of a day (Ruben's labor is recorded Dec 25, paid payday).
+    // Job costs as they stand at the end of a day (Tanner's labor is recorded Dec 23, paid payday).
     const costsAt = (day) => T.jobCosts.entries.map((e) => {
       const paid = !!e.paid && (e.paidDate || e.date) <= day;
       return {
