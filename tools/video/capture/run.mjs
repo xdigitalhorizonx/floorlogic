@@ -1,5 +1,5 @@
 // Film the CURRENT FloorLogic app (app-export/: demo origin/main index.html / q.html) offline,
-// scene by scene, for the ~45 s site video. The story is the site's Chuck Miller / QT-5981
+// scene by scene, for the ~53 s site video. The story is the site's Chuck Miller / QT-5981
 // chain (src/data/sample-data.ts `chain`, exported into harness/fixture.json):
 //   leads    Thu Dec 17, early: LD-101 Chuck Miller is the newest New lead; booking the site
 //            survey in its side panel moves it to Site Survey Scheduled by itself
@@ -9,6 +9,10 @@
 //   wo       Fri Dec 18: Order Materials → Ready to Schedule → Schedule Install (Dec 22–23, Ruben Ortiz)
 //   pay      Mon Dec 28: IN-5981 → Take Payment → Check #2318 → Paid in Full
 //   cost     Tue Dec 29: Job Costing for WO-5981
+// Off camera the dataset's other thread runs through the same app first: QT-330 (the Prasads,
+// LD-056) is approved on its customer link, converted, and its four materials ordered on Fri
+// Dec 18 before Chuck's (so the app numbers Chuck's PO JPO-1197, as the site does); its install,
+// final payment and payout are written from the dataset; WO-330 is a row of the costing list.
 //
 //   node capture/run.mjs [--scenes=leads,quote,...] [--dpr=2]   (scenes run in story order)
 // Every click / tap / keystroke is a real input event in the real app. Between scenes, rows for
@@ -591,9 +595,126 @@ async function proveQuoteTimes(page) {
   check('proof popovers closed', await page.evaluate(() => !document.getElementById('doc-act-pop') && !document.getElementById('_hdrSettingsMenu')));
 }
 
+// ------------------------------------------------------------- the QT-330 thread (off camera)
+// The dataset's other job runs beside Chuck's (export-fixture.mjs: story.thread330): Dev & Anjali
+// Prasad's QT-330 → WO-330 / IN-330 → JPO-1193…1196. Its Fri Dec 18 comes before the office orders
+// Chuck's materials (FILM.ordersClock), so the app numbers Chuck's PO JPO-1197, as the dataset
+// does. The app makes the thread's documents itself: the customer page's approval call (the same
+// RPC q.html sends: Smoked Hickory + the stairs), the builder's Create WO & Invoice and the Order
+// Materials window, each at its film-only time (thread330.times). The rest are rows, as Chuck's
+// off-camera steps are. Nothing here is filmed: no still, no recorded action (page.click, not
+// click()), no sound.
+const X3 = FX.story.thread330, E3 = X3.expect;
+const T3 = (hm) => PT(X3.day, hm);
+const lineRows = (j) => ({
+  mats: (j.materials || []).filter((m) => !m.isBundle && (m.item || m.productName)).map((m) => [m.item || m.productName, Number(m.quantity)]),
+  labs: (j.labors || []).map((l) => [l.name, Number(l.quantity)]),
+});
+async function thread330Dec18() {
+  const TM = X3.times;
+  // Thu Dec 17, after Chuck's conversion: Marisol measured QT-330 and sent it (rows).
+  await story(`${E3.quote} measured and sent (${CLK.day0} ${TM.sent})`, async (p) => {
+    const rows = await db(p, 'quotes');
+    if (!rows.some((q) => q.id === X3.sent.id)) throw new Error(`${E3.quote} is not in the starting tables`);
+    await dbWrite(p, 'quotes', rows.map((q) => (q.id === X3.sent.id ? X3.sent : q)));
+  });
+  // Fri Dec 18, 7:40: the Prasads approve on the customer page — its approval call, with their picks.
+  await deskPage(T3(TM.approved));
+  await story(`${E3.customer} approve ${E3.quote} online: ${X3.approval.picks.join(' + ')} (${X3.day} ${TM.approved})`, async (p) => {
+    const r = await p.evaluate(async (a) => { const { data, error } = await window.supabase.createClient(location.origin, 'film-store').rpc('approve_quote_by_token', a); return { data, error: error ? String(error.message || error) : null }; }, { token: X3.approval.token, options: X3.approval.options });
+    if (r.error || !r.data) throw new Error(`${E3.quote}: the approval call failed: ${r.error || 'no quote for the token'}`);
+    const q = (await db(p, 'quotes')).find((x) => x.id === X3.sent.id);
+    check(`thread: ${E3.quote} approved at ${TM.approved} with ${X3.approval.picks.join(' + ')}`, q.status === 'approved' && Math.abs(Date.parse(q.approved_at) - T3(TM.approved)) < 120000 && JSON.stringify(q.selected_options) === JSON.stringify(X3.approval.options), `${q.status} ${q.approved_at} ${JSON.stringify(q.selected_options)}`);
+  });
+  // 8:05: the office turns the approval into WO-330 + IN-330 in the builder (the app also makes
+  // the lead a customer).
+  let page = await deskPage(T3(TM.converted));
+  await openApp(page, `quote-builder?editId=${X3.sent.id}`);
+  await scrollContentTo(page, 0);
+  await page.click('#convert-approved-quote');
+  await page.waitForSelector('#confirm-convert-quote', { visible: true, timeout: 5000 });
+  await settle(page, 300);
+  await page.click('#confirm-convert-quote');
+  await page.waitForFunction((n) => (data.jobs || []).some((j) => j.number === n), { timeout: 10000 }, E3.workOrder);
+  await settle(page, 600);
+  const toast = await toastText(page);
+  await flush(page);
+  check(`thread: convert toast = dataset ("${E3.approvalToast}")`, toast.includes(E3.approvalToast), toast);
+  const job = (await db(page, 'jobs')).find((j) => j.number === E3.workOrder);
+  const inv = (await db(page, 'invoices')).find((i) => i.number === E3.invoice);
+  if (!job || !inv) throw new Error(`thread: the conversion did not make ${E3.workOrder} / ${E3.invoice}`);
+  const M3 = E3.invoiceMoney;
+  check(`thread: ${E3.invoice} = dataset (${money(M3.subtotal)} + ${money(M3.tax)} = ${money(M3.total)})`, Math.abs(inv.subtotal - M3.subtotal) < 0.005 && Math.abs(inv.tax - M3.tax) < 0.005 && Math.abs(inv.total - M3.total) < 0.005, `${inv.subtotal} + ${inv.tax} = ${inv.total}`);
+  const rows = lineRows(job);
+  check(`thread: ${E3.workOrder} lines = dataset (the picked floor, the stairs)`, JSON.stringify(rows.mats) === JSON.stringify(E3.woMaterials.map((m) => [m.name, m.qty])) && JSON.stringify(rows.labs) === JSON.stringify(E3.woLabors.map((l) => [l.name, l.qty])), JSON.stringify(rows));
+  check(`thread: ${E3.workOrder} waits in Order Materials`, job.status === 'order_materials', job.status);
+  const cu = (await db(page, 'customers')).find((c) => c.id === job.customer_id);
+  check(`thread: ${E3.lead} became customer ${E3.customer} with a "${E3.property}" site`, cu && cu.name === E3.customer && (cu.properties || []).some((p) => (p.label || p.name) === E3.property), cu && `${cu.name} ${JSON.stringify((cu.properties || []).map((p) => p.label || p.name))}`);
+  check(`thread: ${E3.lead} is no longer a lead`, !(await db(page, 'leads')).some((l) => l.number === E3.lead), '');
+  // 8:20: the 50% deposit, paid online by card (rows).
+  await story(`${E3.invoice}: deposit paid online by card (${X3.day} ${TM.deposit})`, async (p) => {
+    const all = await db(p, 'invoices');
+    await dbWrite(p, 'invoices', all.map((i) => (i.id !== inv.id ? i : { ...i, payments: [X3.deposit.payment], amount_paid: X3.deposit.amount_paid, status: X3.deposit.status })));
+  });
+  // 8:50: Order Materials on WO-330 — the office types each line's quantity and freight (the base
+  // in whole 16 ft sticks, the supplier's freight on it), selects all, Finish.
+  page = await deskPage(T3(TM.ordered));
+  await openApp(page, `job-detail/${job.id}`);
+  await page.click('button[onclick^="openOrderMaterialsModal"]');
+  await page.waitForSelector('#modal-overlay.active', { timeout: 5000 });
+  await settle(page, 300);
+  const omLines = () => page.evaluate(() => ((window._omState || {}).lines || []).map((l, i) => ({ i, matNum: l.matNum, qty: Number(l.qty), freight: l.freight === '' ? 0 : Number(l.freight), locked: l.lockedState })));
+  const fill = async (sel, value) => {
+    await page.click(sel, { clickCount: 3 });
+    await page.keyboard.type(String(value));
+    await page.keyboard.press('Tab');                    // the box's change: the window redraws
+    await settle(page, 200);
+  };
+  for (const want of X3.order.lines) {
+    let L = (await omLines()).find((l) => l.matNum === want.matNum);
+    if (!L || L.locked) throw new Error(`thread: Order Materials has no open line for ${want.matNum}: ${JSON.stringify(await omLines())}`);
+    if (L.qty !== want.qty) await fill(`#modal input[onchange="_omUpdateLine(${L.i},'qty',+this.value)"]`, want.qty);
+    if (Number(want.freight || 0) !== L.freight) await fill(`#modal input[onchange="_omUpdateLine(${L.i},'freight',this.value)"]`, want.freight);
+    L = (await omLines()).find((l) => l.matNum === want.matNum);
+    check(`thread: Order Materials ${want.matNum} reads ${want.qty} + freight ${money(want.freight || 0)}`, L.qty === want.qty && L.freight === Number(want.freight || 0), JSON.stringify(L));
+  }
+  await page.click('#modal input[type=checkbox][onchange^="_omToggleSelectAll"]');
+  await settle(page, 250);
+  await page.click('#modal .modal-footer button.btn-primary');
+  await page.waitForFunction(() => !document.querySelector('#modal-overlay.active'), { timeout: 5000 });
+  await settle(page, 400);
+  const omToast = await toastText(page);
+  await flush(page);
+  const j2 = (await db(page, 'jobs')).find((j) => j.id === job.id);
+  check(`thread: ${E3.workOrder} ordered → ${E3.orderedStatus}`, j2.status === E3.orderedStatus, `${j2.status} · ${omToast}`);
+  const pos = (await db(page, 'job_pos')).filter((x) => x.job_id === job.id).sort((a, b) => String(a.number).localeCompare(String(b.number)));
+  const got = pos.map((x) => [x.number, x.po_number, x.mat_num, Number(x.qty), Number(x.freight || 0)]);
+  check(`thread: the app numbered ${E3.workOrder}'s POs ${E3.pos.map((x) => x.number).join(', ')} (= dataset)`, JSON.stringify(got) === JSON.stringify(E3.pos.map((x) => [x.number, x.poNumber, x.matNum, x.qty, Number(x.freight || 0)])), JSON.stringify(got));
+  rec.note({ story: `thread ${E3.quote}: approved ${TM.approved}, converted ${TM.converted}, deposit ${TM.deposit}, ordered ${TM.ordered} (${X3.day})`, pos: got });
+  return { jobId: job.id, invoiceId: inv.id };
+}
+// Dec 19–28, before the payment scene (rows, as Chuck's PO receipt is): WO-330 booked for Ruben
+// (Dec 24–25), its POs in, installed; IN-330 ticked Final and paid in full by check — the work
+// order reads Ready to be Paid; the strips and Ruben's labor costed (his labor unpaid until payday).
+async function thread330Later() {
+  const T = rec.manifest.thread330, LT = X3.later;
+  await story(`${E3.workOrder}: ${LT.from}–${LT.to} — booked ${LT.job.scheduled_date} (${LT.job.duration_days} days), POs in ${LT.received}, installed, ${E3.invoice} paid in full: ${LT.job.status}`, async (p) => {
+    const pos = await db(p, 'job_pos');
+    await dbWrite(p, 'job_pos', pos.map((x) => (x.job_id !== T.jobId ? x : { ...x, status: 'received', received_at: LT.received })));
+    const jobs = await db(p, 'jobs');
+    await dbWrite(p, 'jobs', jobs.map((x) => (x.id !== T.jobId ? x : { ...x, ...LT.job, materials: (x.materials || []).map((m) => (m.isBundle ? m : { ...m, matReceivedAt: LT.received })) })));
+    const invs = await db(p, 'invoices');
+    await dbWrite(p, 'invoices', invs.map((x) => (x.id !== T.invoiceId ? x : { ...x, ...LT.invoice })));
+    const jc = (await db(p, 'job_costs')).filter((c) => c.job_id !== T.jobId);
+    await dbWrite(p, 'job_costs', jc.concat(LT.jobCosts.map((c) => ({ ...c, job_id: T.jobId }))));
+  });
+}
+
 // ------------------------------------------------------------- scene: work order
 async function sceneWO() {
   const { jobId, invoiceId } = rec.manifest.scenes.convert;
+  // Off camera, Fri Dec 18 before 9:20: the QT-330 thread (its POs come before Chuck's).
+  rec.manifest.thread330 = await thread330Dec18();
   // Off camera, Fri Dec 18 (dataset): Chuck pays the 50% deposit on the live invoice by card.
   await story(`deposit paid online by card (${DAY.deposit})`, async (p) => {
     const rows = await db(p, 'invoices');
@@ -632,7 +753,9 @@ async function sceneWO() {
   const pos = (await db(page, 'job_pos')).filter((x) => x.job_id === jobId);
   check('Order Materials made the dataset PO', pos.length === FX.story.po.length && pos.every((x, i) => x.po_number === FX.story.po[i].poNumber && Number(x.qty) === FX.story.po[i].qty), pos.map((x) => `${x.number} ${x.po_number} ${x.mat_num} ${x.qty}`).join(', '));
   rec.note({ pos: pos.map((x) => ({ number: x.number, poNumber: x.po_number })), datasetPO: FX.story.po.map((x) => x.number) });
-  if (pos[0] && pos[0].number !== E.jpoNumber) log(`NOTE the app numbered the PO ${pos[0].number}; the dataset's is ${E.jpoNumber} (its world also orders QT-330's four POs first, which this world skips). On camera in small type: the costing page's Recorded Costs list (chapter 6).`);
+  // QT-330's four POs came first this morning (thread330Dec18): the app numbers Chuck's as the
+  // dataset does. On camera in small type: the costing page's Recorded Costs list (chapter 6).
+  check(`${E.workOrderNumber}: the app numbered its PO ${E.jpoNumber} (= dataset)`, pos.length === 1 && pos[0].number === E.jpoNumber, pos.map((x) => x.number).join(', '));
 
   // Same day (dataset: scheduled D+1): Schedule Install — start + end dates and the installer.
   await click(rec, page, 'button[onclick^="openScheduleJobModal"]', 'Schedule Install');
@@ -716,6 +839,7 @@ async function scenePay() {
   let j = (await db(page, 'jobs')).find((x) => x.id === jobId);
   check(`the app moved ${E.workOrderNumber} to Final Invoice on ${DAY.completed}`, j.status === 'final_invoice', j.status);
   rec.note({ story: `${E.invoiceNumber} ticked Final (${DAY.markedFinal}); the app moved ${E.workOrderNumber} to Final Invoice (${DAY.completed})` });
+  await thread330Later();
 
   const BC = FX.story.balanceCheck;
   rec.begin('pay', { kind: 'desktop', css: { w: DESK.width, h: DESK.height }, dpr: DESK.dpr, day: BC.date, clock: FILM.payClock, keepOut: MONEY_FIX_DOC });
@@ -788,12 +912,49 @@ async function sceneCost() {
     const jc = (await db(p, 'job_costs')).filter((c) => c.job_id !== jobId);
     await dbWrite(p, 'job_costs', jc.concat(costs));
   });
+  // Off camera, the same morning (X3.times.payout, before the costing): Ruben is paid for WO-330 too
+  // and the office marks WO-330 Paid (rows). Its rep's commission is still to pay.
+  const T330 = rec.manifest.thread330, PO3 = X3.payout;
+  await story(`${E3.workOrder}: Ruben paid out, the job marked Paid (${PO3.day} ${X3.times.payout})`, async (p) => {
+    const jobs = await db(p, 'jobs');
+    await dbWrite(p, 'jobs', jobs.map((x) => (x.id !== T330.jobId ? x : { ...x, ...PO3.job })));
+    const jc = (await db(p, 'job_costs')).filter((c) => c.job_id !== T330.jobId);
+    await dbWrite(p, 'job_costs', jc.concat(PO3.jobCosts.map((c) => ({ ...c, job_id: T330.jobId }))));
+  });
   rec.begin('cost', { kind: 'desktop', css: { w: DESK.width, h: DESK.height }, dpr: DESK.dpr, day: DAY.payout, clock: FILM.costClock });
   const page = await deskPage(PT(DAY.payout, FILM.costClock));
   await openApp(page, 'job-costing');
+  // The job table as the list shows it (header + every row's cells), for the checks below.
+  const table = await page.evaluate((num) => {
+    const cells = (tr) => [...tr.children].map((c) => c.innerText.replace(/\s+/g, ' ').trim());
+    // Each row's WO number is its own text node (the job cell glues it to "1 cost": "WO-59811 cost"
+    // in innerText), so rows are keyed by that node, and the table is the one holding `num`'s row.
+    const wo = (tr) => { const w = document.createTreeWalker(tr, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const t = n.textContent.trim(); if (/^WO-\d+$/.test(t)) return t; } return null; };
+    const tr = [...document.querySelectorAll('#content tbody tr')].find((r) => r.offsetParent && wo(r) === num);
+    const t = tr && tr.closest('table');
+    return t ? { head: cells(t.querySelector('thead tr') || t.querySelector('tr')), rows: [...t.querySelectorAll('tbody tr')].map((r) => ({ wo: wo(r), cells: cells(r) })) } : null;
+  }, E.workOrderNumber);
   // owed: the "who is owed" strip, filters: the search + filter card below it (the film frames the
   // list from just under the strip, so the shot is the job table, not the shop-wide totals).
-  await rec.still(page, 'list', { focus: await focus(page, { row: { text: E.workOrderNumber, exact: true, within: '#content', closest: 'tr' }, owed: { sel: '#jc-owed-strip' }, filters: { contains: ['Labor owed', 'Job Total is what the customer is charged'], within: '#content' } }) });
+  await rec.still(page, 'list', { table, focus: await focus(page, { row: { text: E.workOrderNumber, exact: true, within: '#content', closest: 'tr' }, row330: { text: E3.workOrder, exact: true, within: '#content', closest: 'tr' }, owed: { sel: '#jc-owed-strip' }, filters: { contains: ['Labor owed', 'Job Total is what the customer is charged'], within: '#content' } }) });
+  // WO-330's row (on camera in the list): the site's job-costing figures for WO-330. The app sums
+  // each PO at qty × cost unrounded (3,214.0675), the dataset rounds each PO to the cent first
+  // (3,214.06): a cent apart on materials, actual and variance — reported, both values logged.
+  {
+    const r = table && table.rows.find((x) => x.wo === E3.workOrder);
+    const txt = r ? r.cells.join(' | ') : '';
+    const amounts = txt.match(/\$[\d,]+\.\d\d/g) || [];                     // every dollar figure in the row
+    const has = (n) => amounts.includes(money(n));
+    const near = (n) => [-0.01, 0.01].map((d) => Math.round((n + d) * 100) / 100).find(has);
+    check(`costing list: ${E3.workOrder} is listed`, !!r, table ? JSON.stringify(table.rows.map((x) => x.wo)) : 'no costing table found');
+    for (const [k, v] of Object.entries(E3.costing)) {
+      if (has(v)) { check(`costing list: ${E3.workOrder} ${k} ${money(v)} (= dataset)`, true); continue; }
+      const n = near(v);
+      check(`costing list: ${E3.workOrder} ${k} within a cent of the dataset's ${money(v)}`, n != null, txt);
+      if (n != null) log(`NOTE ${E3.workOrder} ${k}: the app shows ${money(n)}, the dataset says ${money(v)} — the app sums each PO at qty × cost unrounded`);
+    }
+    rec.note({ row330: txt, head: table && table.head });
+  }
   const row = await page.evaluateHandle((num) => {
     const w = document.createTreeWalker(document.getElementById('content'), NodeFilter.SHOW_TEXT); let n;
     while ((n = w.nextNode())) { if (n.textContent.trim() === num && n.parentElement.offsetParent) { let el = n.parentElement; while (el && el.tagName !== 'TR' && !el.hasAttribute('onclick')) el = el.parentElement; return el; } }

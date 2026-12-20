@@ -657,6 +657,98 @@ export function buildFixture() {
     survey: { date: day0, start: FILM.surveyStart, end: FILM.surveyEnd },
   };
 
+  // ================================ the QT-330 thread, beside Chuck's (off camera) ===
+  // The dataset's other job (S.thread: LD-056 → QT-330 → WO-330 / IN-330 → JPO-1193…1196) runs
+  // next to Chuck's, off camera. Its Fri Dec 18 comes before the office orders Chuck's materials
+  // (FILM.ordersClock), so the app numbers Chuck's PO JPO-1197, as the dataset does. The app makes
+  // the thread's documents itself, as it makes Chuck's (capture/run.mjs: thread330Dec18): the
+  // Prasads approve QT-330 online (the customer page's approval call: Better + the stairs), the
+  // office converts it in the builder (WO-330, IN-330, the lead a customer) and orders its lines
+  // in Order Materials. The rest are rows, as Chuck's off-camera steps are:
+  //   sent     QT-330 measured and sent (Thu Dec 17: the dataset's quantities)
+  //   deposit  the 50% deposit by card (Fri Dec 18)
+  //   later    Dec 19–26, written before the payment scene: booked for Ruben (Dec 24–25), the POs
+  //            in, installed, ticked Final, the balance by check — Ready to be Paid; the strips
+  //            and Ruben's labor costed (unpaid until payday)
+  //   payout   Tue Dec 29 before the costing scene: Ruben paid out for WO-330, which is marked Paid
+  // Film-only times of day (the dataset has the days): listed in the hand-off report.
+  const FILM330 = { sent: '16:40', approved: '07:40', converted: '08:05', deposit: '08:20', ordered: '08:50', payout: '09:30' };
+  {
+    const d1 = D(1), W = T.workOrder, Q = T.quote, I = T.invoice, F = T.jobCosts.finance;
+    const hist = (st) => { const h = W.history.find((x) => x.status === st); if (!h) throw new Error(`thread330: WO-330 never reaches ${st}`); return h.date; };
+    const need = (ok, why) => { if (!ok) throw new Error('thread330: ' + why); };
+    need(Q.sentAt === day0, `QT-330 is sent ${Q.sentAt}, the film sends it on ${day0}`);
+    need(Q.approvedAt === d1 && T.approval.date === d1 && I.payments[0].date === d1 && hist('ready_to_schedule') === d1 && T.jobCosts.pos.every((p) => p.orderedAt === d1),
+      'the dataset no longer approves, pays the deposit and orders on Dec 18');
+    need(C.dates.ordered === d1 && FILM330.approved < FILM330.converted && FILM330.converted < FILM330.deposit && FILM330.deposit < FILM330.ordered && FILM330.ordered < FILM.ordersClock,
+      'its Dec 18 must come before Chuck\'s order (FILM.ordersClock)');
+    const received = T.jobCosts.pos[0].receivedAt;
+    need(T.jobCosts.pos.every((p) => p.receivedAt === received) && received <= C.dates.balance, 'the POs do not all come in before the payment scene');
+    const [dep, bal] = I.payments;
+    need(I.payments.length === 2 && bal.date <= C.dates.balance && hist('ready_to_be_paid') <= C.dates.balance, 'IN-330 is not paid in full by the payment scene');
+    need(hist('paid') === C.dates.payout && FILM330.payout < FILM.costClock, 'Ruben\'s WO-330 payout is not on the costing scene\'s day, before it');
+    need(T.jobCosts.entries.every((e) => e.date <= C.dates.balance), 'a WO-330 cost lands after the payment scene');
+    const draft = quotes.find((x) => x.id === Q.id);
+    need(draft && draft.lead_id === T.lead.id, 'QT-330 (a lead\'s quote) is missing from the starting tables');
+
+    // QT-330 as Marisol sent it: measured (the dataset's quantities), the floor a Pick One with
+    // its first row the default, the stairs optional, the totals the customer first sees.
+    const qLines = appLines(Q.sections);
+    const TS = Q.totalsAtSend;
+    const sent = { ...draft, status: 'sent', materials: qLines.materials, labors: qLines.labors, sections: appSections(Q.sections),
+      subtotal: TS.subtotal, tax: TS.tax, total: TS.total, public_token: `film-${Q.id}`, sent_at: at(day0, FILM330.sent) };
+    // What the customer page sends with the approval (q.html: optional sections, then each Pick
+    // One's row).
+    const options = [
+      ...Q.selection.optional.map((i) => ({ idx: i, title: Q.sections[i].title, mode: 'optional' })),
+      ...Object.entries(Q.selection.pickOne).map(([i, rowKey]) => ({ idx: Number(i), title: Q.sections[i].title, mode: 'mc', rowKey })),
+    ];
+    const picks = [...Object.entries(Q.selection.pickOne).map(([i, k]) => Q.sections[i].materials[Number(k.split('-')[1])].name), ...Q.selection.optional.map((i) => Q.sections[i].title)];
+    const payRow = (p, id) => ({ id, amount: p.amount, date: p.date, method: p.method, note: p.note, ...(p.processingFee ? { processingFee: p.processingFee } : {}) });
+    const paysLater = [payRow(dep, 'ip-330-1'), payRow(bal, 'ip-330-2')];
+    // Job costs as they stand at the end of a day (Ruben's labor is recorded Dec 25, paid payday).
+    const costsAt = (day) => T.jobCosts.entries.map((e) => {
+      const paid = !!e.paid && (e.paidDate || e.date) <= day;
+      return {
+        id: `jc-${Number(e.number.slice(3))}`, number: e.number, job_number: W.number, kind: e.kind, category: e.category, description: e.description,
+        vendor: e.vendor || '', contractor_id: e.contractorId || null, contractor_name: e.contractorName || '', quantity: e.quantity ?? 1, unit_cost: e.unitCost ?? e.amount, amount: e.amount,
+        paid, paid_date: paid ? (e.paidDate || e.date) : null, method: paid ? e.method || '' : '', check_number: paid ? e.checkNumber || '' : '', notes: '', file_id: null, status: 'active',
+        created_by_name: S.reps[0].name, cost_date: e.date, created_at: at(e.date, '16:00'),
+      };
+    });
+    story.thread330 = {
+      day: d1, times: FILM330,
+      sent,
+      approval: { token: sent.public_token, options, picks },
+      deposit: { payment: payRow(dep, 'ip-330-1'), amount_paid: dep.amount, status: L.invoiceStatus(I.total, [dep]) },
+      // The office's edits in the Order Materials window: the base bought in whole 16 ft sticks,
+      // the supplier's freight quote on it.
+      order: { lines: T.jobCosts.pos.map((p) => ({ matNum: p.matNum, qty: p.qty, freight: p.freight })) },
+      later: {
+        from: hist('scheduled'), to: C.dates.balance, received,
+        // completeJob (the app's sweep the morning after the install) writes the install's end as
+        // completedAt; starting a job writes the day. Both date-only, as the app stores them.
+        job: { status: hist('ready_to_be_paid') <= C.dates.balance ? 'ready_to_be_paid' : null, scheduled_date: W.scheduledDate, crew: W.installerId,
+          duration_days: Math.round((Date.parse(W.scheduledEndDate) - Date.parse(W.scheduledDate)) / 864e5) + 1, started_at: hist('in_progress'), completed_at: W.scheduledEndDate },
+        invoice: { final_invoice: true, payments: paysLater, amount_paid: L.round2(dep.amount + bal.amount), status: L.invoiceStatus(I.total, paysLater) },
+        jobCosts: costsAt(C.dates.balance),
+      },
+      payout: { day: C.dates.payout, job: { status: 'paid', paid_at: hist('paid') }, jobCosts: costsAt(C.dates.payout) },
+      expect: {
+        quote: Q.number, workOrder: W.number, invoice: I.number, customer: T.lead.name, lead: T.lead.number,
+        property: 'Home',                                       // _convertLeadToCustomer's label for a home customer's site
+        approvalToast: T.approval.toast,
+        invoiceMoney: { subtotal: I.subtotal, tax: I.tax, total: I.total },
+        woMaterials: W.materials.map((m) => ({ name: m.name, qty: m.quantity })), woLabors: W.labors.map((l) => ({ name: l.name, qty: l.quantity })),
+        pos: T.jobCosts.pos.map((p, i) => ({ number: p.number, poNumber: L.orderMaterialsLineDefaults(W.number, i, p.orderedAt).poNumber, matNum: p.matNum, qty: p.qty, freight: p.freight })),
+        orderedStatus: 'ready_to_schedule',
+        // the costing list's WO-330 row on payday (the site's job-costing figures for WO-330)
+        costing: { jobTotal: F.invTotal, estimate: L.round2(F.estimate), materials: F.matCost, labor: F.laborCost, other: F.otherCost, actual: L.round2(F.actual), variance: L.round2(F.variance), commission: L.round2(F.commission) },
+      },
+    };
+    need(story.thread330.later.job.status && story.thread330.deposit.status === 'deposit' && story.thread330.later.invoice.status === 'paid', 'the dataset\'s WO-330 / IN-330 states do not match the film\'s days');
+  }
+
   // QT-5981 as the customer receives it (the dataset's quantities, marked sent at
   // chain.times.sent, with a customer link): only the phone smoke test (harness/qsmoke.mjs)
   // uses it. The film itself measures, saves and sends the quote in the app.

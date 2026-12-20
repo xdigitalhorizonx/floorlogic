@@ -518,7 +518,7 @@
     "sales_rep_id": "ct-rep-2",
     "notes": [],
     "contacts": [],
-    "site_survey_date": "2026-12-13",
+    "site_survey_date": "2026-12-11",
     "follow_up_date": "2026-12-19",
     "created_at": "2026-12-06",
     "stage_changed_at": "2026-12-14"
@@ -1289,10 +1289,10 @@
       "_order": 0,
       "poCreated": true,
       "poOrderDate": "2026-12-05",
-      "estimatedDelivery": "2026-12-13",
+      "estimatedDelivery": "2026-12-11",
       "allocatedFromInventory": false,
       "matOrderedAt": "2026-12-05",
-      "matReceivedAt": "2026-12-13"
+      "matReceivedAt": "2026-12-11"
      },
      {
       "linkId": "lk-321-0-m1",
@@ -2459,9 +2459,9 @@
     "versions": [],
     "duration_days": 3,
     "hide_labor": false,
-    "scheduled_date": "2026-11-06",
+    "scheduled_date": "2026-11-05",
     "crew": "ct-ins-1",
-    "started_at": "2026-11-06T08:05:00-08:00",
+    "started_at": "2026-11-05T08:05:00-08:00",
     "completed_at": "2026-11-09T15:30:00-08:00",
     "paid_at": "2026-11-13T11:00:00-08:00",
     "created_at": "2026-10-31T18:45:00-07:00"
@@ -2655,10 +2655,10 @@
       "_order": 0,
       "poCreated": true,
       "poOrderDate": "2026-12-05",
-      "estimatedDelivery": "2026-12-13",
+      "estimatedDelivery": "2026-12-11",
       "allocatedFromInventory": false,
       "matOrderedAt": "2026-12-05",
-      "matReceivedAt": "2026-12-13"
+      "matReceivedAt": "2026-12-11"
      },
      {
       "linkId": "lk-321-0-m1",
@@ -2831,7 +2831,7 @@
     "versions": [],
     "duration_days": 2,
     "hide_labor": false,
-    "scheduled_date": "2026-12-20",
+    "scheduled_date": "2026-12-21",
     "crew": "ct-ins-1",
     "materials_ordered_at": "2026-12-09T09:15:00-08:00",
     "materials_eta": "2026-12-14",
@@ -3594,10 +3594,10 @@
       "_order": 0,
       "poCreated": true,
       "poOrderDate": "2026-12-05",
-      "estimatedDelivery": "2026-12-13",
+      "estimatedDelivery": "2026-12-11",
       "allocatedFromInventory": false,
       "matOrderedAt": "2026-12-05",
-      "matReceivedAt": "2026-12-13"
+      "matReceivedAt": "2026-12-11"
      },
      {
       "linkId": "lk-321-0-m1",
@@ -3797,7 +3797,7 @@
     ],
     "down_payment_pct": 50,
     "final_invoice": false,
-    "due_date": "2026-12-21",
+    "due_date": "2026-12-22",
     "line_items": [],
     "line_items_header": "Materials & Labor",
     "enabled_terms": [],
@@ -4200,9 +4200,9 @@
     "status": "received",
     "note": "",
     "order_date": "2026-12-05",
-    "estimated_delivery": "2026-12-13",
+    "estimated_delivery": "2026-12-11",
     "ordered_at": "2026-12-05",
-    "received_at": "2026-12-13",
+    "received_at": "2026-12-11",
     "created_at": "2026-12-05T09:20:00-08:00"
    }
   ],
@@ -4688,7 +4688,7 @@
    {
     "id": "ce-3",
     "title": "Install — Ellsworth (WO-322) day 1",
-    "date": "2026-12-20",
+    "date": "2026-12-21",
     "start_time": "08:00",
     "end_time": "16:00",
     "location": "Reno, NV",
@@ -4701,7 +4701,7 @@
    {
     "id": "ce-4",
     "title": "Install — Ellsworth (WO-322) day 2",
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "start_time": "08:00",
     "end_time": "16:00",
     "location": "Reno, NV",
@@ -5250,6 +5250,545 @@
    "date": "2026-12-17",
    "start": "08:00",
    "end": "08:45"
+  },
+  "thread330": {
+   "day": "2026-12-18",
+   "times": {
+    "sent": "16:40",
+    "approved": "07:40",
+    "converted": "08:05",
+    "deposit": "08:20",
+    "ordered": "08:50",
+    "payout": "09:30"
+   },
+   "sent": {
+    "id": "qt-330",
+    "number": "QT-330",
+    "customer_id": null,
+    "lead_id": "ld-16",
+    "status": "sent",
+    "project_type": "LVP — great room + kitchen",
+    "site_address": "Reno, NV",
+    "site_address2": "",
+    "site_contact": "Dev & Anjali Prasad",
+    "job_description": "",
+    "doc_name": "Great room + kitchen",
+    "payment_terms": "50% Deposit / 50% on Completion",
+    "tax_rate": 0.08265,
+    "tax_county": "Washoe County",
+    "tax_exempt": false,
+    "down_payment_pct": 50,
+    "materials": [
+     {
+      "linkId": "lk-film-0-m0",
+      "item": "Summit Rigid Core LVP — Driftwood Oak",
+      "productName": "Summit Rigid Core LVP — Driftwood Oak",
+      "style": "",
+      "color": "",
+      "vendor": "Basin Floor Supply",
+      "sku": "",
+      "matNum": "LVP-SUM-DWO",
+      "quantity": 927.03,
+      "retailPrice": 4.55,
+      "companyCost": 2.74,
+      "purchaseUOM": "Carton",
+      "costUOM": "SqFt",
+      "coverageUOM": "SqFt",
+      "coveragePerUOM": 23.77,
+      "poNumber": "",
+      "category": "",
+      "hidden": false,
+      "totalPrice": 4217.99,
+      "totalCost": 2540.06,
+      "_section": 0,
+      "_order": 0
+     },
+     {
+      "linkId": "lk-film-0-m1",
+      "item": "Summit XL Rigid Core — Smoked Hickory",
+      "productName": "Summit XL Rigid Core — Smoked Hickory",
+      "style": "",
+      "color": "",
+      "vendor": "Basin Floor Supply",
+      "sku": "",
+      "matNum": "LVP-SUMXL-SHK",
+      "quantity": 915.12,
+      "retailPrice": 4.9,
+      "companyCost": 2.95,
+      "purchaseUOM": "Carton",
+      "costUOM": "SqFt",
+      "coverageUOM": "SqFt",
+      "coveragePerUOM": 22.32,
+      "poNumber": "",
+      "category": "",
+      "hidden": false,
+      "totalPrice": 4484.09,
+      "totalCost": 2699.6,
+      "_section": 0,
+      "_order": 1
+     },
+     {
+      "linkId": "lk-film-0-m2",
+      "item": "Heritage Engineered Oak 7in — Natural",
+      "productName": "Heritage Engineered Oak 7in — Natural",
+      "style": "",
+      "color": "",
+      "vendor": "Basin Floor Supply",
+      "sku": "",
+      "matNum": "HW-HER7-NAT",
+      "quantity": 925.43,
+      "retailPrice": 7.4,
+      "companyCost": 4.55,
+      "purchaseUOM": "Carton",
+      "costUOM": "SqFt",
+      "coverageUOM": "SqFt",
+      "coveragePerUOM": 19.69,
+      "poNumber": "",
+      "category": "",
+      "hidden": false,
+      "totalPrice": 6848.18,
+      "totalCost": 4210.71,
+      "_section": 0,
+      "_order": 2
+     },
+     {
+      "linkId": "lk-film-1-m0",
+      "item": "Primed MDF Base 3¼ in",
+      "productName": "Primed MDF Base 3¼ in",
+      "style": "",
+      "color": "",
+      "vendor": "Basin Floor Supply",
+      "sku": "",
+      "matNum": "ACC-BASE325",
+      "quantity": 180,
+      "retailPrice": 1.85,
+      "companyCost": 0.94,
+      "purchaseUOM": "Linear Ft",
+      "costUOM": "Linear Ft",
+      "coverageUOM": "Linear Ft",
+      "coveragePerUOM": 0,
+      "poNumber": "",
+      "category": "",
+      "hidden": false,
+      "totalPrice": 333,
+      "totalCost": 169.2,
+      "_section": 1,
+      "_order": 0
+     },
+     {
+      "linkId": "lk-film-2-m0",
+      "item": "Sandbar Nylon Broadloom",
+      "productName": "Sandbar Nylon Broadloom",
+      "style": "",
+      "color": "",
+      "vendor": "High Desert Carpet Supply",
+      "sku": "",
+      "matNum": "RMAT-SANDBAR-12",
+      "quantity": 19.33,
+      "retailPrice": 22.4,
+      "companyCost": 12.85,
+      "purchaseUOM": "Roll",
+      "costUOM": "SqYd",
+      "coverageUOM": "SqYd",
+      "coveragePerUOM": 0,
+      "rollWidth": 12,
+      "lengthFt": 14,
+      "lengthIn": 6,
+      "poNumber": "",
+      "category": "",
+      "hidden": false,
+      "totalPrice": 432.99,
+      "totalCost": 248.39,
+      "_section": 2,
+      "_order": 0
+     },
+     {
+      "linkId": "lk-film-2-m1",
+      "item": "8 lb Rebond Pad",
+      "productName": "8 lb Rebond Pad",
+      "style": "",
+      "color": "",
+      "vendor": "High Desert Carpet Supply",
+      "sku": "",
+      "matNum": "ACC-PAD8",
+      "quantity": 19.33,
+      "retailPrice": 4.2,
+      "companyCost": 2.1,
+      "purchaseUOM": "SqYd",
+      "costUOM": "SqYd",
+      "coverageUOM": "SqYd",
+      "coveragePerUOM": 0,
+      "poNumber": "",
+      "category": "",
+      "hidden": false,
+      "totalPrice": 81.19,
+      "totalCost": 40.59,
+      "_section": 2,
+      "_order": 1
+     }
+    ],
+    "labors": [
+     {
+      "linkId": "lk-film-1-l0",
+      "name": "LVP Installation",
+      "productName": "LVP Installation",
+      "description": "",
+      "uom": "SqFt",
+      "quantity": 912,
+      "retailPrice": 2.25,
+      "companyCost": 1.35,
+      "totalPrice": 2052,
+      "totalCost": 1231.2,
+      "_section": 1,
+      "_order": 1
+     },
+     {
+      "linkId": "lk-film-1-l1",
+      "name": "Demo & haul-off — carpet",
+      "productName": "Demo & haul-off — carpet",
+      "description": "",
+      "uom": "SqFt",
+      "quantity": 912,
+      "retailPrice": 0.65,
+      "companyCost": 0.4,
+      "totalPrice": 592.8,
+      "totalCost": 364.8,
+      "_section": 1,
+      "_order": 2
+     },
+     {
+      "linkId": "lk-film-2-l0",
+      "name": "Stair install",
+      "productName": "Stair install",
+      "description": "Per step",
+      "uom": "Each",
+      "quantity": 13,
+      "retailPrice": 16,
+      "companyCost": 10,
+      "totalPrice": 208,
+      "totalCost": 130,
+      "_section": 2,
+      "_order": 2
+     }
+    ],
+    "sections": [
+     {
+      "title": "Great room + kitchen — LVP",
+      "multipleChoice": true,
+      "chosenRowKey": null
+     },
+     {
+      "title": "Install & prep"
+     },
+     {
+      "title": "Stairs — carpet",
+      "optional": true
+     }
+    ],
+    "subtotal": 7195.79,
+    "tax": 376.14,
+    "total": 7571.93,
+    "enabled_terms": [],
+    "notes": [],
+    "versions": [],
+    "rooms": [],
+    "show_breakdown": false,
+    "selected_options": null,
+    "edit_unlocked": false,
+    "expiration_date": "2027-01-06",
+    "line_items_header": "Materials & Labor",
+    "public_token": "film-qt-330",
+    "sales_rep_id": "ct-rep-2",
+    "sales_rep_name": "Marisol Vega",
+    "sales_rep_email": "marisol@pinyon.test",
+    "created_at": "2026-12-17T09:12:00-08:00",
+    "sent_at": "2026-12-17T16:40:00-08:00"
+   },
+   "approval": {
+    "token": "film-qt-330",
+    "options": [
+     {
+      "idx": 2,
+      "title": "Stairs — carpet",
+      "mode": "optional"
+     },
+     {
+      "idx": 0,
+      "title": "Great room + kitchen — LVP",
+      "mode": "mc",
+      "rowKey": "mat-1"
+     }
+    ],
+    "picks": [
+     "Summit XL Rigid Core — Smoked Hickory",
+     "Stairs — carpet"
+    ]
+   },
+   "deposit": {
+    "payment": {
+     "id": "ip-330-1",
+     "amount": 4312.35,
+     "date": "2026-12-18",
+     "method": "Credit Card (Stripe)",
+     "note": "Deposit — paid on the live invoice",
+     "processingFee": 125.36
+    },
+    "amount_paid": 4312.35,
+    "status": "deposit"
+   },
+   "order": {
+    "lines": [
+     {
+      "matNum": "LVP-SUMXL-SHK",
+      "qty": 915.12,
+      "freight": 0
+     },
+     {
+      "matNum": "ACC-BASE325",
+      "qty": 192,
+      "freight": 45
+     },
+     {
+      "matNum": "RMAT-SANDBAR-12",
+      "qty": 19.33,
+      "freight": 0
+     },
+     {
+      "matNum": "ACC-PAD8",
+      "qty": 19.33,
+      "freight": 0
+     }
+    ]
+   },
+   "later": {
+    "from": "2026-12-19",
+    "to": "2026-12-28",
+    "received": "2026-12-22",
+    "job": {
+     "status": "ready_to_be_paid",
+     "scheduled_date": "2026-12-24",
+     "crew": "ct-ins-1",
+     "duration_days": 2,
+     "started_at": "2026-12-24",
+     "completed_at": "2026-12-25"
+    },
+    "invoice": {
+     "final_invoice": true,
+     "payments": [
+      {
+       "id": "ip-330-1",
+       "amount": 4312.35,
+       "date": "2026-12-18",
+       "method": "Credit Card (Stripe)",
+       "note": "Deposit — paid on the live invoice",
+       "processingFee": 125.36
+      },
+      {
+       "id": "ip-330-2",
+       "amount": 4312.35,
+       "date": "2026-12-26",
+       "method": "Check",
+       "note": "Check 2318 — balance"
+      }
+     ],
+     "amount_paid": 8624.7,
+     "status": "paid"
+    },
+    "jobCosts": [
+     {
+      "id": "jc-15",
+      "number": "JC-015",
+      "job_number": "WO-330",
+      "kind": "supply",
+      "category": "Supplies",
+      "description": "Transition strips",
+      "vendor": "",
+      "contractor_id": null,
+      "contractor_name": "",
+      "quantity": 3,
+      "unit_cost": 14.5,
+      "amount": 43.5,
+      "paid": true,
+      "paid_date": "2026-12-24",
+      "method": "Card",
+      "check_number": "",
+      "notes": "",
+      "file_id": null,
+      "status": "active",
+      "created_by_name": "Dale Whitaker",
+      "cost_date": "2026-12-24",
+      "created_at": "2026-12-24T16:00:00-08:00"
+     },
+     {
+      "id": "jc-16",
+      "number": "JC-016",
+      "job_number": "WO-330",
+      "kind": "contractor",
+      "category": "Labor",
+      "description": "Install — LVP, base + 13 stair steps (2 days)",
+      "vendor": "",
+      "contractor_id": "ct-ins-1",
+      "contractor_name": "Ruben Ortiz",
+      "quantity": 1,
+      "unit_cost": 1690,
+      "amount": 1690,
+      "paid": false,
+      "paid_date": null,
+      "method": "",
+      "check_number": "",
+      "notes": "",
+      "file_id": null,
+      "status": "active",
+      "created_by_name": "Dale Whitaker",
+      "cost_date": "2026-12-25",
+      "created_at": "2026-12-25T16:00:00-08:00"
+     }
+    ]
+   },
+   "payout": {
+    "day": "2026-12-29",
+    "job": {
+     "status": "paid",
+     "paid_at": "2026-12-29"
+    },
+    "jobCosts": [
+     {
+      "id": "jc-15",
+      "number": "JC-015",
+      "job_number": "WO-330",
+      "kind": "supply",
+      "category": "Supplies",
+      "description": "Transition strips",
+      "vendor": "",
+      "contractor_id": null,
+      "contractor_name": "",
+      "quantity": 3,
+      "unit_cost": 14.5,
+      "amount": 43.5,
+      "paid": true,
+      "paid_date": "2026-12-24",
+      "method": "Card",
+      "check_number": "",
+      "notes": "",
+      "file_id": null,
+      "status": "active",
+      "created_by_name": "Dale Whitaker",
+      "cost_date": "2026-12-24",
+      "created_at": "2026-12-24T16:00:00-08:00"
+     },
+     {
+      "id": "jc-16",
+      "number": "JC-016",
+      "job_number": "WO-330",
+      "kind": "contractor",
+      "category": "Labor",
+      "description": "Install — LVP, base + 13 stair steps (2 days)",
+      "vendor": "",
+      "contractor_id": "ct-ins-1",
+      "contractor_name": "Ruben Ortiz",
+      "quantity": 1,
+      "unit_cost": 1690,
+      "amount": 1690,
+      "paid": true,
+      "paid_date": "2026-12-29",
+      "method": "Check",
+      "check_number": "",
+      "notes": "",
+      "file_id": null,
+      "status": "active",
+      "created_by_name": "Dale Whitaker",
+      "cost_date": "2026-12-25",
+      "created_at": "2026-12-25T16:00:00-08:00"
+     }
+    ]
+   },
+   "expect": {
+    "quote": "QT-330",
+    "workOrder": "WO-330",
+    "invoice": "IN-330",
+    "customer": "Dev & Anjali Prasad",
+    "lead": "LD-056",
+    "property": "Home",
+    "approvalToast": "Quote QT-330 approved! Work Order WO-330 & Invoice IN-330 created.",
+    "invoiceMoney": {
+     "subtotal": 8184.07,
+     "tax": 440.63,
+     "total": 8624.7
+    },
+    "woMaterials": [
+     {
+      "name": "Summit XL Rigid Core — Smoked Hickory",
+      "qty": 915.12
+     },
+     {
+      "name": "Primed MDF Base 3¼ in",
+      "qty": 180
+     },
+     {
+      "name": "Sandbar Nylon Broadloom",
+      "qty": 19.33
+     },
+     {
+      "name": "8 lb Rebond Pad",
+      "qty": 19.33
+     }
+    ],
+    "woLabors": [
+     {
+      "name": "LVP Installation",
+      "qty": 912
+     },
+     {
+      "name": "Demo & haul-off — carpet",
+      "qty": 912
+     },
+     {
+      "name": "Stair install",
+      "qty": 13
+     }
+    ],
+    "pos": [
+     {
+      "number": "JPO-1193",
+      "poNumber": "WO-330-1",
+      "matNum": "LVP-SUMXL-SHK",
+      "qty": 915.12,
+      "freight": 0
+     },
+     {
+      "number": "JPO-1194",
+      "poNumber": "WO-330-2",
+      "matNum": "ACC-BASE325",
+      "qty": 192,
+      "freight": 45
+     },
+     {
+      "number": "JPO-1195",
+      "poNumber": "WO-330-3",
+      "matNum": "RMAT-SANDBAR-12",
+      "qty": 19.33,
+      "freight": 0
+     },
+     {
+      "number": "JPO-1196",
+      "poNumber": "WO-330-4",
+      "matNum": "ACC-PAD8",
+      "qty": 19.33,
+      "freight": 0
+     }
+    ],
+    "orderedStatus": "ready_to_schedule",
+    "costing": {
+     "jobTotal": 8624.7,
+     "estimate": 4883.79,
+     "materials": 3214.06,
+     "labor": 1690,
+     "other": 43.5,
+     "actual": 5072.92,
+     "variance": 189.13,
+     "commission": 248.89
+    }
+   }
   },
   "quoteSent": {
    "id": "qt-5981",
