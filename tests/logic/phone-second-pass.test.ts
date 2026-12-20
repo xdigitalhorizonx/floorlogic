@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { phonePayload } from '../../src/lib/phone-app/render';
 import { systemSalesReps } from '../../src/lib/phone-app/html';
-import { mqTotals } from '../../src/lib/phone-app/screens-projects';
+import { mqTotals, sectionHtml } from '../../src/lib/phone-app/screens-projects';
 import { phoneWorld } from '../../src/data/phone-app/world';
 import { thread } from '../../src/data/sample-data';
 import { fmtMoney } from '../../src/lib/logic';
@@ -11,6 +11,8 @@ import { fmtMoney } from '../../src/lib/logic';
 const P = phonePayload();
 const unesc = (s: string): string => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const textOf = (html: string): string => unesc(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
+/** Each section header's total, in order (the <span> in .m-qsec-hd). */
+const headTotals = (html: string): number[] => [...html.matchAll(/<div class="m-qsec-hd">[\s\S]*?<span>([^<]*)<\/span>/g)].map((m) => Number(unesc(m[1]!).replace(/[$,]/g, '')));
 const ASKS = ['What do I have today?', 'Make an invoice for a work order', 'Send an invoice', 'Schedule an install', 'Who owes us money?'];
 
 describe('Caspar', () => {
@@ -79,6 +81,56 @@ describe('the editors', () => {
     expect(textOf(draft.m)).toContain(`Cost ${fmtMoney(t.cost)} · Margin`);
     expect(textOf(draft.f || '')).toContain(`Total ${fmtMoney(t.total)}`);
     expect(textOf(draft.m)).not.toMatch(/\b0(\.00)? SqFt/);
+  });
+  it('QT-330: the "Customer picks one" header counts the live row only, not every option', () => {
+    const q = phoneWorld().data.quotes.find((r) => r.id === 'qt-330')!;
+    const floor = q.materials.filter((m: { _section?: number }) => (m._section || 0) === 0);
+    expect(floor.length).toBe(3);
+    // No pick yet: the shop's default, the section's first material (Good).
+    expect(q.sections[0].chosenRowKey).toBeNull();
+    const live = Math.round(floor[0].quantity * floor[0].retailPrice * 100) / 100;
+    const every = Math.round(floor.reduce((a: number, m: { quantity: number; retailPrice: number }) => a + m.quantity * m.retailPrice, 0) * 100) / 100;
+    expect(every).toBeGreaterThan(live);
+    const t = mqTotals(q);
+    for (const key of ['quote/qt-330', 'build/qt-330']) {
+      const html = P.screens[key].m;
+      expect(textOf(html)).toContain(`Customer picks one ${fmtMoney(live)}`);
+      expect(textOf(html)).not.toContain(fmtMoney(every));
+      // The required sections' headers add up to the subtotal; the optional stairs stay apart.
+      const [floorHead, install, stairs] = headTotals(html);
+      expect(floorHead).toBe(live);
+      expect(Math.round((floorHead! + install!) * 100) / 100).toBe(t.subtotal);
+      expect(stairs).toBe(t.optional);
+    }
+  });
+  it('a "Customer picks one" header follows the pick, a bundle with its lines; other sections count every line', () => {
+    const q = {
+      taxRate: 0.076,
+      sections: [{ title: 'Floor', multipleChoice: true, chosenRowKey: null as string | null }, { title: 'Install' }],
+      materials: [
+        { _section: 0, item: 'Option A', quantity: 10, retailPrice: 5, companyCost: 3 },
+        { _section: 0, item: 'Option B', isBundle: true, bundleId: 'b1', quantity: 0, retailPrice: 0 },
+        { _section: 0, item: 'B tile', bundleId: 'b1', quantity: 20, retailPrice: 6, companyCost: 4 },
+        { _section: 1, item: 'Base', quantity: 100, retailPrice: 2, companyCost: 1 },
+      ],
+      labors: [
+        { _section: 0, name: 'B install', bundleId: 'b1', quantity: 20, retailPrice: 3, companyCost: 2 },
+        { _section: 1, name: 'Haul-off', quantity: 1, retailPrice: 50, companyCost: 30 },
+      ],
+    };
+    const heads = (): number[] => q.sections.map((s, i) => headTotals(sectionHtml(q, s, i))[0]!);
+    // No pick: the first material (Option A, 10 × $5).
+    expect(heads()).toEqual([50, 250]);
+    expect(mqTotals(q).subtotal).toBe(300);
+    // The customer picks the bundle (mat-1): its tile and its labor count, Option A does not.
+    q.sections[0]!.chosenRowKey = 'mat-1';
+    expect(heads()).toEqual([180, 250]);
+    expect(mqTotals(q).subtotal).toBe(430);
+    q.sections[0]!.chosenRowKey = 'mat-0';
+    expect(heads()).toEqual([50, 250]);
+    // Not a Pick One section: every line counts, as before.
+    q.sections[0] = { title: 'Floor', multipleChoice: false, chosenRowKey: null } as never;
+    expect(heads()).toEqual([230, 250]);
   });
   it('QT-5981’s Edit asks to unlock first; QT-330’s opens the builder; IN-5981 and WO-5981 open theirs', () => {
     expect(P.screens['quote/qt-5981'].h).toContain('data-sheet="unlock/qt-5981"');

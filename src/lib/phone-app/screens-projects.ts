@@ -315,8 +315,11 @@ export function sectionHtml(q: Row, s: Row, sIdx: number, editable: '' | 'build'
   const ed = !!editable;
   const title = s.title || 'Section ' + (sIdx + 1);
   const tag = s.optional ? '<em class="m-tag">Optional</em>' : s.multipleChoice ? '<em class="m-tag">Customer picks one</em>' : s.choiceGroup ? '<em class="m-tag">Option · ' + esc(s.choiceGroup) + (active ? ' · chosen' : '') + '</em>' : '';
+  // The header is the section's own total. In a "Customer picks one" section that is the live row
+  // only (the customer's pick, else the shop's default), as the totals count it (mcCounts). The app's
+  // phone adds up every option here (mobile.js sectionHtml); its desktop builder counts the pick only.
   let secTotal = 0;
-  blocks.forEach((b) => (b.bundle ? b.kids : [b.loose as LineX]).forEach((x) => { secTotal += lineTotal(x); }));
+  blocks.forEach((b) => (b.bundle ? b.kids : [b.loose as LineX]).forEach((x) => { if (mcCounts(q, sIdx, x.t === 'm' ? 'mat' : 'lab', x.i, x.r)) secTotal += lineTotal(x); }));
   let h = '<div class="m-qsec' + (active ? '' : ' inactive') + '"><div class="m-qsec-hd">' +
     (ed ? '<input class="m-qsec-title" name="section-name" value="' + esc(title) + '" aria-label="Section name"' + roField('In the app you rename the section here.') + '>' : '<b>' + esc(title) + '</b>') + tag + '<span>' + money(secTotal) + '</span>' +
     (ed ? '<button type="button" class="m-icbtn sm"' + secMenuToast(editable as 'build' | 'inv', s, (q.sections || []).length > 1) + ' aria-label="Section options">' + ic('ellipsis') + '</button>' : '') + '</div>';
@@ -363,19 +366,22 @@ function mcChosen(q: Row, sIdx: number, type: 'mat' | 'lab', gi: number): boolea
   }
   return local >= 0 && want === type + '-' + local;
 }
+/** _mqTotals' mcDrop, turned round: does a line count? In a "Customer picks one" section only the
+ *  live row does (mcChosen), and a bundle's lines go with their bundle. Any other section's lines do. */
+export function mcCounts(q: Row, sIdx: number, type: 'mat' | 'lab', gi: number, row: Row): boolean {
+  const sec = q.sections && q.sections[sIdx || 0];
+  if (!sec || !sec.multipleChoice) return true;
+  if (row && row.bundleId && !row.isBundle) {
+    const p = (q.materials || []).findIndex((x: Row) => x && x.isBundle && x.bundleId === row.bundleId);
+    if (p >= 0) return mcChosen(q, sIdx, 'mat', p);
+  }
+  return mcChosen(q, sIdx, type, gi);
+}
 /** _mqTotals: the quote builder's own sums (optional sections apart, tax on materials). */
 export function mqTotals(q: Row): { subtotal: number; tax: number; total: number; optional: number; cost: number } {
   const secs: Row[] = q.sections || [];
   const isOpt = (s: number) => !!(secs[s || 0] && secs[s || 0].optional);
-  const isMC = (s: number) => !!(secs[s || 0] && secs[s || 0].multipleChoice);
-  const mcDrop = (type: 'mat' | 'lab', sIdx: number, gi: number, row: Row): boolean => {
-    if (!isMC(sIdx)) return false;
-    if (row && row.bundleId && !row.isBundle) {
-      const p = (q.materials || []).findIndex((x: Row) => x && x.isBundle && x.bundleId === row.bundleId);
-      if (p >= 0) return !mcChosen(q, sIdx, 'mat', p);
-    }
-    return !mcChosen(q, sIdx, type, gi);
-  };
+  const mcDrop = (type: 'mat' | 'lab', sIdx: number, gi: number, row: Row): boolean => !mcCounts(q, sIdx, type, gi, row);
   // cost: _qbRecalcRowTotals' materialsTotalCost + laborTotalCost (required lines only), for the
   // builder's Cost · Margin line.
   let mat = 0, lab = 0, opt = 0, cost = 0;
