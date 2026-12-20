@@ -14,13 +14,13 @@ const tabs = [
 ---
 <section class="section band-ice tryit" id="product" aria-labelledby="try-title">
   <div class="container">
-    <div class="try-head reveal">
+    <div class="try-head reveal-seq">
       <p class="eyebrow">Try it yourself</p>
       <h2 id="try-title">Click around. It’s the real workflow.</h2>
       <p class="lead">Working copies of FloorLogic screens, running on sample data in your browser. Nothing here is saved or sent, so you can’t break anything.</p>
     </div>
 
-    <div class="try-tabs" role="tablist" aria-label="Pick a job to try" data-try-tabs>
+    <div class="try-tabs reveal" role="tablist" aria-label="Pick a job to try" data-try-tabs>
       {tabs.map((t, i) => (
         <button type="button" role="tab" class="try-tab" id={`tab-${t.id}`} aria-controls={`panel-${t.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-tab={t.id}>
           <span class="try-tab-k">{t.kicker}</span>
@@ -29,7 +29,7 @@ const tabs = [
       ))}
     </div>
 
-    <div class="try-panels">
+    <div class="try-panels reveal">
       <div class="try-panel" role="tabpanel" id="panel-quote" aria-labelledby="tab-quote" data-panel="quote"><QuoteModule /></div>
       <div class="try-panel" role="tabpanel" id="panel-install" aria-labelledby="tab-install" data-panel="install"><WorkOrderModule /></div>
       <div class="try-panel" role="tabpanel" id="panel-paid" aria-labelledby="tab-paid" data-panel="paid"><InvoiceModule /></div>
@@ -40,11 +40,13 @@ const tabs = [
 
 <script>
   import { track } from '../../lib/analytics';
+  import { easeIn } from '../../lib/motion';
   // Tabs (WAI-ARIA pattern). Without JS every panel simply shows, stacked.
   const list = document.querySelector<HTMLElement>('[data-try-tabs]');
   if (list) {
     const tabs = Array.from(list.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     const panels = Array.from(document.querySelectorAll<HTMLElement>('[data-panel]'));
+    let current = '';
     const select = (id: string, focus = false) => {
       tabs.forEach((t) => {
         const on = t.dataset.tab === id;
@@ -52,7 +54,12 @@ const tabs = [
         t.tabIndex = on ? 0 : -1;
         if (on && focus) t.focus();
       });
-      panels.forEach((p) => { p.hidden = p.dataset.panel !== id; });
+      panels.forEach((p) => {
+        p.hidden = p.dataset.panel !== id;
+        // A newly picked job eases in, so the eye sees the screen below change.
+        if (!p.hidden && current && current !== id) easeIn(p, { rise: 8, duration: 260 });
+      });
+      current = id;
     };
     select(tabs[0].dataset.tab!);
     tabs.forEach((t, i) => {

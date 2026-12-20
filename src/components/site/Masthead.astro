@@ -21,7 +21,7 @@ const { path } = Astro.props;
     <a class="btn btn-primary mast-cta-sm" href="/start"><span class="cta-long">Start free trial</span><span class="cta-short">Free trial</span></a>
     <button class="mast-burger" type="button" aria-expanded="false" aria-controls="mast-menu" data-burger>
       <span class="sr-only">Menu</span>
-      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>
     </button>
   </div>
   <div class="mast-menu" id="mast-menu" hidden>
@@ -47,6 +47,12 @@ const { path } = Astro.props;
   .mast-trial .btn { --bh: 44px; }
   .mast-cta-sm, .mast-burger { display: none; }
   .mast-burger { margin-left: 4px; width: 44px; height: 44px; border-radius: var(--r-ui); border: 1px solid var(--grey-200); background: #fff; color: var(--navy-900); place-items: center; cursor: pointer; }
+  /* Open, the three bars fold into a close mark (the menu's own state, shown where it was opened). */
+  .mast-burger path { transform-box: view-box; transform-origin: 12px 12px; transition: transform .2s var(--ease-out), opacity .15s; }
+  .mast-burger[aria-expanded='true'] path:nth-child(1) { transform: rotate(45deg) translateY(5px); }
+  .mast-burger[aria-expanded='true'] path:nth-child(2) { opacity: 0; }
+  .mast-burger[aria-expanded='true'] path:nth-child(3) { transform: rotate(-45deg) translateY(-5px); }
+  @media (prefers-reduced-motion: reduce) { .mast-burger path { transition: none; } }
   .mast-menu { border-top: 1px solid var(--grey-200); background: #fff; }
   .mast-menu nav { display: grid; gap: 4px; padding: 12px var(--gutter) 20px; }
   .mast-menu a:not(.btn) { padding: 12px 4px; font-weight: 700; color: var(--navy-900); text-decoration: none; border-bottom: 1px solid var(--grey-100); }

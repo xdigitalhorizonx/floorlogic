@@ -35,6 +35,11 @@
   -webkit-mask-image: radial-gradient(60% 70% at 50% 62%, #000 0, rgba(0,0,0,.6) 40%, transparent 85%);
           mask-image: radial-gradient(60% 70% at 50% 62%, #000 0, rgba(0,0,0,.6) 40%, transparent 85%); }
 
+/* The tape-measure edges pull out once, left to right like a tape blade, as their band arrives
+   (motion.ts sets data-tape; without it, or with reduced motion, they simply sit in place). */
+#main [data-tape='wait']::before { translate: -100% 0; }
+#main [data-tape='go']::before { transition: translate .6s var(--ease-out); }
+
 /* What's different (white): the tape measure again where it meets the blue band above. */
 #different::before { inset: 0 0 auto; height: 18px; background-image: var(--g-ruler); background-repeat: repeat-x; background-position: 50% 0;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);

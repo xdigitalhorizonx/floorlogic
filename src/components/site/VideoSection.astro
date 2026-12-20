@@ -9,16 +9,16 @@ const inWords = (n: number) => {
   return TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '');
 };
 ---
-<section class="section band-white vid" id="video" aria-labelledby="vid-title">
+<section class="section band-white vid" id="video" aria-labelledby="vid-title" data-tape>
   <div class="container">
-    <div class="vid-head reveal">
+    <div class="vid-head reveal-seq">
       <p class="eyebrow">See it first</p>
       <h2 id="vid-title">Six everyday jobs. {inWords(VIDEO.seconds)} seconds.</h2>
       <p class="lead">The real FloorLogic app, filmed with sample data. Jump to the part you care about.</p>
     </div>
   </div>
   <div class="container vid-in">
-    <ol class="vid-chapters reveal">
+    <ol class="vid-chapters reveal-seq">
       {VIDEO.chapters.map((c) => (
         <li>
           <button type="button" data-video-open data-video-at={c.at}>
@@ -70,6 +70,12 @@ const inWords = (n: number) => {
   .vid-len { position: absolute; left: 14px; bottom: 12px; background: rgba(15,26,46,.82); color: #fff; font-size: var(--fs-micro); font-weight: 700; padding: 6px 10px; border-radius: var(--r-pill); }
   .vdlg { width: min(96vw, 1280px); padding: 0; border: 0; border-radius: 14px; background: #000; box-shadow: 0 40px 120px rgba(0,0,0,.5); }
   .vdlg::backdrop { background: rgba(2, 20, 40, .78); }
+  /* The player arrives from where it was asked for: a short fade and rise, the backdrop fading with it. */
+  .vdlg[open] { animation: vdlg-in .24s cubic-bezier(.22, 1, .36, 1); }
+  .vdlg[open]::backdrop { animation: vdlg-fade .24s ease-out; }
+  @keyframes vdlg-in { from { opacity: 0; translate: 0 10px; } }
+  @keyframes vdlg-fade { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .vdlg[open], .vdlg[open]::backdrop { animation: none; } }
   .vdlg-in { position: relative; }
   .vdlg video { width: 100%; height: auto; display: block; }
   .vdlg-x { position: absolute; top: 8px; right: 8px; z-index: 2; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.92); color: var(--navy-900); font-size: 28px; line-height: 1; cursor: pointer; }

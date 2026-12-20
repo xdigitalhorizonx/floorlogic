@@ -6,7 +6,7 @@ const H = level;
 const money = (n: number) => `$${n.toLocaleString('en-US')}`;
 ---
 <div class:list={['plans', { 'plans--compact': compact }]} id={id}>
-  <fieldset class="billing">
+  <fieldset class="billing reveal">
     <legend class="sr-only">Billing period</legend>
     <input type="radio" name={`${id}-period`} id={`${id}-m`} value="monthly" checked />
     <label for={`${id}-m`}>Monthly</label>
@@ -15,7 +15,7 @@ const money = (n: number) => `$${n.toLocaleString('en-US')}`;
   </fieldset>
   <ul class="tiers">
     {TIERS.map((t) => (
-      <li class:list={['tier', { 'tier--rec': t.recommended }]}>
+      <li class:list={['tier', 'reveal', { 'tier--rec': t.recommended }]}>
         {t.recommended && <p class="tier-flag">Recommended</p>}
         <H class="tier-name">{t.name}</H>
         <p class="tier-blurb">{t.blurb}</p>

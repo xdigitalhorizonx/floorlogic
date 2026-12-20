@@ -10,14 +10,14 @@ const rows: { label: string; fl: Cell; floor: Cell; generic: Cell }[] = [
 ];
 const fmt = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 ---
-<section class="section band-white diff" id="different" aria-labelledby="diff-title">
+<section class="section band-white diff" id="different" aria-labelledby="diff-title" data-tape>
   <div class="container">
-    <div class="diff-head reveal">
+    <div class="diff-head reveal-seq">
       <p class="eyebrow">What’s different</p>
       <h2 id="diff-title">The flooring systems make you book a call. We hand you the keys.</h2>
       <p class="lead">Here is how FloorLogic compares with the flooring-specific systems and with the big general field-service apps, from their own websites.</p>
     </div>
-    <div class="diff-table reveal" role="table" aria-label="FloorLogic compared with flooring systems and general field-service apps">
+    <div class="diff-table reveal-seq" role="table" aria-label="FloorLogic compared with flooring systems and general field-service apps">
       <div class="dt-row dt-headrow" role="row">
         <span role="columnheader" class="dt-label"><span class="sr-only">Feature</span></span>
         <span role="columnheader" class="dt-fl"><img src="/brand/floorlogic-mark.svg" alt="" width="22" height="22" />FloorLogic</span>

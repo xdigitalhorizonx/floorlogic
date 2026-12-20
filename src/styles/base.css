@@ -99,10 +99,11 @@ p { margin: 0; }
 }
 .band-navy::after { mix-blend-mode: screen; opacity: .35; }
 
-/* ---------- Reveal (resolves visible with no JS / reduced motion) ---------- */
-.js .reveal { opacity: 0; transform: translateY(18px); }
-.js .reveal.is-in { opacity: 1; transform: none; transition: opacity .7s var(--ease-out), transform .7s var(--ease-out); }
-@media (prefers-reduced-motion: reduce) { .js .reveal { opacity: 1; transform: none; } }
+/* ---------- Reveal on first view (src/lib/motion.ts) ----------
+   Nothing is hidden by CSS alone: motion.ts parks only blocks still below the fold, and only when
+   scripts, IntersectionObserver and motion are all available; each then rises in once. */
+[data-rv] { opacity: 0; }
+@media print { [data-rv] { opacity: 1 !important; } }
 
 /* Trial result (injected markup, so global) */
 .tc-r-title { font-family: var(--font-display); color: var(--navy-900); font-size: 1.12rem; }

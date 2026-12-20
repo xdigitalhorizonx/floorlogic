@@ -1,6 +1,7 @@
 import { initTrialForms } from './trial/trial-form';
 import { initVideoDialogs } from './video-dialog';
 import { initDyeLot } from './dye-lot';
+import { initMotion, easeIn } from './motion';
 
 function initMasthead() {
   const mast = document.querySelector<HTMLElement>('[data-mast]');
@@ -13,25 +14,17 @@ function initMasthead() {
   burger?.addEventListener('click', () => {
     const open = burger.getAttribute('aria-expanded') === 'true';
     burger.setAttribute('aria-expanded', String(!open));
-    if (menu) menu.hidden = open;
+    if (menu) {
+      menu.hidden = open;
+      // Opening, the menu drops in from under the bar it belongs to; closing is instant.
+      if (!open) easeIn(menu, { rise: -6, duration: 200 });
+    }
   });
-}
-
-function initReveals() {
-  const els = document.querySelectorAll<HTMLElement>('.reveal');
-  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    els.forEach((el) => el.classList.add('is-in'));
-    return;
-  }
-  const io = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
-  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
-  els.forEach((el) => io.observe(el));
 }
 
 export function initSite() {
   initMasthead();
-  initReveals();
+  initMotion();
   initTrialForms();
   initVideoDialogs();
   initDyeLot();
