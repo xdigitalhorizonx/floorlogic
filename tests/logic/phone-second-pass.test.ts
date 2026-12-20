@@ -1,0 +1,125 @@
+// The phone's second pass: Caspar's start view and her own page, the three editors, the per-note
+// Remind / assign, the bell's approval row and the sales reps list (mobile.js / caspar.js 2f5ba24).
+import { describe, expect, it } from 'vitest';
+import { phonePayload } from '../../src/lib/phone-app/render';
+import { systemSalesReps } from '../../src/lib/phone-app/html';
+import { mqTotals } from '../../src/lib/phone-app/screens-projects';
+import { phoneWorld } from '../../src/data/phone-app/world';
+import { thread } from '../../src/data/sample-data';
+import { fmtMoney } from '../../src/lib/logic';
+
+const P = phonePayload();
+const unesc = (s: string): string => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const textOf = (html: string): string => unesc(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
+const ASKS = ['What do I have today?', 'Make an invoice for a work order', 'Send an invoice', 'Schedule an install', 'Who owes us money?'];
+
+describe('Caspar', () => {
+  it('opens on her start view, in the app’s words', () => {
+    for (const html of [P.caspar, P.screens.caspar.m]) {
+      const t = textOf(html);
+      expect(html).toContain('data-view="start"');
+      expect(t).toContain('Hi Dale, I’m Caspar.');
+      expect(t).toContain('I’m your assistant in the app. Ask me to find something, change it or send it — or build a quote with me.');
+      expect(t).toContain('Talk to Caspar Say what you need. I’ll ask questions and talk back.');
+      expect(t).toContain('Scan a written quote Take a photo of a paper quote. I’ll read it and check the math.');
+      expect(t).toContain('Rather type? Chat with Caspar instead');
+      expect(t).toContain('Or tap one to start');
+      for (const q of ASKS) expect(t).toContain(q);
+      expect(t).toContain('Beta Quotes still open in the quote builder for you to check and save. Other changes save right away. Sending, payments, approvals and deletes always ask you first.');
+      expect(t).not.toMatch(/\bAI\b/);
+    }
+    expect(P.caspar).toContain('class="csp csp-panel csp-sheet"');
+    expect(P.screens.caspar.m).toContain('<div id="caspar-host" class="m-caspar"><div class="csp csp-mobile"');
+    // "Rather type?" turns to the work view, at rest.
+    expect(P.caspar).toContain('data-csp-type');
+    expect(textOf(P.cspWork)).toContain('Ready when you are');
+    expect(textOf(P.cspWork)).toContain('Start talking');
+  });
+  it('has her own page, lit on her tab, which “Build quote with Caspar” opens', () => {
+    const s = P.screens.caspar;
+    expect(s.t).toBe('csp');
+    expect(textOf(s.m)).toContain('Caspar Beta · your assistant in the app');
+    expect(P.tabs.csp).toMatch(/class="m-tab m-tab-csp on" data-caspar aria-label="Talk to Caspar" aria-current="page"/);
+    expect(P.tabs.ops).not.toContain('m-tab-csp on');
+    expect(P.sheets.create.body).toMatch(/data-tab="caspar"><svg[^]*?<b>Build quote with Caspar<\/b>/);
+    expect(P.sheets.create.body).not.toContain('data-caspar');
+  });
+  it('has her round button for the screens without tabs', () => {
+    expect(P.fab).toContain('id="m-csp-fab"');
+    expect(P.fab).toContain('aria-label="Talk to Caspar"');
+  });
+});
+
+describe('the editors', () => {
+  const build = P.screens['build/qt-5981'], draft = P.screens['build/qt-330'];
+  const inv = P.screens['inv-edit/in-5981'], wo = P.screens['wo-edit/wo-5981'];
+  it('are drawn for QT-5981, QT-330, IN-5981 and WO-5981, docked and without tabs', () => {
+    for (const s of [build, draft, inv, wo]) { expect(s).toBeTruthy(); expect(s.x).toBe(1); expect(s.b).toBe(1); expect(s.f).toContain('m-bld-bar'); }
+    expect([build.n, draft.n, inv.n, wo.n]).toEqual(['Edit QT-5981', 'Edit QT-330', 'Edit IN-5981', 'Edit WO-5981']);
+  });
+  it('the builder: the approved-and-unlocked banner, the lines, the margin', () => {
+    expect(textOf(build.m)).toContain('This quote is approved and unlocked. After you save, lock it again on the quote so the changes reach the work order.');
+    expect(textOf(build.m)).toContain('Cost $1,094.14 · Margin 61.0% · $1,714.12');
+    expect(textOf(build.m)).toContain('Show on the PDF');
+    expect(textOf(build.m)).toContain('Line items 4');
+    expect(textOf(build.f || '')).toContain('Total $2,901.93');
+    expect(build.f).toContain('data-sheet="totals/qt-5981"');
+    expect(textOf(draft.m)).not.toContain('approved and unlocked');
+    expect(textOf(draft.m)).toContain('Lead · tap to change');
+  });
+  it('QT-330: the floor options carry the measured cartons, and the totals are the quote’s own', () => {
+    const q = phoneWorld().data.quotes.find((r) => r.id === 'qt-330')!;
+    const floor = q.materials.filter((m: { _section?: number }) => (m._section || 0) === 0);
+    expect(floor.map((m: { quantity: number }) => m.quantity)).toEqual(thread.quote.sections[0]!.materials.map((m) => m.quantity));
+    expect(floor.every((m: { quantity: number; totalPrice: number }) => m.quantity > 0 && m.totalPrice > 0)).toBe(true);
+    expect(q.sections[0]).toMatchObject({ multipleChoice: true });
+    const t = mqTotals(q);
+    expect([t.subtotal, t.tax, t.total]).toEqual([thread.quote.totalsAtSend.subtotal, thread.quote.totalsAtSend.tax, thread.quote.totalsAtSend.total]);
+    expect([q.subtotal, q.tax, q.total]).toEqual([t.subtotal, t.tax, t.total]);
+    expect(textOf(draft.m)).toContain(`Cost ${fmtMoney(t.cost)} · Margin`);
+    expect(textOf(draft.f || '')).toContain(`Total ${fmtMoney(t.total)}`);
+    expect(textOf(draft.m)).not.toMatch(/\b0(\.00)? SqFt/);
+  });
+  it('QT-5981’s Edit asks to unlock first; QT-330’s opens the builder; IN-5981 and WO-5981 open theirs', () => {
+    expect(P.screens['quote/qt-5981'].h).toContain('data-sheet="unlock/qt-5981"');
+    expect(P.screens['quote/qt-5981'].m).toContain('data-sheet="unlock/qt-5981"');
+    const sh = P.sheets['unlock/qt-5981'];
+    expect(sh.title).toBe('QT-5981 is locked');
+    expect(textOf(sh.body)).toContain('The work order and invoice were made from these lines. Unlock it to edit. When you lock it again, your saved changes go to the work order as a change order to review.');
+    expect(sh.body).toMatch(/data-go="build\/qt-5981" data-toast="In the app[^"]*">Unlock and edit/);
+    expect(P.screens['quote/qt-330'].m).toContain('data-go="build/qt-330"');
+    expect(P.screens['invoice/in-5981'].m).toContain('data-go="inv-edit/in-5981"');
+    expect(P.screens['work-order/wo-5981'].m).toContain('data-go="wo-edit/wo-5981"');
+  });
+  it('the invoice and work order editors', () => {
+    expect(textOf(inv.m)).toContain('Balance');
+    expect(textOf(inv.f || '')).toContain('Total $2,901.93');
+    expect(textOf(wo.m)).toContain('Install list');
+    expect(textOf(wo.f || '')).toContain('WO-5981 Not scheduled');
+    expect(wo.m).toContain('<option value="" selected>Not assigned</option>');
+  });
+  it('change nothing: every field is read-only and says what it does in the app', () => {
+    const html = [build, draft, inv, wo].map((s) => s.m + s.f).join('');
+    const fields = [...html.matchAll(/<(input|textarea)\b[^>]*>/g)].map((m) => m[0]);
+    expect(fields.length).toBeGreaterThan(20);
+    for (const f of fields) expect(f).toMatch(/ readonly data-toast="In the app| disabled/);
+    const ro = [...html.matchAll(/data-ro-toast="([^"]*)"/g)].map((m) => unesc(m[1]));
+    expect(ro.length).toBeGreaterThan(5);
+    expect(ro.filter((t) => !t.startsWith('In the app'))).toEqual([]);
+    expect(html).not.toContain('contenteditable');
+  });
+});
+
+describe('notes and the bell', () => {
+  it('each note of a lead has its ⏰ Remind / assign', () => {
+    const m = P.screens['lead/ld-16'].m;
+    expect(m).toContain('<li data-nr-note="#1">');
+    expect((m.match(/<div class="m-nr-row"><button type="button" class="nr-add"/g) || []).length).toBe(2);
+  });
+  it('QT-5981’s approval reads as the app’s customer-approval notification', () => {
+    expect(P.sheets.bell.body).toContain('data-go="quote/qt-5981"><span class="m-bell-ico" aria-hidden="true">🎉</span><span class="m-bell-t"><b>Quote approved: QT-5981</b><small>Chuck Miller · approved by the customer online · $2,901.93</small>');
+  });
+  it('the sales reps come from the people whose role is sales rep (_deriveSalesReps)', () => {
+    expect(systemSalesReps().map((r) => r.name)).toEqual(['Dale Whitaker', 'Jeff Bozos', 'Marisol Vega']);
+  });
+});

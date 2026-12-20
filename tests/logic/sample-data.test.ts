@@ -9,7 +9,9 @@ import {
 
 const { DEMO_TODAY, demoDate, shop, reps, installers, leads, incomingLeads, counters, products, labor, thread } = sample;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SEED = 'C:/dev/floorlogicdemo/scripts/demo-seed.mjs';
+// demo-seed.mjs lives in the separate demo repo, not here: SEED_LEADS below is its transcription.
+// Point FLOORLOGIC_DEMO_SEED at a checkout of it to compare against the file itself.
+const SEED = process.env.FLOORLOGIC_DEMO_SEED || '';
 
 // The demo seed's ten leads (demo-seed.mjs L171-180).
 const SEED_LEADS = [
@@ -81,7 +83,7 @@ describe('leads mirror the demo seed', () => {
     expect(leads.map((l) => [l.number, l.name, l.projectType, l.status, l.estimatedValue, l.source, l.salesRepId])).toEqual(SEED_LEADS.map((r) => [...r]));
   });
 
-  it.runIf(existsSync(SEED))('…and agree with demo-seed.mjs itself', () => {
+  it.runIf(!!SEED && existsSync(SEED))('…and agree with demo-seed.mjs itself (needs FLOORLOGIC_DEMO_SEED)', () => {
     const seed = readFileSync(SEED, 'utf8');
     const rows = [...seed.matchAll(/lead\('ld-\d+', '(LD-\d+)', '([^']+)', '\([^)]+\) [^']+', '[^']*', '([^']+)', '([a-z_]+)', (\d+), '([^']+)', '(ct-rep-\d)'/g)]
       .map((m) => [m[1], m[2], m[3], m[4], Number(m[5]), m[6], m[7]]);
@@ -162,7 +164,9 @@ describe('the thread: LD-056 → QT-330 → WO-330 / IN-330 → job costing', ()
     expect([q.taxRate, q.taxCounty, q.totals.taxLabel]).toEqual([0.08265, 'Washoe County', 'Tax (8.265%)']);
     expect(q.paymentTerms).toBe('50% Deposit / 50% on Completion');
     expect(q.totalsAtSend).toMatchObject({ subtotal: 7195.79, tax: 376.14, total: 7571.93 });
-    expect(q.depositAtSend).toBe(3785.96);
+    // Fixed app: 50% of the stored total in cents ($7,571.93) → $3,785.97. The October / 355eda6 app
+    // took 50% of $7,571.9265 → $3,785.96 (the parity test checks that against the app's builder).
+    expect(q.depositAtSend).toBe(3785.97);
     expect(q.selection).toEqual({ pickOne: { 0: 'mat-1' }, optional: [2] });
     expect(q.totals).toMatchObject({ materials: 5331.27, labor: 2852.8, subtotal: 8184.07, tax: 440.63, total: 8624.7 });
     expect(q.deposit).toBe(4312.35);

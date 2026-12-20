@@ -22,8 +22,9 @@
 //             header's "Create WO & Invoice" (L20708) asks (confirmConvertApprovedQuote L19934), then
 //             approveQuote (L19982) makes WO-5981 + IN-5981 — numbered from the quote number.
 //
-// Every number comes from src/lib/logic. The quote's money follows the FIXED app (quote-fixed.ts —
-// provisional until the app's 2026-12 money fix ships): margin without tax, one deposit rounding
+// Every number comes from src/lib/logic. The quote's money follows MONEY_RULES (money-rules.ts —
+// the fixed app, provisional until the app's 2026-12 money fix ships; the same switches drive the
+// Work order, Invoice and Job costing tabs): margin without tax, one deposit rounding
 // rule, a pre-tax section subtotal, a labor line typed 0 bills $0. Fictional sample data; nothing
 // leaves the browser.
 import gsap from 'gsap';
@@ -240,7 +241,7 @@ export function quoteTotals(seed: QmSeed, s: QmState): QuoteTotals {
   return computeQuoteTotals({ sections: [{ title: s.doc.title, kind: 'required', materials, labors }], taxRate: seed.quote.taxRate, taxExempt: seed.quote.taxExempt }, undefined, FIXED_LABOR_RULE);
 }
 
-/** "→ $1,450.97 due upfront" — the fixed app's one rounding rule (depositSplit, quote-fixed.ts). */
+/** "→ $1,450.97 due upfront" — the fixed app's one rounding rule (depositSplit, money-rules.ts). */
 export function downPaymentLine(t: QuoteTotals, pct: number): string {
   return downPaymentDueLine(t.raw.total, pct);
 }
@@ -358,6 +359,17 @@ export function lockedBannerText(converted: boolean): string {
   return converted
     ? 'The work order and invoice were made from these line items. Click any section’s 🔒 icon to unlock and edit — re-locking will submit a <strong>change order</strong> to the linked work order for review.'
     : 'No work order or invoice has been made from it yet. 🔨 Create WO &amp; Invoice makes them from these line items. Click any section’s 🔒 icon to unlock and edit.';
+}
+
+/**
+ * The banner on an approved quote once it is UNLOCKED. With no work order linked, nothing goes for
+ * review on re-lock — the fixed app says so (quote-money-fixes ecb6e08, pending push). The site
+ * doesn't unlock (the lock answers with a toast), so the toast carries this text.
+ */
+export function unlockedBannerText(converted: boolean): string {
+  return converted
+    ? 'Re-lock it when you are done (click any section’s 🔓 icon) — re-locking makes a change order for the linked work order to review.'
+    : 'Re-lock it when you are done (click any section’s 🔓 icon). No work order is linked yet, so no change order is made.';
 }
 
 function bBanner(seed: QmSeed, s: QmState): string {
@@ -486,7 +498,7 @@ function bLabRow(seed: QmSeed, s: QmState, ui: QmUi, l: QmLab, i: number, locked
     + `<td class="qb-c-item"><div class="qb-ta"><textarea class="qb-row-text qb-row-name-lab" rows="1" id="qm-name-lab-${i}" data-name="lab:${i}" aria-label="Labor line name"${dis}>${esc(l.name)}</textarea></div>`
     + `<div class="qb-info"><button type="button" class="qb-info-btn" data-say="lab-info:${i}" title="Click for full labor details">ⓘ Labor Info</button><span class="ln-areas-sep" aria-hidden="true">·</span>${ar.link}</div>${ar.box}</td>`
     + `<td class="qb-c-desc${pdfOff('desc')}"><div class="qb-ta"><textarea class="qb-row-text" rows="1" id="qm-desc-lab-${i}" data-ldesc="${i}" placeholder="Details..." aria-label="Details, ${esc(l.name)}"${dis}>${esc(l.description || '')}</textarea></div></td>`
-    + `<td class="qb-c-qty${pdfOff('qty')}"><div class="qb-qtywrap"><input class="qb-num" type="number" step="0.01" inputmode="decimal" id="qb-qty-lab-${i}" data-qty="lab:${i}" value="${esc(fmtQty(l.quantity))}" placeholder="0" aria-label="Quantity, ${esc(l.name)} (${esc(l.uom)})"${dis}>`
+    + `<td class="qb-c-qty${pdfOff('qty')}"><div class="qb-qtywrap"><input class="qb-num" type="number" step="0.01" inputmode="decimal" id="qb-qty-lab-${i}" data-qty="lab:${i}" value="${esc(fmtQty(l.quantity))}" placeholder="${LAB_QTY_PLACEHOLDER}" title="${LAB_QTY_TITLE}" aria-label="Quantity, ${esc(l.name)} (${esc(l.uom)})"${dis}>`
     + `${uomSelect(`qm-uom-lab-${i}`, `data-uom="lab:${i}"`, l.uom, seed.uoms, `Unit, ${l.name}`, locked)}</div></td>`
     + `<td class="qb-c-price${pdfOff('price')}"><div class="qb-moneywrap"><span class="qb-dollar" aria-hidden="true">$</span><input class="qb-num qb-num-price" type="number" step="0.01" inputmode="decimal" id="qb-pr-lab-${i}" data-price="lab:${i}" value="${cents(l.retailPrice)}" aria-label="Price per ${esc(l.uom || 'unit')}, ${esc(l.name)}"${dis}></div>`
     + `<div class="qb-cost is-private"><button type="button" class="qb-cost-btn" data-say="cost:lab:${i}" title="Click to edit cost &amp; margin — never shown to customer">💰 ${c > 0 ? 'Cost $' + c.toFixed(2) : 'Set cost'}</button></div></td>`
@@ -775,6 +787,14 @@ export function lineRef(d: QmDoc, key: string): LineRef | null {
  * setQBMaterialQty (L21138) / qbSetLabQty (L21305): blank stays blank, a carton product snaps UP to
  * whole cartons, anything else is kept as typed — a negative is a credit.
  */
+/**
+ * A labor line's quantity box: a grey "1" when blank, because a blank labor quantity bills once
+ * (a flat-rate line) and a typed 0 bills $0 (MONEY_RULES.laborZeroQty). Fixed app, quote-money-fixes
+ * ecb6e08 (pending push); the October app showed "0" here while billing a blank line as 1.
+ */
+export const LAB_QTY_PLACEHOLDER = '1';
+export const LAB_QTY_TITLE = 'Blank counts as 1 — type 0 to bill $0';
+
 export function applyQty(d: QmDoc, key: string, raw: string): boolean {
   const L = lineRef(d, key);
   if (!L) return false;
@@ -1003,7 +1023,7 @@ export function sayFor(key: string, seed: QmSeed, s: QmState): string {
   const d = s.doc;
   switch (k) {
     case 'back': return `In the app, Back returns to the Quotes list — ${n} stays here in this demo.`;
-    case 'customer': return isCustomer(s) ? 'In the app this opens Chuck Miller’s customer card.' : `In the app this opens ${seed.lead.name}’s lead card (${seed.lead.number}).`;
+    case 'customer': return isCustomer(s) ? `In the app this opens ${seed.lead.name}’s customer card.` : `In the app this opens ${seed.lead.name}’s lead card (${seed.lead.number}).`;
     case 'eye': return `In the app this lists ${n}’s sends, link views and PDFs.`;
     case 'version': return `In the app this lists ${n}’s ${seed.quote.versionsCount} saved versions to look back at.`;
     case 'share': return `Sharing is off in this demo — in the app Share sends ${n} by email or text, previews the PDF or copies the customer link.`;
@@ -1013,14 +1033,14 @@ export function sayFor(key: string, seed: QmSeed, s: QmState): string {
     case 'rep': return `In the app this picks the sales rep from your team — ${seed.quote.salesRep} stays on this sample.`;
     case 'rep2': return 'In the app this picks a second sales rep from your team — none is set on this sample.';
     case 'terms-pick': return `In the app this picks the payment terms — this sample keeps “${seed.quote.paymentTerms}”.`;
-    case 'view': return isCustomer(s) ? 'In the app this opens Chuck Miller’s full customer record.' : `In the app this opens ${seed.lead.name}’s lead record.`;
+    case 'view': return isCustomer(s) ? `In the app this opens ${seed.lead.name}’s full customer record.` : `In the app this opens ${seed.lead.name}’s lead record.`;
     case 'change': return 'In the app this picks a different customer or lead for this quote.';
     case 'property': return 'In the app this picks a different property of this customer.';
     case 'bundle-all': return 'In the app this sorts every line into a Materials and a Labor bundle — this quote is already bundled.';
     case 'add-bundle': return 'In the app this adds a new, empty bundle to this section.';
     case 'section-menu': return 'In the app this menu shows the Job Area, marks the section optional or pick-one, adds it to a choice group or moves it.';
     case 'lock-off': return 'The lock engages once the quote is approved.';
-    case 'lock-on': return `In the app this unlocks the approved quote so you can edit it${s.converted ? ' — re-locking sends a change order to the linked work order for review' : ''}.`;
+    case 'lock-on': return `In the app this unlocks the approved quote so you can edit it. ${unlockedBannerText(!!s.converted)}`;
     case 'add-line': return `Adding lines is off in this demo — in the app this searches your catalog and labor list${a ? ` and adds the line to the ${a} bundle` : ''}.`;
     case 'add-section': return 'In the app this adds a new section — its ⋮ menu can make it optional or a pick-one choice.';
     case 'mat-info': return `In the app this shows ${d.materials[Number(a)]?.item || 'the product'}’s catalog details, vendor and stock.`;

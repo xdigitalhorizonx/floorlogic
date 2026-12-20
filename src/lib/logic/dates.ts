@@ -100,3 +100,23 @@ export function statusBarTime(local: string | null | undefined): string {
   const m = /T(\d{2}):(\d{2})/.exec(local || '');
   return m ? `${Number(m[1]) % 12 || 12}:${m[2]}` : '';
 }
+
+const SHOP_ZONE = 'America/Los_Angeles';
+/**
+ * A shop wall-clock time ('2026-12-17T12:05', no zone — `chain.times`) as an instant, with the
+ * offset Reno uses on that date (-08:00 in winter, -07:00 in summer), as tools/pacific-time.mjs.
+ */
+export function shopTimeMs(local: string): number {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(local);
+  if (!m) return NaN;
+  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: SHOP_ZONE, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const wall = (ms: number): string => {
+    const p = Object.fromEntries(fmt.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  };
+  for (const off of ['-08:00', '-07:00']) {
+    const ms = Date.parse(`${local}:00${off}`);
+    if (wall(ms) === local) return ms;
+  }
+  return Date.parse(`${local}:00-08:00`);
+}

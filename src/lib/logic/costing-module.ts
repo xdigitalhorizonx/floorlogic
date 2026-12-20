@@ -534,6 +534,13 @@ export function suppliesAddedToast(n: number, total: number, skipped: number): s
   return `🔩 ${n} suppl${n === 1 ? 'y' : 'ies'} added · ${fmtMoney(round2(total))}${skipped ? ` (${skipped} skipped — no amount)` : ''}`;
 }
 
+/** `_ppCheckTaken`: another check payment already under this number (the one being edited aside). */
+export function checkOnFile(book: Pick<CmBook, 'payments'>, ref: string, exceptId = ''): CmPayment | null {
+  const s = String(ref || '').trim();
+  if (!s) return null;
+  return book.payments.find((p) => p.id !== exceptId && isCheckMethod(p.method) && String(p.checkNumber || '').trim() === s) ?? null;
+}
+
 /** `saveTechPayment`'s check-number guard (L29755): the confirm, or null when the number is free. */
 export function checkTakenConfirm(book: Pick<CmBook, 'payments'>, method: string, ref: string): string | null {
   const s = String(ref || '').trim();

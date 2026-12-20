@@ -159,7 +159,7 @@ function buildWorld({ taxRate, taxCounty }) {
     { n: 318, cu: 'cu-21', site: 'Owens residence, Sparks, NV', rep: 'ct-rep-2', type: 'Residential — Hardwood', name: 'Living + dining', desc: 'Heritage oak, glue-down through living and dining. New base.',
       mats: [M('p-hw-best', area('p-hw-best', 620)), M('p-base-325', 180)], labs: [custom('Hardwood install — glue-down', 'SqFt', 620, 2.6, 4.25)],
       created: -50, sent: -49, approved: -47, terms: L.DEFAULT_PAYMENT_TERMS[5],
-      wo: { status: 'paid', scheduled: -41, days: 3, crew: 'ct-ins-1', started: -41, completed: -38, paid: -34 },
+      wo: { status: 'paid', scheduled: -42, days: 3, crew: 'ct-ins-1', started: -42, completed: -38, paid: -34 },
       inv: { final: true, pays: [['ip-318-1', 'half', -47, ONLINE, 'Deposit — paid on the live invoice'], ['ip-318-2', 'rest', -36, 'Check', 'Check 2187 — balance']] } },
     { n: 319, cu: 'cu-10', site: 'Whitmore Building, Suite 120, Reno, NV', rep: 'ct-rep-1', type: 'Commercial — LVP', name: 'Suite 120 lobby + corridor', desc: 'Summit LVP through the suite 120 lobby and corridor. Weekend install.',
       mats: [M('p-lvp-good', area('p-lvp-good', 1240))], labs: [LB('l-lvp-install', 1240)],
@@ -179,7 +179,7 @@ function buildWorld({ taxRate, taxCounty }) {
     { n: 322, cu: 'cu-9', site: 'Ellsworth residence, Reno, NV', rep: 'ct-rep-1', type: 'Residential — LVP', name: 'Main level', desc: 'Summit LVP through the main level: great room, kitchen, hall. Demo existing carpet, haul away.',
       mats: [M('p-lvp-good', area('p-lvp-good', 1650)), M('p-base-325', 420)], labs: [LB('l-lvp-install', 1650), LB('l-demo-carpet', 1650)],
       created: -12, sent: -11, approved: -9, terms: L.DEFAULT_PAYMENT_TERMS[5],
-      wo: { status: 'scheduled', scheduled: 3, days: 2, crew: 'ct-ins-1', ordered: -8, eta: -3 },
+      wo: { status: 'scheduled', scheduled: 4, days: 2, crew: 'ct-ins-1', ordered: -8, eta: -3 },
       inv: { pays: [['ip-322-1', 'half', -9, ONLINE, 'Deposit — paid on the live invoice']] } },
     { n: 323, cu: 'cu-11', site: 'Sage Creek, Lot 14, Sparks, NV', rep: 'ct-rep-2', type: 'New construction — LVP', name: 'Lot 14', desc: 'Lot 14 flooring package: Summit LVP through the lower level, new base throughout.',
       mats: [M('p-lvp-good', area('p-lvp-good', 1830)), M('p-base-325', 360)], labs: [LB('l-lvp-install', 1830)],
@@ -296,7 +296,7 @@ function buildWorld({ taxRate, taxCounty }) {
     PO('po-1189', 'JPO-1189', 'wo-322', 'p-lvp-good', area('p-lvp-good', 1650), 'received', -8, -3, -3),
     PO('po-1190', 'JPO-1190', 'wo-322', 'p-base-325', 432, 'received', -8, -3, -3, '27 × 16 ft lengths'),
     PO('po-1191', 'JPO-1191', 'wo-323', 'p-lvp-good', area('p-lvp-good', 1830), 'ordered', -7, 5, null),
-    PO('po-1192', 'JPO-1192', 'wo-321', 'p-lvp-better', area('p-lvp-better', 1240), 'received', -12, -4, -4),
+    PO('po-1192', 'JPO-1192', 'wo-321', 'p-lvp-better', area('p-lvp-better', 1240), 'received', -12, -6, -6),
   ];
 
   // The work orders' material lines carry what ordering and receiving wrote on them (Order
@@ -362,8 +362,8 @@ function buildWorld({ taxRate, taxCounty }) {
   const calendar_events = [
     ce(1, 'Carpet — Silver Sage 2A (WO-325)', 0, '08:00', '12:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-325'),
     ce(2, 'Night install — Juniper Hill Café (WO-321)', 0, '17:00', '23:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-321'),
-    ce(3, 'Install — Ellsworth (WO-322) day 1', 3, '08:00', '16:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-322'),
-    ce(4, 'Install — Ellsworth (WO-322) day 2', 4, '08:00', '16:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-322'),
+    ce(3, 'Install — Ellsworth (WO-322) day 1', 4, '08:00', '16:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-322'),
+    ce(4, 'Install — Ellsworth (WO-322) day 2', 5, '08:00', '16:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-322'),
     ce(5, 'Final walkthrough — Juniper Hill Café', 1, '15:00', '15:30', 'Reno, NV', 'green', 'event', 'job', 'wo-321'),
     ce(6, 'Delivery — JPO-1191 (Sage Creek lot 14)', 5, '09:00', '10:00', 'Warehouse dock', 'purple', 'event', 'job', 'wo-323'),
     ce(7, 'Carpet — Silver Sage 4C (WO-327)', 5, '08:00', '14:00', 'Reno, NV', 'blue', 'job', 'job', 'wo-327'),
@@ -422,7 +422,7 @@ function buildWorld({ taxRate, taxCounty }) {
   });
   const leads = [
     lead('ld-7', 'LD-047', 'Ruth & Allen Mercer', '(775) 555-0147', 'Reno, NV', 'Retail', 'Carpet — three bedrooms', 'site_survey_scheduled', 6800, 'Referral', 'ct-rep-1', { created: -9, stage: -2, survey: 1, followUp: 1 }),
-    lead('ld-8', 'LD-048', 'Bluebunch Physical Therapy', '(775) 555-0148', 'Sparks, NV', 'Commercial', 'LVT — clinic floor', 'send_quote', 11800, 'Website', 'ct-rep-2', { created: -11, stage: -3, survey: -4, followUp: 2 }),
+    lead('ld-8', 'LD-048', 'Bluebunch Physical Therapy', '(775) 555-0148', 'Sparks, NV', 'Commercial', 'LVT — clinic floor', 'send_quote', 11800, 'Website', 'ct-rep-2', { created: -11, stage: -3, survey: -6, followUp: 2 }),
     lead('ld-9', 'LD-049', 'Diane Kowalski', '(775) 555-0149', 'Reno, NV', 'Retail', 'Laminate — living room + hall', 'follow_up', 4600, 'Google', 'ct-rep-1', { created: -16, stage: -5, followUp: 0 }),
   ];
   return { customers, leads, quotes, jobs, invoices, job_pos, job_costs, tasks, calendar_events, notes, activities, sample_checkouts, inventory_items, quote_interactions };

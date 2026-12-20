@@ -5,6 +5,7 @@
 // Anything that would save, send, call or leave the page says what it does in the app instead.
 // Behaviour follows mobile.js 2f5ba24 (M.go / M.tab / M.back, popMenu, sheet, searchTab, toast).
 import { calendarMain, shiftMonth, type Scope } from '../lib/phone-app/view';
+import { CAPTION, dayAnnouncement, menuHtml, navMemory, payloadProblem, sheetHtml, sidewaysWheel } from '../lib/phone-app/chrome';
 import type { PhonePayload } from '../lib/phone-app/render';
 
 /** Back from a page opened straight from a tab goes to its list (mobile.js M.back). */
@@ -13,12 +14,11 @@ const PARENT: Readonly<Record<string, string>> = { lead: 'leads', customer: 'cus
 const MENU_OF: Readonly<Record<string, string>> = { lead: 'leads', customer: 'customers', quote: 'quotes', 'work-order': 'work-orders', invoice: 'invoices', stock: 'inventory' };
 /** index.html _gsAbbr: a street word typed short finds it written long, and back. */
 const GS_ABBR: Readonly<Record<string, string>> = { st: 'street', str: 'street', ave: 'avenue', av: 'avenue', rd: 'road', roa: 'road', dr: 'drive', drv: 'drive', dri: 'drive', ln: 'lane', lan: 'lane', ct: 'court', crt: 'court', cir: 'circle', circ: 'circle', blvd: 'boulevard', blv: 'boulevard', boul: 'boulevard', pkwy: 'parkway', pky: 'parkway', hwy: 'highway', pl: 'place', pla: 'place', ter: 'terrace', terr: 'terrace', trl: 'trail', sq: 'square', wy: 'way', n: 'north', s: 'south', e: 'east', w: 'west', ne: 'northeast', nw: 'northwest', se: 'southeast', sw: 'southwest', apt: 'unit', ste: 'unit', suite: 'unit', bldg: 'building', fl: 'floor', rm: 'room' };
-const ACT = '[data-go],[data-toast],[data-seg],[data-sheet],[data-menu],[data-caspar],[data-close],[data-back],[data-cal],[data-csp-close],[data-csp-side],.m-scrim,.m-pop-i';
+const ACT = '[data-go],[data-toast],[data-seg],[data-sheet],[data-menu],[data-caspar],[data-tab],[data-close],[data-back],[data-cal],[data-csp-close],[data-csp-side],[data-csp-type],.m-scrim,.m-pop-i';
 // (a[href] only: the icons' <use href> are not stops.)
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 const MONEY = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const money = (n: number) => '$' + MONEY.format(n);
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 const baseName = (key: string) => key.split(/[/?]/)[0];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const shown = (el: HTMLElement) => el.getClientRects().length > 0;
@@ -93,29 +93,68 @@ function morphAround(oldRoot: HTMLElement, fresh: DocumentFragment, keep: Elemen
 
 interface Layer { el: HTMLElement; opener: HTMLElement | null; menu?: HTMLElement }
 
+/** One try at the screens: the whole file in the right shape, or a rejection (a hang ends at 15 s). */
+async function fetchPayload(url: string): Promise<PhonePayload> {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl ? window.setTimeout(() => ctl.abort(), 15000) : 0;
+  try {
+    const r = await fetch(url, ctl ? { signal: ctl.signal } : undefined);
+    if (!r.ok) throw new Error('phone app: ' + r.status);
+    const x: unknown = await r.json();
+    const why = payloadProblem(x);
+    if (why) throw new Error('phone app: ' + why);
+    return x as PhonePayload;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+const pause = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
+/** The screens, tried a second time after a pause (a dropped connection, a deploy mid-swap). */
+export async function loadPayload(url: string, get: (url: string) => Promise<PhonePayload> = fetchPayload, wait: (ms: number) => Promise<unknown> = pause): Promise<PhonePayload> {
+  try {
+    return await get(url);
+  } catch {
+    await wait(1200 + Math.round(Math.random() * 800));
+    return get(url);
+  }
+}
+/** The words under the phone: "Tap around." once it answers taps, the truth when it can't. */
+export function setCaption(root: Element, state: 'live' | 'failed'): void {
+  const el = root.closest('figure')?.querySelector<HTMLElement>('[data-pa-cap]');
+  if (el) el.textContent = CAPTION[state];
+}
+
 export function initPhoneApp(): void {
   const root = document.querySelector<HTMLElement>('[data-pa]');
   if (!root || root.dataset.paOn) return;
   root.dataset.paOn = '1';
-  fetch(root.dataset.pa || '/phone-app/screens.json')
-    .then((r) => (r.ok ? r.json() : Promise.reject(new Error('phone app: ' + r.status))))
-    .then((p: PhonePayload) => run(root, p))
-    // No screens: the phone stays the still Calendar it was drawn as.
-    .catch(() => { root.dataset.paOn = ''; });
+  loadPayload(root.dataset.pa || '/phone-app/screens.json')
+    .then((p) => { run(root, p); setCaption(root, 'live'); })
+    // No screens: the phone stays the still Calendar it was drawn as, and says so.
+    .catch(() => { root.dataset.paOn = ''; setCaption(root, 'failed'); });
 }
 
 function run(root: HTMLElement, p: PhonePayload): void {
   const q = <T extends HTMLElement = HTMLElement>(sel: string, from: ParentNode = root) => from.querySelector<T>(sel);
   const screenBox = root.parentElement as HTMLElement;
-  const hd = q('#m-hd')!, main = q('#m-main')!, tabs = q('#m-tabs')!, layer = q('#m-layer')!, toasts = q('#toast-container')!, live = q('[data-pa-live]')!;
+  const hd = q('#m-hd')!, main = q('#m-main')!, foot = q('#m-foot')!, tabs = q('#m-tabs')!, layer = q('#m-layer')!, toasts = q('#toast-container')!, live = q('[data-pa-live]')!;
+  // Caspar's round button (mobile.js cdBuild), for the screens without the bottom tabs.
+  root.insertAdjacentHTML('beforeend', p.fab);
+  const fab = q<HTMLButtonElement>('#m-csp-fab')!;
   const sprite = q('.pa-sprite');
   if (sprite) { sprite.insertAdjacentHTML('afterend', p.sprite); sprite.remove(); }
 
   let stack: string[] = ['calendar'];
-  const scrollMem: Record<string, number> = {};
+  /** Where each screen was scrolled to (back to a page, back to a tab), and the filter each list
+   *  was last on (a tab opens its list as you left it). */
+  const mem = navMemory();
+  const remember = (key: string) => mem.shown(key, stack.length);
   const cal = { month: p.today.slice(0, 7), sel: p.today, scope: 'company' as Scope };
   const layers: Layer[] = [];
   let csp: HTMLElement | null = null, cspOpener: HTMLElement | null = null;
+  /** Caspar's view, shared by her sheet and her page as in caspar.js (one page, two homes):
+   *  'start' until "Rather type?" turns her to 'work'. */
+  let cspView: 'start' | 'work' = 'start';
   /** The words in each list's search box, and the filter that was on before typing began. */
   const searchQ: Record<string, string> = {}, tabBefore: Record<string, string> = {};
   const top = () => stack[stack.length - 1];
@@ -146,6 +185,12 @@ function run(root: HTMLElement, p: PhonePayload): void {
     hd.innerHTML = s.h;
     main.innerHTML = key === 'calendar' ? calendarMain(p.calendar, cal.month, cal.sel, cal.scope) : s.m;
     tabs.innerHTML = p.tabs[s.t];
+    // An editor docks its Total and Save at the bottom and hides the tabs (mobile.js render).
+    foot.innerHTML = s.f || '';
+    root.classList.toggle('m-has-foot', !!s.f);
+    root.classList.toggle('m-no-tabs', !!s.x);
+    if (key === 'caspar') cspHome(q<HTMLElement>('.csp', main));
+    paintCaspar();
     main.scrollTop = scroll;
     hd.classList.toggle('m-hd-scrolled', main.scrollTop > 28);
     const box = searchBox();
@@ -158,21 +203,24 @@ function run(root: HTMLElement, p: PhonePayload): void {
    *  place in history (a filter). */
   function show(key: string, how: 'push' | 'tab' | 'back' | 'replace'): void {
     if (!p.screens[key]) return;
-    scrollMem[top()] = main.scrollTop;
+    mem.saveScroll(top(), main.scrollTop);
     closeAll();
     if (how === 'push') stack.push(key);
     else if (how === 'tab') stack = [key];
     else if (how === 'back') stack.pop();
     else stack[stack.length - 1] = key;
-    paint(key, how === 'back' ? scrollMem[key] || 0 : how === 'replace' ? main.scrollTop : 0);
+    remember(key);
+    paint(key, how === 'push' ? 0 : how === 'replace' ? main.scrollTop : mem.scrollOf(key));
     if (how !== 'replace') {
       say(p.screens[key].n);
       main.focus({ preventScroll: true });
     }
   }
+  /** The list you are on, picked again: back to its top, as it is (filter and search kept). */
+  const onList = (name: string) => stack.length === 1 && baseName(top()) === name;
   function tab(name: string): void {
-    if (stack.length === 1 && top() === name) { closeAll(); main.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); return; }
-    show(name, 'tab');
+    if (onList(name)) { closeAll(); main.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); return; }
+    show(mem.tabTarget(name, (k) => !!p.screens[k]), 'tab');
   }
   function back(): void {
     if (stack.length > 1) show(stack[stack.length - 2], 'back');
@@ -192,6 +240,7 @@ function run(root: HTMLElement, p: PhonePayload): void {
     const fresh = t.content, freshLabel = fresh.querySelector('.m-search');
     if (!label || !freshLabel || !morphAround(main, fresh, label, freshLabel)) { show(key, 'replace'); return; }
     stack[stack.length - 1] = key;
+    remember(key);
   }
 
   // ---------------------------------------------------------------- search --
@@ -283,10 +332,7 @@ function run(root: HTMLElement, p: PhonePayload): void {
     if (!s) return;
     const wrap = document.createElement('div');
     wrap.className = 'm-sheet-wrap';
-    wrap.innerHTML = '<div class="m-scrim"></div><section class="m-sheet' + (s.full ? ' m-sheet-full' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(s.title || 'Panel') + '">' +
-      '<div class="m-grab" aria-hidden="true"></div>' +
-      (s.title ? '<header class="m-sh-hd"><h2 aria-level="4">' + esc(s.title) + '</h2><button type="button" class="m-icbtn" data-close aria-label="Close">' + p.close + '</button></header>' : '') +
-      '<div class="m-sh-body">' + s.body + '</div></section>';
+    wrap.innerHTML = sheetHtml(s, p.close);
     addLayer(wrap, opener);
     say(s.title || '');
     const body = q('.m-sh-body', wrap);
@@ -299,10 +345,7 @@ function run(root: HTMLElement, p: PhonePayload): void {
     const cur = MENU_OF[baseName(top())] || baseName(top());
     const wrap = document.createElement('div');
     wrap.className = 'm-sheet-wrap m-pop-wrap';
-    wrap.innerHTML = '<div class="m-scrim m-pop-scrim"></div><div class="m-pop" role="menu" aria-label="' + esc(m.title) + '">' + m.items.map((it) => {
-      const on = it.route === cur;
-      return '<button type="button" role="menuitemradio" aria-checked="' + on + '" class="m-pop-i' + (on ? ' on' : '') + '" data-key="' + esc(it.route) + '">' + it.html + (on ? p.check : '') + '</button>';
-    }).join('') + '</div>';
+    wrap.innerHTML = menuHtml(m.title, m.items, cur, p.check);
     const pop = q('.m-pop', wrap)!;
     // Over its tab, kept inside the screen (mobile.js popMenu, measured in the phone's screen).
     const sr = screenBox.getBoundingClientRect(), r = btn.getBoundingClientRect();
@@ -318,6 +361,32 @@ function run(root: HTMLElement, p: PhonePayload): void {
   }
 
   // ---------------------------------------------------------------- Caspar --
+  /** Her page in one of its homes, in the view she is in (caspar.js paint), with its orbs drawn. */
+  function cspHome(el: HTMLElement | null): void {
+    if (!el) return;
+    if (cspView === 'work' && el.dataset.view !== 'work') { el.innerHTML = p.cspWork; el.dataset.view = 'work'; }
+    el.querySelectorAll<HTMLCanvasElement>('canvas.csp-orb').forEach(drawOrb);
+  }
+  /** mobile.js cdPaint: her tab is lit on her page and while her sheet is up; her round button
+   *  shows on a screen with no tabs while the sheet is down, just above what is docked there. */
+  function paintCaspar(): void {
+    const key = top(), s = p.screens[key];
+    const tb = q('.m-tab-csp', tabs);
+    if (tb) tb.classList.toggle('on', key === 'caspar' || !!csp);
+    const up = !!s && !!s.x && key !== 'caspar' && !csp;
+    fab.hidden = !up;
+    root.setAttribute('data-m-csp-fab', up ? '1' : '0');
+    fab.setAttribute('aria-label', baseName(key) === 'build' ? 'Work on this quote with Caspar' : 'Talk to Caspar');
+    if (up) fab.style.bottom = (foot.offsetHeight || 0) + 14 + 'px';
+  }
+  /** "Rather type? Chat with Caspar instead": the work view, and the keyboard in the message box. */
+  function cspType(btn: HTMLElement): void {
+    cspView = 'work';
+    const el = btn.closest<HTMLElement>('.csp');
+    if (!el) return;
+    cspHome(el);
+    q<HTMLInputElement>('.csp-compose input', el)?.focus({ preventScroll: true });
+  }
   /** caspar.js drawOrb as it first draws the orb, before anyone talks (idle, no voice level). */
   function drawOrb(cv: HTMLCanvasElement): void {
     const dpr = Math.min(2, window.devicePixelRatio || 1), size = cv.clientWidth || 120;
@@ -357,15 +426,17 @@ function run(root: HTMLElement, p: PhonePayload): void {
     csp.setAttribute('aria-label', 'Caspar');
     csp.innerHTML = p.caspar;
     root.appendChild(csp);
-    csp.querySelectorAll<HTMLCanvasElement>('canvas.csp-orb').forEach(drawOrb);
+    cspHome(q<HTMLElement>('.csp', csp));
     cspOpener = opener;
+    paintCaspar();
     say('Caspar');
-    (q<HTMLElement>('.csp-btn.primary', csp) || q<HTMLElement>(FOCUSABLE, csp))?.focus({ preventScroll: true });
+    (q<HTMLElement>('.csp-choice', csp) || q<HTMLElement>('.csp-btn.primary', csp) || q<HTMLElement>(FOCUSABLE, csp))?.focus({ preventScroll: true });
   }
   function closeCaspar(refocus = true): void {
     if (!csp) return;
     csp.remove();
     csp = null;
+    paintCaspar();
     if (refocus && cspOpener && cspOpener.isConnected) cspOpener.focus({ preventScroll: true });
   }
 
@@ -383,7 +454,12 @@ function run(root: HTMLElement, p: PhonePayload): void {
     // The keyboard stays on the control used (the day picked, the arrow, the switch).
     const again = act === 'pick' ? q<HTMLButtonElement>('[data-cal="pick:' + cal.sel + '"]', main) : q<HTMLButtonElement>('[data-cal="' + v + '"]', main);
     (again && !again.disabled ? again : q<HTMLElement>('.m-cal-d.on', main))?.focus({ preventScroll: true });
-    say(act === 'scope' ? (cal.scope === 'mine' ? 'Mine' : 'Company') : (q('.m-cal-day .m-sec-t', main)?.textContent || ''));
+    if (act === 'scope') { say(cal.scope === 'mine' ? 'Mine' : 'Company'); return; }
+    // The day, a pause, then what is on it: "Friday, Dec 18 · 2 items" (the heading's count is a
+    // bare number that would read as part of the date).
+    const head = q('.m-cal-day .m-sec-t', main), count = head && q('.m-count', head);
+    const dayText = head ? [...head.childNodes].filter((n) => n !== count).map((n) => n.textContent).join('') : '';
+    say(dayAnnouncement(dayText, count ? Number(count.textContent) : null, q('.m-cal-day .m-empty h3', main)?.textContent || ''));
   }
 
   // ---------------------------------------------------------------- events --
@@ -394,7 +470,13 @@ function run(root: HTMLElement, p: PhonePayload): void {
     const wrap = t.closest<HTMLElement>('.m-sheet-wrap');
     const inLayer = wrap ? layers.find((l) => l.el === wrap) : undefined;
     if (t.classList.contains('m-scrim') || d.close != null) { if (inLayer) closeLayer(inLayer); return; }
-    if (t.classList.contains('m-pop-i')) { if (inLayer) closeLayer(inLayer, false); tab(d.key || 'calendar'); return; }
+    if (t.classList.contains('m-pop-i')) {
+      // The choice you are already on keeps the keyboard on its tab; another opens its screen.
+      const key = d.key || 'calendar';
+      if (inLayer) closeLayer(inLayer, onList(key));
+      tab(key);
+      return;
+    }
     if (d.back != null) { back(); return; }
     if (d.menu) { openMenu(t); return; }
     if (d.cal) { calendarAct(d.cal); return; }
@@ -407,6 +489,9 @@ function run(root: HTMLElement, p: PhonePayload): void {
       return;
     }
     if (d.cspClose != null) { closeCaspar(); return; }
+    if (d.cspType != null) { cspType(t); return; }
+    // M.tab('caspar'): her own page, a fresh start on her tab (the + sheet's "Build quote with Caspar").
+    if (d.tab) { closeAll(); tab(d.tab); return; }
     if (d.cspSide != null) {
       const panel = t.closest<HTMLElement>('.csp-panel'), open = panel?.dataset.side !== 'open';
       if (panel) panel.dataset.side = open ? 'open' : '';
@@ -415,8 +500,18 @@ function run(root: HTMLElement, p: PhonePayload): void {
       if (em) em.textContent = open ? 'Hide' : 'Show';
       return;
     }
-    if (d.caspar != null) { const opener = inLayer ? inLayer.opener : t; closeAll(); openCaspar(opener); return; }
-    if (d.go) { show(d.go, 'push'); return; }
+    if (d.caspar != null) {
+      // M.casparTab: on her own page she is the screen already (back to its top).
+      if (top() === 'caspar') { closeAll(); main.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); return; }
+      // Her round button on the quote builder hands her the quote, on her own page (M.toCaspar).
+      if (t === fab && baseName(top()) === 'build') { toast('In the app this hands Caspar the quote, unsaved changes and all, on her own page; “Back to the quote builder” brings it back with her changes.'); return; }
+      const opener = inLayer ? inLayer.opener : t;
+      closeAll();
+      openCaspar(opener);
+      return;
+    }
+    // A step the app takes before it opens the screen (unlocking a quote) says so as it opens.
+    if (d.go) { show(d.go, 'push'); if (d.toast) toast(d.toast); return; }
     if (d.sheet) { openSheet(d.sheet, t); return; }
     if (d.toast) {
       // A switch that would change the record stays as it is; the toast says what it does.
@@ -466,6 +561,12 @@ function run(root: HTMLElement, p: PhonePayload): void {
   });
   root.addEventListener('change', (e) => {
     const t = e.target as HTMLSelectElement;
+    // An editor's picker: the choice goes back, and the toast says what it does in the app.
+    if (t.matches('select[data-ro-toast]')) {
+      [...t.options].forEach((o) => { o.selected = o.defaultSelected; });
+      toast(t.dataset.roToast || '');
+      return;
+    }
     if (!t.matches('select[data-pick]')) return;
     const key = t.selectedOptions[0]?.dataset.key;
     if (!key || !p.screens[key]) return;
@@ -481,6 +582,17 @@ function run(root: HTMLElement, p: PhonePayload): void {
     const input = q<HTMLInputElement>('input', form);
     toast(input && input.value.trim() ? 'In the app Caspar reads this and answers from the shop’s own records.' : 'In the app you type or talk to Caspar here.');
   });
+  // A plain mouse wheel over a row of filter chips moves the row while it can move, then the page.
+  root.addEventListener('wheel', (e) => {
+    if (e.ctrlKey) return;
+    const row = (e.target as Element).closest<HTMLElement>('.m-segs');
+    if (!row) return;
+    const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? row.clientWidth : 1;
+    const to = sidewaysWheel(row.scrollLeft, row.scrollWidth - row.clientWidth, e.deltaX * k, e.deltaY * k);
+    if (to == null) return;
+    e.preventDefault();
+    row.scrollLeft = to;
+  }, { passive: false });
   main.addEventListener('scroll', () => { hd.classList.toggle('m-hd-scrolled', main.scrollTop > 28); }, { passive: true });
   // Swipe the month left or right (mobile.js scrCalendar).
   let x0: number | null = null, y0 = 0;

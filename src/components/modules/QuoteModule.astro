@@ -477,6 +477,7 @@ const HL = [['#FEF08A', 'Yellow'], ['#BBF7D0', 'Green'], ['#BAE6FD', 'Blue'], ['
   .qm .qp-in:focus, .qm .qp-access-in:focus { border-color: #0074D3; box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
   .qm .qp-in-2 { margin-top: 4px; }
   .qm .qp-in::placeholder { color: #757575; }
+  .qm .qb-num::placeholder { color: #6b7280; opacity: 1; }
   .qm .qp-prop { margin-bottom: 6px; }
   .qm .qp-prop-card { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid #E5E7EB; border-radius: 3px; background: #fff; }
   .qm .qp-prop-t { flex: 1; min-width: 0; }
@@ -495,10 +496,13 @@ const HL = [['#FEF08A', 'Yellow'], ['#BBF7D0', 'Green'], ['#BAE6FD', 'Blue'], ['
   .qm .qb-band-title { flex: 1; min-width: 0; max-width: 220px; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; color: #111; font-size: 11px; font-weight: 400; letter-spacing: normal; text-transform: none; cursor: text; }
   .qm .qb-band-title:focus { border-color: #0074D3; box-shadow: 0 0 0 3px rgba(37,99,235,.25); }
   /* AA: the app fills these with 18% white, which leaves the white label at 3.5:1 — same border, no fill. */
-  .qm .qb-band-btn, .qm .qb-section-lock-btn { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; padding: 0 9px; border: 1.5px solid rgba(255,255,255,.55); border-radius: 6px; background: transparent; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap; cursor: pointer; transition: all .12s ease; }
+  .qm .qb-band-btn, .qm .qb-section-lock-btn { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; padding: 0 9px; border: 1.5px solid rgba(255,255,255,.55); border-radius: 6px; background: rgba(0,0,0,.18); color: #fff; font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap; cursor: pointer; transition: all .12s ease; }
   .qm .qb-section-menu-btn { padding: 0 11px; font-size: 14px; }
   .qm .qb-section-lock-btn { font-size: 13px; }
-  .qm .qb-band-btn:hover, .qm .qb-section-lock-btn:hover { background: rgba(0,0,0,.14); border-color: rgba(255,255,255,.8); }
+  /* Band buttons sit on a dark fill so they read on every band colour (fixed app, quote-money-fixes
+     ecb6e08, pending push): rest .18, hover .30, pressed .40; the white border stays .55. */
+  .qm .qb-band-btn:hover, .qm .qb-section-lock-btn:hover { background: rgba(0,0,0,.30); }
+  .qm .qb-band-btn:active, .qm .qb-section-lock-btn:active { background: rgba(0,0,0,.40); }
   .qm .qb-section-lock-btn.locked { background: #b45309; border-color: #92400e; box-shadow: 0 0 0 1px rgba(245,158,11,.35); }
   .qm .qb-band :focus-visible { outline-color: #fff; }
   .qm .qb-secbody { padding: 12px; border: 1px solid #BFDBFE; border-top: 0; border-radius: 0 0 4px 4px; background: #fafbfc; }

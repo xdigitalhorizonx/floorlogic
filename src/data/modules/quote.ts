@@ -12,7 +12,8 @@
  * they stop where the app's preview stops — at the last whole word, with "…" — nothing is added.
  */
 import type { QmSeed } from '../../islands/quote-demo';
-import { shop } from '../sample-data';
+import { shop, chain, CHAIN_ADDRESS, CHAIN_REP, DEMO_TODAY } from '../sample-data';
+import { shopTimeMs } from '../../lib/logic';
 
 /** `_custInitials`: the first letters of the first and last words (the other modules use it too). */
 export function initialsOf(name: string): string {
@@ -21,36 +22,34 @@ export function initialsOf(name: string): string {
 }
 
 /*
- * The facts the owner may still change — each lives here once:
- *   QT5981_STREET  the customer's street, exactly as on the quote (owner's call, 2026-12-17).
- *   QT5981_REP     the sales rep on the quote, exactly as on the quote (owner's call, 2026-12-17).
- *   QT5981_NUMBER  the quote number. The work order and invoice take its digits (the app's rule,
- *                  approveQuote at 355eda6): WO-5981 and IN-5981 are derived from it, never typed.
- *   QT5981_TODAY   the demo's "today": the customer approves and the office converts on this day
- *                  (the site's DEMO_TODAY becomes the same date at merge).
+ * The facts the owner may still change live once, in sample-data.ts (the chain every module reads):
+ * the street (CHAIN_ADDRESS), the rep (CHAIN_REP), the demo's "today" (DEMO_TODAY, the day Chuck
+ * approves and the office converts) and the story's clock (chain.times). The names below only
+ * re-export them for this module and its tests; the quote number is the chain's, and WO-5981 and
+ * IN-5981 follow from its digits (the app's rule, approveQuote at 355eda6).
  */
-export const QT5981_STREET = '2085 East William Street';
-export const QT5981_REP = 'Jeff Bozos';
-export const QT5981_NUMBER = 'QT-5981';
-export const QT5981_TODAY = '2026-12-17';
-const SITE_ADDRESS = `${QT5981_STREET}, Carson City, Nevada 89701`;
+export const QT5981_STREET = CHAIN_ADDRESS.split(',')[0]!;
+export const QT5981_REP = CHAIN_REP.name;
+export const QT5981_NUMBER = chain.quote.number;
+export const QT5981_TODAY = DEMO_TODAY;
+const SITE_ADDRESS = CHAIN_ADDRESS;
 
 const BUNDLE_COLS = { qty: true, desc: true, price: true, total: true, footer: false } as const;
 
 export const quoteSeed: QmSeed = {
   quote: {
     number: QT5981_NUMBER,
-    createdAt: '2026-12-17',
-    expirationDate: '2027-01-16',
+    createdAt: DEMO_TODAY,
+    expirationDate: chain.quote.expirationDate,
     taxRate: 0.076,
     taxCounty: 'Carson City County',
     taxExempt: false,
     paymentTerms: '50% Deposit / 50% on Completion',
     downPaymentPct: 50,
-    siteAddressTitle: 'Residence',
+    siteAddressTitle: chain.site.label,
     siteAddress: SITE_ADDRESS,
     siteAddress2: '',
-    siteContact: 'Chuck Miller',
+    siteContact: chain.site.contact,
     docName: SITE_ADDRESS,
     jobNotes: 'Customer to move furniture prior to installation.',
     salesRep: QT5981_REP,
@@ -77,8 +76,8 @@ export const quoteSeed: QmSeed = {
     ],
   },
   lead: {
-    id: 'ld-101', number: 'LD-101', name: 'Chuck Miller', initials: initialsOf('Chuck Miller'), type: 'Retail',
-    phone: '(775) 123-1234', email: 'chuckmiller@example.test', address: SITE_ADDRESS, city: 'Carson City, NV',
+    id: chain.lead.id, number: chain.lead.number, name: chain.lead.name, initials: initialsOf(chain.lead.name), type: chain.lead.type,
+    phone: chain.lead.phone, email: chain.lead.email, address: SITE_ADDRESS, city: 'Carson City, NV',
   },
   // The site's fictional shop (sample-data.ts) on the paper and the customer page.
   shop: { name: shop.name, address: shop.address, city: shop.city, phone: shop.phone, email: shop.email, website: shop.website, license: shop.license },
@@ -98,7 +97,8 @@ export const quoteSeed: QmSeed = {
     { id: 't8', title: 'Receipt terms', body: '<p>Refund &amp; Return Policy</p><p>This Refund &amp; Return Policy is incorporated into and made part of the Agreement between Pinyon Flooring Co. and the …</p>' },
     { id: 't9', title: 'Customer Supplied Materials - No Warranty', body: '<p>“Customer-Supplied Materials” means any flooring, underlayment, adhesive, trim, transition, fastener, or other product furnished by Customer…</p>' },
   ],
-  // The customer approves the day the quote is issued; the office converts it the same day (1 pm Pacific).
-  approveDay: QT5981_TODAY,
-  nowMs: Date.parse(`${QT5981_TODAY}T20:00:00Z`),
+  // The customer approves the day the quote is issued; the office converts it the same day, at the
+  // story's time (chain.times.converted, 12:05 PM shop time).
+  approveDay: DEMO_TODAY,
+  nowMs: shopTimeMs(chain.times.converted),
 };

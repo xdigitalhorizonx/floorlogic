@@ -27,7 +27,9 @@ export function round2(n: number): number {
  * decimals. Negative values keep the app's "$-1,234.50" shape.
  */
 export function fmtMoney(n: unknown): string {
-  return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Under half a cent either way is zero, never "$-0.00".
+  const v = Number(n || 0);
+  return '$' + (Math.abs(v) < 0.005 ? 0 : v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /**
@@ -37,6 +39,16 @@ export function fmtMoney(n: unknown): string {
 export function fmtSignedMoney(v: number): string {
   if (Math.abs(v) < 0.005) return '—';
   return (v > 0 ? '+' : '−') + fmtMoney(Math.abs(v));
+}
+
+/**
+ * A variance figure that always prints a number: "+$x" over, "−$x" under (U+2212), and a bare
+ * "$0.00" when the difference is under half a cent — never "−$0.00" or "+$0.00".
+ */
+export function fmtVarianceMoney(v: number): string {
+  const n = Number(v) || 0;
+  if (Math.abs(n) < 0.005) return fmtMoney(0);
+  return (n > 0 ? '+' : '−') + fmtMoney(Math.abs(n));
 }
 
 /** Quote-builder quantity cell (`_qbFmtQty`, main L13383): two decimals, blank stays blank. */

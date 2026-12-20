@@ -33,8 +33,9 @@ export function depositAmount(grandTotal: number, pct: number = DEFAULT_DOWN_PAY
  * The deposit a quote will actually charge: pct of the invoice total its
  * approval creates (unrounded subtotal + tax in cents — QuoteTotals.invoiceTotal),
  * which is what the live invoice's `computeDueNow` asks for. Example: Good
- * without stairs totals $7,571.93 on screen but $7,571.9265 on the invoice, so
- * 50% is $3,785.96 (the app's figure), not round2(7571.93 / 2) = $3,785.97.
+ * without stairs totals $7,571.93 on screen; 355eda6 stored $7,571.9265 on the invoice,
+ * so 50% was $3,785.96. The fixed app (MONEY_RULES.rounding 'cents') stores $7,571.93,
+ * so 50% is $3,785.97 — the same figure the screen's total gives.
  */
 export function quoteDeposit(totals: { invoiceTotal: number }, pct: number = DEFAULT_DOWN_PAYMENT_PCT): number {
   return depositAmount(totals.invoiceTotal, pct);

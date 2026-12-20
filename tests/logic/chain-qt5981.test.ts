@@ -2,16 +2,19 @@
  * The Chuck Miller story (QT-5981 → WO-5981 / IN-5981 → job costing), checked against what the
  * real app (landmark-flooring-app 355eda6) did with the same quote, offline: the numbers below
  * come from that run (golden-qt5981.json — the app's own screens, toasts and stored rows).
- * When the golden file is on this machine, the last block re-reads it and compares.
+ * The last block re-reads the committed golden values (tests/fixtures/golden-qt5981.json) and compares.
  */
 import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CHAIN_ADDRESS, CHAIN_REP, chain, counters, demoDate, DEMO_TODAY, installers, leads, products, reps, shop } from '../../src/data/sample-data';
 import {
+  cents,
   coverageUnits, docMargin, docMarginLine, dueNowTotal, fmtMoney, fmtWeekdayShort, isCardPayment, MONEY_RULES_355EDA6, PaymentTerms, sectionTotals, woCardTotals,
 } from '../../src/lib/logic';
 
-const GOLDEN = 'C:/Users/Landmark/AppData/Local/Temp/claude/29abb69cf93759cc/d597fd48-77ff-4168-956e-996f00e022e7/scratchpad/qt5981/golden/golden-qt5981.json';
+// The golden values, committed with the tests (tests/fixtures/golden-qt5981.json — see its _about).
+const GOLDEN = fileURLToPath(new URL('../fixtures/golden-qt5981.json', import.meta.url));
 
 describe('the owner\'s decisions, each in one place', () => {
   it('the street address and the rep are QT-5981\'s', () => {
@@ -109,9 +112,10 @@ describe('approval and convert (golden office.result)', () => {
     expect(sectionTotals(1232.46, 1575.8, 93.67, MONEY_RULES_355EDA6)).toEqual({ subtotal: 1232.46 + 1575.8 + 93.67, salesTaxRow: 93.67 });
     expect(docMarginLine(docMargin(2808.26, 93.66696, 1094.14, MONEY_RULES_355EDA6), fmtMoney)).toBe('62.3% · $1,807.79'); // golden asIs margin
   });
-  it('the invoice as stored: 2,808.26 + 93.67 = 2,901.9300000000003, due a month on', () => {
+  it('the invoice as stored: cents(2,808.26 + 93.67) = 2,901.93 (fixed app; 355eda6 stored 2,901.9300000000003), due a month on', () => {
     const inv = chain.invoice;
-    expect([inv.subtotal, inv.tax, inv.raw.total]).toEqual([2808.26, 93.67, 2901.9300000000003]);
+    expect([inv.subtotal, inv.tax, inv.raw.total]).toEqual([2808.26, 93.67, 2901.93]);
+    expect(2808.26 + 93.67).toBe(2901.9300000000003); // what the golden (355eda6) run stored
     expect([inv.createdAt, inv.dueDate]).toEqual(['2026-12-17', '2027-01-17']);
     expect(inv.taxRate).toBe(0.076);
     expect(inv.downPaymentPct).toBe(50);
@@ -150,7 +154,8 @@ describe('IN-5981: due now at each step (the fixed app: one rounding rule)', () 
     expect(bal).toMatchObject({ amount: 1450.96, method: 'Check', checkNumber: '2318', date: demoDate(11) }); // Mon Dec 28
   });
   it('the two payments come to the stored total exactly: paid', () => {
-    expect(chain.invoice.payments.reduce((a, p) => a + p.amount, 0)).toBe(chain.invoice.raw.total);
+    // $1,450.97 + $1,450.96 adds to 2901.9300000000003 in floats; to the cent it is the stored 2,901.93.
+    expect(cents(chain.invoice.payments.reduce((a, p) => a + p.amount, 0))).toBe(chain.invoice.raw.total);
     expect(chain.invoice.status).toBe('paid');
     expect(d.paidInFull.screen.dueNow).toBe(0);
     expect(d.paidInFull.screenNote).toBe('Paid in full');
@@ -241,13 +246,16 @@ describe('job costing: estimate vs actual, Jeff\'s commission', () => {
   });
 });
 
-describe.runIf(existsSync(GOLDEN))('against the golden file itself', () => {
-  const g = existsSync(GOLDEN) ? JSON.parse(readFileSync(GOLDEN, 'utf8')) : null;
+describe('against the golden file itself', () => {
+  it('is committed with the tests', () => { expect(existsSync(GOLDEN)).toBe(true); });
+  const g = JSON.parse(readFileSync(GOLDEN, 'utf8'));
   it('office result, due now, work-order totals', () => {
     const o = g.summary.afterApproval.office;
     expect(o.result.job).toEqual({ number: chain.workOrder.number, status: 'order_materials' });
     expect(o.result.invoice).toMatchObject({
-      number: chain.invoice.number, status: 'unpaid', subtotal: chain.invoice.subtotal, tax: chain.invoice.tax, total: chain.invoice.raw.total,
+      number: chain.invoice.number, status: 'unpaid', subtotal: chain.invoice.subtotal, tax: chain.invoice.tax,
+      // the golden run is 355eda6 (2901.9300000000003); the site stores cents() of it (fixed app)
+      total: expect.closeTo(chain.invoice.raw.total, 9),
       createdAt: chain.invoice.createdAt, dueDate: chain.invoice.dueDate,
     });
     expect(o.result.customer.name).toBe(chain.lead.name);
